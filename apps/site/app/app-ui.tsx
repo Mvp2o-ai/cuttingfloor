@@ -1,6 +1,7 @@
 import { signOut } from '@workos-inc/authkit-nextjs';
 import { headers } from 'next/headers';
 import type { ReactNode } from 'react';
+import { Logotype } from './logo.tsx';
 import { Marker } from './shell.tsx';
 
 // The look of the signed-in pages where work is done (account, files, staff): a slim bar, a plain
@@ -26,7 +27,7 @@ export function AppNav({
       <div className="app-nav-inner">
         <a className="app-wordmark" href="/">
           <Marker />
-          cuttingfloor
+          <Logotype />
         </a>
         <nav className="app-links" aria-label="Account">
           {links.map((l) => (
