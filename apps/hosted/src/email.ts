@@ -119,6 +119,9 @@ export class ResendProvider implements EmailProvider {
   }
 }
 
+// The name without the mark, in the email's ink; the site serves it (apps/site/public/logos).
+const LOGO = 'https://cuttingfloor.ai/logos/cuttingfloor-wordmark-ink.png';
+
 const esc = (s: string) =>
   s.replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c] ?? c);
 
@@ -129,5 +132,5 @@ function html(message: Message): string {
   const button = message.action
     ? `<p style="margin:24px 0"><a href="${esc(message.action.url)}" style="background:#00b140;color:#fff;padding:12px 20px;border-radius:6px;text-decoration:none;font-weight:600">${esc(message.action.label)}</a></p>`
     : '';
-  return `<!doctype html><html><body style="margin:0;padding:32px 16px;background:#f6f5f2;font:16px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#111"><div style="max-width:520px;margin:0 auto;background:#fff;border-radius:10px;padding:32px"><p style="margin:0 0 24px;font-weight:700">cuttingfloor</p>${paragraphs}${button}<p style="margin:24px 0 0;color:#666;font-size:14px">Questions? Reply to this email or write to <a href="mailto:${SUPPORT_EMAIL}" style="color:#666">${SUPPORT_EMAIL}</a>.</p></div></body></html>`;
+  return `<!doctype html><html><body style="margin:0;padding:32px 16px;background:#f6f5f2;font:16px/1.5 -apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;color:#111"><div style="max-width:520px;margin:0 auto;background:#fff;border-radius:10px;padding:32px"><p style="margin:0 0 24px;font-weight:700"><img src="${LOGO}" width="93" height="28" alt="cuttingfloor" style="display:block;border:0"></p>${paragraphs}${button}<p style="margin:24px 0 0;color:#666;font-size:14px">Questions? Reply to this email or write to <a href="mailto:${SUPPORT_EMAIL}" style="color:#666">${SUPPORT_EMAIL}</a>.</p></div></body></html>`;
 }
