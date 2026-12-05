@@ -1,5 +1,6 @@
 import { signOut } from '@workos-inc/authkit-nextjs';
 import { headers } from 'next/headers';
+import { Logotype } from '../logo.tsx';
 import { Marker } from '../shell.tsx';
 
 /** The signed-in pages' nav: the wordmark, the account's email and Sign out. */
@@ -9,7 +10,7 @@ export function AccountNav({ email }: { email: string }) {
       <div className="nav-inner">
         <a className="wordmark" href="/">
           <Marker />
-          cuttingfloor
+          <Logotype />
         </a>
         <nav className="nav-links account-links" aria-label="Account">
           <a href="/welcome">Connect</a>

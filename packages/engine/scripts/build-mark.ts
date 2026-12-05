@@ -7,7 +7,7 @@
  *     Archivo_600SemiBold.ttf> [--chrome <path>] [--work <dir>]
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -31,11 +31,15 @@ const work = values.work ?? mkdtempSync(join(tmpdir(), 'cf-mark-'));
 mkdirSync(OUT, { recursive: true });
 mkdirSync(work, { recursive: true });
 
-// The brand, as on the cards: Archivo, the cut-square mark, warm white ink, the site's green.
+// The brand, as on the cards: Archivo, the logo, warm white ink, the site's green.
 const INK = '#F7F4EE';
 const DIM = 'rgba(247,244,238,0.72)';
 const GREEN = '#2BD665';
-const MARK = `<svg viewBox="0 0 32 32"><path d="M4.4 4.4H24.4L4.4 24.4Z" fill="${GREEN}"/><path d="M27.6 7.6V27.6H7.6Z" fill="${INK}"/></svg>`;
+// The logo, as the site serves it, with the name in the card's ink.
+const LOGO = readFileSync(
+  new URL('../../../apps/site/public/logos/cuttingfloor-lockup-horizontal.svg', import.meta.url),
+  'utf8',
+).replace('fill="#FFFFFF"', `fill="${INK}"`);
 
 // Drawn large and scaled down at marking. Its own opacity is the card's: a dark glass the
 // picture shows through, and type a step brighter, so it reads on any footage without hiding it.
@@ -51,13 +55,12 @@ html, body { margin: 0; width: ${WIDTH}px; height: ${HEIGHT}px; background: tran
 .card { box-sizing: border-box; position: absolute; inset: 10px; border-radius: 56px; padding: 44px 60px;
   background: linear-gradient(135deg, rgba(8,10,9,0.58), rgba(8,10,9,0.42));
   border: 3px solid rgba(247,244,238,0.28); display: flex; flex-direction: column; justify-content: center; gap: 14px; }
-.lockup { display: flex; align-items: center; gap: 14px; font-weight: 800; font-size: 44px; letter-spacing: -0.02em; }
-.lockup svg { width: 52px; height: 52px; }
+.lockup svg { display: block; height: 76px; width: auto; }
 h1 { margin: 0; font-weight: 800; font-size: 92px; line-height: 1; letter-spacing: -0.035em; }
 .url { font-weight: 800; font-size: 72px; line-height: 1; color: ${GREEN}; letter-spacing: -0.02em; }
 .apps { font-weight: 600; font-size: 30px; color: ${DIM}; letter-spacing: 0.01em; }
 </style><div class="card">
-<div class="lockup">${MARK}<span>cuttingfloor</span></div>
+<div class="lockup">${LOGO}</div>
 <h1>AI video editing, solved.</h1>
 <div class="url">cuttingfloor.ai</div>
 <div class="apps">MCP api.cuttingfloor.ai/mcp &nbsp;·&nbsp; Works in ChatGPT · Claude · Kazi</div>

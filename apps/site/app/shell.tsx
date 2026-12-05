@@ -2,6 +2,7 @@ import { LEGAL_NAME, SUPPORT_EMAIL } from '@cuttingfloor/plans';
 import cli from '../../cli/package.json' with { type: 'json' };
 import { NOT_FROM_AGENT, onlyFrom } from './from.tsx';
 import { kaziUrl } from './kazi.tsx';
+import { Logotype } from './logo.tsx';
 import { DOCS_URL, SITE_URL } from './seo.ts';
 
 // The chrome every page shares: the nav, the footer and the breadcrumb trail.
@@ -42,7 +43,7 @@ export function Nav({ cta = 'Start free', strip = true }: { cta?: string; strip?
       <div className="nav-inner">
         <a className="wordmark" href="/">
           <Marker />
-          cuttingfloor
+          <Logotype />
         </a>
         <nav className="nav-links" aria-label="Sections">
           <a className="nav-live" href={LIVE_DEMO} rel="noopener" data-track="Live demo: menu">

@@ -26,7 +26,7 @@ const MORE_DEMOS = DEMOS.slice(3);
 // Linking here plays the session from the top.
 const SESSION_ID = 'session';
 
-// The agents it already works in. Kazi is ours, so it leads, in the accent.
+// The agents it already works in. Kazi is ours, so it leads, in its own wordmark.
 const CLIENTS = [
   'Kazi',
   'Claude',
