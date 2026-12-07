@@ -1,11 +1,11 @@
 ---
 name: make-a-narrated-sports-recap
 description: Make a narrated sports video with cuttingfloor - one analyst voice breaking down one game, one team's stretch of games or a league's week, with the plays that prove each point frozen and pushed in on, the stats and quotes on screen and real press-conference clips, over footage of exactly what is being said. Use for a game recap or breakdown ("do last night's Knicks game"), a team's week or trend ("the Knicks this week"), a league roundup ("this week in the NFL"), a sports podcast-style video with one host, "narrate the highlights", or commentary over footage of any sport.
-version: 3
+version: 4
 type: playbook
 source: system
 author: Ken Wiltshire
-related: game-research:prerequisite, shot-logging:prerequisite, b-roll-coverage:prerequisite, film-breakdown:prerequisite, make-a-highlight-reel:alternative, pan-and-scan:related, how-to-qa-a-video-or-image-edit-before-delivery:related
+related: game-research:prerequisite, shot-logging:prerequisite, b-roll-coverage:prerequisite, film-breakdown:prerequisite, make-a-highlight-reel:alternative, make-a-player-spotlight:alternative, pan-and-scan:related, how-to-qa-a-video-or-image-edit-before-delivery:related
 ---
 
 # Make a narrated sports recap
@@ -39,6 +39,7 @@ One voice, an analyst's, talks the viewer through real games, and the footage pr
 | Situation | The assistant should |
 |---|---|
 | Music carries the piece and no one narrates | make-a-highlight-reel |
+| One player is the story (a tribute, an origin story, their rise) | make-a-player-spotlight |
 | Posted vertical (Shorts, Reels, TikTok) | Build wide, then reframe each shot to 9:16 (pan-and-scan) |
 | A game in scope has no footage the assistant can reach | Talk about it from the record, with the score and stats on screen over related footage, and tell the user which game had none |
 | The user gives a script or a recording | Check its numbers against the record and its film moments against the log, report what is wrong, and build on it |
