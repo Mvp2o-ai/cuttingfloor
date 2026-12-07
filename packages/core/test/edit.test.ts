@@ -1284,6 +1284,72 @@ describe('timing', () => {
     expect(at(doc, 'c4', 0)).toBe(149);
   });
 
+  /** c4 (source frames 50–150) through speed changes whose lengths round. */
+  const retimed = (doc: TimelineDoc, ...rates: number[]) =>
+    rates.reduce(
+      (d, rate) => edit(d, { tool: 'clip.set_speed', args: { clip_id: 'c4', rate } }).doc,
+      doc,
+    );
+  const clip = (doc: TimelineDoc, id: string) => {
+    const c = doc.tracks[0]?.clips.find((x) => x.id === id);
+    if (!c) throw new Error(`no ${id}`);
+    return c;
+  };
+
+  it('keeps the source through repeated speed changes', () => {
+    let doc = retimed(two(), 0.6171, 0.6, 0.6111);
+    // 100 source frames at 0.6111 make 163.6 frames: 163, as when set once from rate 1.
+    expect(layout(doc, 0)[0]).toEqual([0, 163, 50]);
+    expect(span(clip(doc, 'c4'))).toBe(100 * tpf);
+    expect(clipView(doc, 'c4')).toMatchObject({ source_in_seconds: 2, source_out_seconds: 6 });
+    doc = edit(doc, { tool: 'clip.set_speed', args: { clip_id: 'c4', reverse: true } }).doc;
+    expect(span(clip(doc, 'c4'))).toBe(100 * tpf);
+    expect(Math.floor(at(doc, 'c4', 0))).toBe(149);
+    doc = edit(doc, {
+      tool: 'clip.set_speed',
+      args: { clip_id: 'c4', rate: 1, reverse: false },
+    }).doc;
+    expect(layout(doc, 0)[0]).toEqual([0, 100, 50]);
+    expect(clip(doc, 'c4').speed).toBeUndefined();
+  });
+
+  it('a split of a retimed clip shares its source exactly', () => {
+    for (const reverse of [false, true]) {
+      let doc = retimed(two(), 0.6111);
+      if (reverse)
+        doc = edit(doc, { tool: 'clip.set_speed', args: { clip_id: 'c4', reverse } }).doc;
+      doc = edit(doc, { tool: 'clip.split', args: { clip_id: 'c4', at_seconds: 3 } }).doc;
+      const [left, right] = doc.tracks[0]?.clips ?? [];
+      if (!left || !right) throw new Error('no split');
+      expect(span(left) + span(right)).toBe(100 * tpf);
+      const [low, high] = reverse ? [right, left] : [left, right];
+      expect(low.in).toBe(50 * tpf);
+      expect(high.in + span(high)).toBe(150 * tpf);
+    }
+  });
+
+  it('a trim of a retimed clip grown back shows the frames it had', () => {
+    let doc = retimed(two(), 0.6111);
+    const before = [0, 80, 162].map((f) => at(doc, 'c4', f));
+    doc = edit(doc, {
+      tool: 'clip.trim',
+      args: { clip_id: 'c4', edge: 'end', to_seconds: 6, ripple: true },
+    }).doc;
+    doc = edit(doc, {
+      tool: 'clip.trim',
+      args: { clip_id: 'c4', edge: 'end', to_seconds: sec(163), ripple: true },
+    }).doc;
+    expect([0, 80, 162].map((f) => at(doc, 'c4', f))).toEqual(before);
+    expect(clipView(doc, 'c4')).toMatchObject({ source_in_seconds: 2, source_out_seconds: 6 });
+  });
+
+  it('timeline.load keeps a retimed clip on its source', () => {
+    const doc = retimed(two(), 0.6171);
+    const back = fromView(toView('tl_x', doc), resolve);
+    expect(span(clip(back, 'c4'))).toBe(100 * tpf);
+    expect(layout(retimed(back, 0.6111), 0)[0]).toEqual([0, 163, 50]);
+  });
+
   it('freezes a frame, splitting the clip and opening a gap in its sound', () => {
     const { doc, results } = edit(two(), {
       tool: 'clip.freeze',

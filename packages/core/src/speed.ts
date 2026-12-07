@@ -69,7 +69,19 @@ export function played(points: RatePoint[], t: number): number {
 
 /** Source ticks the whole clip covers. */
 export function span(clip: Timed): number {
-  return Math.round(played(ratePoints(clip), clip.duration));
+  return clip.speed?.span ?? Math.round(played(ratePoints(clip), clip.duration));
+}
+
+/** `speed` covering `source` ticks over `duration`: the span is kept only where the rate doesn't play it. */
+export function withSpan(
+  speed: StoredSpeed | undefined,
+  duration: number,
+  source: number,
+): StoredSpeed | undefined {
+  const { span: _old, ...rest } = speed ?? {};
+  // At normal speed forward the clip shows exactly its frames, which is its span.
+  if (!Object.keys(rest).length) return undefined;
+  return span({ in: 0, duration, speed: rest }) === source ? rest : { ...rest, span: source };
 }
 
 /**
@@ -111,10 +123,11 @@ export function subclip(
     { t: t1 - t0, rate: rateAt(points, t1) },
   ];
   const total = span(clip);
-  const start = clip.speed.reverse
-    ? clip.in + total - Math.round(played(points, t1))
-    : clip.in + Math.round(played(points, t0));
-  const speed = normalised(cut, clip.speed);
+  // Source from the clip start to tick t; its ends are the clip's own, kept exactly.
+  const at = (t: number) =>
+    t <= 0 ? 0 : t >= clip.duration ? total : Math.min(total, Math.round(played(points, t)));
+  const start = clip.speed.reverse ? clip.in + total - at(t1) : clip.in + at(t0);
+  const speed = withSpan(normalised(cut, clip.speed), t1 - t0, at(t1) - at(t0));
   return { in: start, duration: t1 - t0, ...(speed ? { speed } : {}) };
 }
 
@@ -144,7 +157,11 @@ export function extended(
   }
   // Source grows at the timeline end for forward clips and at the start for reversed ones.
   const growsLow = clip.speed.reverse ? edge === 'end' : edge === 'start';
-  const speed = normalised(dedupe(grown), clip.speed);
+  const speed = withSpan(
+    normalised(dedupe(grown), clip.speed),
+    duration,
+    span(clip) + Math.round(added),
+  );
   return {
     in: growsLow ? clip.in - Math.round(added) : clip.in,
     duration,
