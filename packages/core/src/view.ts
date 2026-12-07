@@ -409,7 +409,14 @@ function bodyFromView(
         );
       const frames = fr(c.end_seconds) - fr(c.start_seconds);
       if (frames <= 0) throw new CfError('bad_request', `Clip ${c.id} has no frames`);
-      const speed = speedFromView(c.id, c.speed, framesToTicks(frames, fps));
+      let speed = speedFromView(c.id, c.speed, framesToTicks(frames, fps));
+      if (speed) {
+        // The source range is the span the clip keeps, where the rate doesn't play it exactly.
+        const from = t(c.source_in_seconds);
+        const source = Math.max(0, t(c.source_out_seconds) - from);
+        if (span({ in: from, duration: framesToTicks(frames, fps), speed }) !== source)
+          speed = { ...speed, span: source };
+      }
       if (!speed && fr(c.source_out_seconds) - fr(c.source_in_seconds) !== frames) {
         throw new CfError(
           'bad_request',

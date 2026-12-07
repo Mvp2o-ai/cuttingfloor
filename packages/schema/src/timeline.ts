@@ -49,6 +49,11 @@ export const StoredSpeed = z.object({
   preserve_pitch: z.boolean().optional(),
   /** How the picture makes frames between source frames; absent repeats the nearest one. */
   interpolate: z.enum(['blend', 'motion']).optional(),
+  /**
+   * Source ticks the clip covers, kept when its whole frames at this speed don't cover exactly
+   * that, so a later speed change starts from the source it had. Absent: what the rate plays.
+   */
+  span: z.number().int().nonnegative().optional(),
 });
 export type StoredSpeed = z.infer<typeof StoredSpeed>;
 

@@ -42,7 +42,16 @@ import {
   textWords,
 } from '@cuttingfloor/schema';
 import { checkKeyframes, loopPlays, sample, toStoredAnim, toViewAnim } from './animate.ts';
-import { extended, frameSource, inBetween, meanRate, ratePoints, span, subclip } from './speed.ts';
+import {
+  extended,
+  frameSource,
+  inBetween,
+  meanRate,
+  ratePoints,
+  span,
+  subclip,
+  withSpan,
+} from './speed.ts';
 import { parseSubtitles } from './subtitles.ts';
 import { frameAt, frameSeconds, framesToTicks, ticksPerFrame } from './time.ts';
 
@@ -1047,7 +1056,8 @@ function clipSetSpeed(
   const refEnd = end(ref.clip);
   for (const { track, clip } of members) {
     const oldEnd = end(clip);
-    const sourceSpan = Math.max(span(clip), tpf);
+    const had = span(clip);
+    let sourceSpan = had;
     const old = clip.speed;
     const reverse = a.reverse ?? old?.reverse;
     const pitch = a.preserve_pitch ?? old?.preserve_pitch;
@@ -1057,6 +1067,8 @@ function clipSetSpeed(
     if (a.rate !== undefined || a.curve) {
       // The clip keeps the same source span and gets as long as the new speed makes it.
       const mean = a.curve ? meanRate(a.curve) : (a.rate as number);
+      // A freeze frame covers no span; played again it covers its one frame.
+      sourceSpan = Math.max(had, tpf);
       // Whole frames, rounded down so the clip never reaches past the source it had.
       duration = Math.max(tpf, Math.floor(sourceSpan / mean / tpf) * tpf);
       if (a.curve) {
@@ -1070,7 +1082,9 @@ function clipSetSpeed(
     if (pitch === false) speed.preserve_pitch = false;
     if (between !== 'none' && clip.kind === 'video') speed.interpolate = between;
     clip.duration = duration;
-    if (Object.keys(speed).length) clip.speed = speed;
+    // The span is kept, not worked out again from the rounded length, so changes don't wear it.
+    const kept = withSpan(speed, duration, sourceSpan);
+    if (kept) clip.speed = kept;
     else delete clip.speed;
     checkSourceRange(doc, clip);
     inBetween(clip, doc.sequence.fps);
