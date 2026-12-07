@@ -710,8 +710,22 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
       const named = args.name ?? (args.file?.file_name || undefined);
       // Path, upload and render imports fail fast (outside the roots, missing, unfinished) and
       // dedupe by fingerprint.
-      const upload =
-        'upload_id' in source ? await rt.uploads.take(owner, source.upload_id) : undefined;
+      // An upload an earlier import made into a media is that media (the call made again).
+      const madeFrom = async (uploadId: string) =>
+        (await rt.media.list(owner)).find(
+          (m) => m.status !== 'failed' && 'upload' in m.source && m.source.upload === uploadId,
+        );
+      let upload: Awaited<ReturnType<typeof rt.uploads.take>> | undefined;
+      let made: MediaRecord | undefined;
+      if ('upload_id' in source) {
+        try {
+          upload = await rt.uploads.take(owner, source.upload_id);
+        } catch (error) {
+          if (error instanceof CfError && error.code === 'not_found')
+            made = await madeFrom(source.upload_id);
+          if (!made) throw error;
+        }
+      }
       const rendered = 'job_id' in source ? await renderedOutput(owner, source.job_id) : undefined;
       // Where files are in an object store, a sent or rendered file is not fetched to this
       // server: its fingerprint is read from the store in ranges (the same answer).
@@ -743,6 +757,24 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
           ctx,
         );
       };
+      /**
+       * A media whose import ended without finishing it (its server restarted) still holds its
+       * file: its processing starts again, rather than it waiting for a job that will not come.
+       */
+      const resumed = async (known: MediaRecord) => {
+        if (known.status !== 'importing' && known.status !== 'processing') return undefined;
+        if ('created' in known.source) return undefined;
+        const last = known.job_id ? await store.get(known.job_id, owner) : undefined;
+        if (last?.status === 'working') return undefined;
+        return jobReply(
+          await startIngest(rt, owner, known, await admitJob(deps.limits), {
+            ...(args.idempotency_key ? { idempotencyKey: args.idempotency_key } : {}),
+          }),
+          ctx,
+        );
+      };
+      const reuse = async (known: MediaRecord) => (await resumed(known)) ?? already(known);
+      if (made) return reuse(made);
       // An upload another import has already made a media's own (an object store): that media,
       // as importing it twice gives on the filesystem.
       const claimed = async (mediaId: string) => {
@@ -758,7 +790,7 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
         const known = await claimed(upload.taken);
         if (known) {
           await rt.uploads.remove(owner, source.upload_id, { taken: true }).catch(() => undefined);
-          return already(known);
+          return reuse(known);
         }
       }
       const print = local
@@ -776,7 +808,7 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
               known.file === upload?.blob ? { taken: true } : {},
             );
           }
-          return already(known);
+          return reuse(known);
         }
       }
       // A download or a copied render adds to what the account holds; an upload is already in.
@@ -811,7 +843,7 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
         }
         if (claim !== true) {
           const known = claim ? await claimed(claim.taken) : undefined;
-          if (known) return already(known);
+          if (known) return reuse(known);
           throw new CfError(
             claim ? 'media_not_ready' : 'not_found',
             claim
