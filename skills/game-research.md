@@ -20,7 +20,7 @@ The scope decides what is gathered: one game is researched through both teams' o
 
 ## Steps
 1. The assistant should list the games in scope from the league's own schedule: every game the team played in the dates, or every game in the league for a league's week. "Up to today" includes today's finished games.
-2. The assistant should gather the official record of every game, in parallel, one sub-agent per game: each player's line (minutes, scoring, shooting, the sport's counting stats, plus-minus where the sport keeps it), the play-by-play with its clock, the result, the injuries and the league's or the wire service's recap. Every number later spoken comes from here. For any sport, the official record is the league's or organiser's own data (its API or game pages), with a reference site as the fallback (Recommended sources below).
+2. The assistant should gather the official record of every game, in parallel, one sub-agent per game: each player's line (minutes, scoring, shooting, the sport's counting stats, plus-minus where the sport keeps it), the play-by-play with its clock, the result, the injuries and the league's or the wire service's recap. Every number later spoken comes from here. For any sport, the official record is the league's or organiser's own data (its API or game pages), with a reference site as the fallback (Example sources below).
 3. The assistant should gather the coverage for the scope, in parallel, one sub-agent per angle, each returning facts with their source and date, and quotes word for word with who said them, where and when:
 
    | Scope | Angles, one sub-agent each |
@@ -33,8 +33,8 @@ The scope decides what is gathered: one game is researched through both teams' o
 5. The assistant should choose the talking points: the stories the coverage keeps returning to, and what the record shows that the coverage missed. For a league's week, the biggest stories across the league; for one game or one team, the moments that decided it and the players who made them. Each talking point is written up with its numbers, its quotes and the moment of footage that can show it (game, period and clock).
 6. The assistant should hand over the brief: the talking points in order, each with its sources, and the record of every game.
 
-## Recommended sources
-A starting point, not a limit: the assistant searches beyond these for anything else that covers a need, finds each one's current address at the time, and uses another when one fails or is missing.
+## Example sources
+Examples to start from, not a limit: the assistant searches beyond these for anything else that covers a need, finds each one's current address at the time, and uses another when one fails or is missing.
 
 | Need | NBA | MLB | NHL | NFL |
 |---|---|---|---|---|
