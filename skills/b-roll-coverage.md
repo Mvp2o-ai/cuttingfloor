@@ -1,11 +1,11 @@
 ---
 name: b-roll-coverage
 description: B-roll coverage with cuttingfloor - cover a spoken track with footage so that every line of a narration, or every topic of a conversation between two hosts, plays over footage of what is being talked about (the person named, the action described, the number quoted), chosen from anywhere in the footage instead of taken in its own order. Use for a narrated recap, an analysis or podcast-style video over footage, a documentary or explainer with a voiceover, or when someone says the picture does not match what is being said, "show him when we talk about him" or "the video is not synced".
-version: 1
+version: 2
 type: playbook
 source: system
 author: Ken Wiltshire
-related: shot-logging:prerequisite, speed-ramping:related, how-to-qa-a-video-or-image-edit-before-delivery:related
+related: shot-logging:prerequisite, speed-ramping:related, how-to-qa-a-video-or-image-edit-before-delivery:related, film-breakdown:related
 ---
 
 # B-roll coverage
@@ -38,7 +38,7 @@ The spoken track drives the timing and the picture illustrates it. The paper edi
 | The footage contradicts a number in the user's script or recording | Keep the true picture and report the line to the user |
 | A beat is longer than its best shot | Add more footage of the same subject |
 | Two hosts go back and forth on one subject | Hold the picture on the subject; change it when the subject changes |
-| A line tells the viewer what to watch ("freeze it", "slow it down", "run that back", "look at his feet") | The picture does it on that word: a freeze (`clip.set_speed` at about 0.05) or slow motion (speed-ramping) from the line's start, a rewind (`reverse`) then the play again, and a push-in on the thing named (`clip.set_transform` scale and position keyframes across the clip) |
+| A line tells the viewer what to watch ("freeze it", "slow it down", "run that back", "look at his feet") or makes a claim one moment of a play can prove | film-breakdown: the play in real time, a hold and push-in on the frame that proves it for as long as the line talks about it, then the payoff |
 | A line quotes a number or a person off screen | A text card on a video track above the picture (`title.add`), from the line that says it, held while it is said |
 | Several source files | Cast from all of them; the media is a column of the table |
 

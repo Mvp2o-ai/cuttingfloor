@@ -90,6 +90,36 @@ describe('forced alignment', () => {
   });
 });
 
+describe('aligned word order', () => {
+  it('drops the alignment of the less clearly heard word of a pair that came back out of order', () => {
+    const w = (text: string, start: number, end: number) => ({
+      text,
+      start_seconds: start,
+      end_seconds: end,
+      confidence: 1,
+    });
+    // "It" was claimed by the next speaker's "I'm" in one group; "is" was aligned in the next.
+    const out = fitWords(
+      [w('purpose.', 38.5, 39), w('It', 39.6, 39.9), w('is.', 40, 40.4), w('Now,', 40.9, 41.2)],
+      [
+        { start: 38.64, end: 39.0, score: 0.9 },
+        { start: 41.38, end: 41.5, score: 0.3 },
+        { start: 40.32, end: 40.6, score: 0.8 },
+        { start: 40.94, end: 41.2, score: 0.9 },
+      ],
+      60,
+    );
+    expect(out.map((x) => [x.text, x.start_seconds, x.timing_confidence])).toEqual([
+      ['purpose.', 38.64, 0.9],
+      ['It', 39.6, null],
+      ['is.', 40.32, 0.8],
+      ['Now,', 40.94, 0.9],
+    ]);
+    const starts = out.map((x) => x.start_seconds);
+    expect(starts).toEqual([...starts].sort((a, b) => a - b));
+  });
+});
+
 describe('speech spans', () => {
   it('are runs of frames at or above the cut-off, in seconds from the start', () => {
     const p = {
