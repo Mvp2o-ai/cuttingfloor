@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.87.2
+
+### Patch Changes
+
+- 1363e92: Transcript word times always run in order: when two words aligned in neighbouring stretches come back out of order, the one heard less clearly is no longer aligned (timing_confidence null) and sits between its neighbours.
+
 ## 0.87.1
 
 ### Patch Changes
