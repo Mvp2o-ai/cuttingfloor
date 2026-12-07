@@ -20,7 +20,7 @@ The scope decides what is gathered: one game is researched through both teams' o
 
 ## Steps
 1. The assistant should list the games in scope from the league's own schedule: every game the team played in the dates, or every game in the league for a league's week. "Up to today" includes today's finished games.
-2. The assistant should gather the official record of every game, in parallel, one sub-agent per game: each player's line (minutes, scoring, shooting, the sport's counting stats, plus-minus where the sport keeps it), the play-by-play with its clock, the result, the injuries and the league's or the wire service's recap. Every number later spoken comes from here. For any sport, the official record is the league's or organiser's own data (its API or game pages), with a reference site as the fallback; the assistant finds these at the time, since sites change.
+2. The assistant should gather the official record of every game, in parallel, one sub-agent per game: each player's line (minutes, scoring, shooting, the sport's counting stats, plus-minus where the sport keeps it), the play-by-play with its clock, the result, the injuries and the league's or the wire service's recap. Every number later spoken comes from here. For any sport, the official record is the league's or organiser's own data (its API or game pages), with a reference site as the fallback (Recommended sources below).
 3. The assistant should gather the coverage for the scope, in parallel, one sub-agent per angle, each returning facts with their source and date, and quotes word for word with who said them, where and when:
 
    | Scope | Angles, one sub-agent each |
@@ -32,6 +32,25 @@ The scope decides what is gathered: one game is researched through both teams' o
 4. The assistant should take quotes word for word only from a recording (a press-conference video, a show) checked against a text recap, or from a text recap that quotes the person. Machine captions are not exact: a quote taken from them is checked against the recording, imported (`media.import`) and transcribed (`media.analyze` `transcript`), before it is used.
 5. The assistant should choose the talking points: the stories the coverage keeps returning to, and what the record shows that the coverage missed. For a league's week, the biggest stories across the league; for one game or one team, the moments that decided it and the players who made them. Each talking point is written up with its numbers, its quotes and the moment of footage that can show it (game, period and clock).
 6. The assistant should hand over the brief: the talking points in order, each with its sources, and the record of every game.
+
+## Recommended sources
+A starting point, not a limit: the assistant searches beyond these for anything else that covers a need, finds each one's current address at the time, and uses another when one fails or is missing.
+
+| Need | NBA | MLB | NHL | NFL |
+|---|---|---|---|---|
+| Record and play-by-play | NBA.com game pages; ESPN; Basketball-Reference | MLB Stats API; Baseball-Reference | NHL API and game reports; Hockey-Reference | NFL.com game center; ESPN; Pro-Football-Reference |
+| Advanced stats | NBA.com stats; PBPStats; Cleaning the Glass | Baseball Savant (Statcast); FanGraphs | MoneyPuck; Natural Stat Trick; Evolving-Hockey | nflverse (EPA, success rate); Next Gen Stats; PFF |
+| Injuries and lineups | NBA injury report; Rotowire | MLB.com injury report; FanGraphs RosterResource | Daily Faceoff line combinations | NFL.com injury reports; Ourlads depth charts |
+| Quotes in text | AP recap; team site | MLB.com recap; AP | NHL.com recap; AP | Team site game report; AP |
+| Press conferences on tape | Team and regional network YouTube channels | MLB.com postgame clips; team channels | Team YouTube channels | Team sites and YouTube channels |
+| Beat and local | The Athletic; local papers; Google News for the team | MLB.com team news; The Athletic; local papers | The Athletic; local papers; Google News for the team | The Athletic; local papers; Google News for the team |
+| National | ESPN; The Ringer; Yahoo Sports; Bleacher Report | ESPN; CBS Sports; MLB Network | ESPN; The Hockey News; Sportsnet; TSN | ESPN; NFL.com; CBS Sports; The Ringer |
+| Team show | Locked On {Team} | Locked On {Team} | Locked On {Team} | Locked On {Team} |
+| Fan view | SB Nation team blog; team subreddit | SB Nation team blog; team subreddit | SB Nation team blog; team subreddit | SB Nation team blog; team subreddit |
+| Longest official footage | Extended highlights (NBA and team YouTube) | Full-game highlights; condensed game (MLB YouTube) | Condensed game (NHL.com, NHL YouTube) | Condensed game (NFL YouTube, NFL+) |
+| Cap and moves | Spotrac; Basketball-Reference contracts | MLB Trade Rumors; Spotrac | PuckPedia; CapWages | Over the Cap; Spotrac |
+
+For a sport not listed (soccer, tennis, golf, racing, fighting), the assistant finds the same needs for it: the league's or organiser's official record, its advanced data, each side's own coverage and shows, national coverage, press conferences on tape and the longest official footage.
 
 ## Decision table
 | Situation | The assistant should |
