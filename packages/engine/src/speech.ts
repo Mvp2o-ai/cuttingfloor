@@ -249,8 +249,26 @@ export function fitWords(
   duration: number,
 ): AlignedWord[] {
   const clamp = (t: number) => Math.min(duration, Math.max(0, t));
+  // Words are aligned in groups, so two neighbours from different groups can come back out of
+  // order. Such a pair contradicts itself: the one heard less clearly is not aligned.
+  const kept = [...timed];
+  for (let changed = true; changed; ) {
+    changed = false;
+    let prev = -1;
+    for (let i = 0; i < kept.length; i++) {
+      const t = kept[i];
+      if (!t) continue;
+      const p = prev >= 0 ? kept[prev] : null;
+      if (p && t.start < p.start) {
+        kept[t.score < p.score ? i : prev] = null;
+        changed = true;
+        break;
+      }
+      prev = i;
+    }
+  }
   const out: AlignedWord[] = words.map((w, i) => {
-    const t = timed[i];
+    const t = kept[i];
     return t
       ? {
           ...w,
