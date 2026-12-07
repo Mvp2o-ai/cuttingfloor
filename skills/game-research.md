@@ -1,7 +1,7 @@
 ---
 name: game-research
 description: Game research for a sports video with cuttingfloor - gather the record, the coverage and the quotes for one game, one team's stretch of games or a whole league's week, from the league's own data, each team's own sources (its beat writers, its team podcast or show, its fan blog, its press conferences) and national coverage, with every number from the official record and every quote word for word, and settle the talking points before a script is written. Use before scripting a game recap or breakdown, "last night's Knicks game", "the Knicks this week", "this week in the NFL", a team's trend or any video that talks about real games, or when someone asks to research a game, a team or a league's week, in any sport.
-version: 1
+version: 2
 type: playbook
 source: system
 author: Ken Wiltshire
