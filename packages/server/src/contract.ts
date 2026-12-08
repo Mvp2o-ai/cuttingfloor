@@ -35,7 +35,15 @@ interface Listed {
  * key changes only when the tool list does, so a release that leaves the tools alone needs no
  * refresh. Installed before compactSchemas, so it hashes what clients see.
  */
-export function requireContract(server: McpServer, payer?: 'kazi'): void {
+export function requireContract(
+  server: McpServer,
+  payer?: 'kazi',
+  /**
+   * False for REST: an app is versioned by the OpenAPI document, not a cached tool list, so no key
+   * is asked for or advertised. Unknown arguments are refused all the same.
+   */
+  keyed = true,
+): void {
   const listed = new Map<string, Listed>();
   const key = () => contractKey(listed);
   contracts.set(server, key);
@@ -59,7 +67,9 @@ export function requireContract(server: McpServer, payer?: 'kazi'): void {
       name,
       {
         ...config,
-        inputSchema: rewriteJson(config.inputSchema, (j) => withContract(j, key())),
+        inputSchema: keyed
+          ? rewriteJson(config.inputSchema, (j) => withContract(j, key()))
+          : config.inputSchema,
       } as never,
       (async (args: Record<PropertyKey, unknown>, ...rest: unknown[]) =>
         STALE in args
@@ -75,8 +85,12 @@ export function requireContract(server: McpServer, payer?: 'kazi'): void {
   const validate = target.validateToolInput.bind(server);
   target.validateToolInput = async (tool, args, name) => {
     if (!listed.has(name)) return validate(tool, args, name);
-    const { [CONTRACT_ARG]: sent, ...rest } = (args ?? {}) as Record<string, unknown>;
-    if (sent !== key()) return { [STALE]: sent };
+    let rest = (args ?? {}) as Record<string, unknown>;
+    if (keyed) {
+      const { [CONTRACT_ARG]: sent, ...others } = rest;
+      if (sent !== key()) return { [STALE]: sent };
+      rest = others;
+    }
     // A key the tool doesn't take is refused, not dropped, so a renamed field never runs on its
     // default. score.load takes a score as score.get gives it, whose derived fields it drops.
     if (OPEN_INPUT.has(name)) return validate(tool, rest, name);

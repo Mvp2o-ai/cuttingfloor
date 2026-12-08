@@ -10,7 +10,6 @@ import {
   type ToolError,
 } from '@cuttingfloor/schema';
 import {
-  CONTRACT_ARG,
   KAZI_CREDITS,
   type RecordDeps,
   type RenderScoreDoc,
@@ -30,7 +29,7 @@ import { type AppCredits, AppleOtherAccount, AppleRejected } from './apple.ts';
 // schemas tools/list gives. Each call runs through the same MCP server /mcp builds for that caller
 // (same checks, metering, jobs and results), over an in-memory connection, so the two can't drift.
 
-type Caller = { owner: string; via: string };
+type Caller = { owner: string; via: string; credits?: number };
 
 /** The phone app's credits (apple.ts): not tools, but plain account routes on /v1. */
 export interface AppCreditsRoutes {
@@ -47,8 +46,6 @@ type ToolInfo = {
   inputSchema: Record<string, unknown>;
   outputSchema?: Record<string, unknown>;
   annotations?: Record<string, unknown>;
-  /** The contract key the server requires on every call (CONTRACT_ARG): REST sends it itself. */
-  contract?: string;
 };
 
 /** How long one call may run; long work answers at once with a job_id (job.get waits on it). */
@@ -101,6 +98,7 @@ export class RestApi {
     owner: string,
     via: string,
     headers?: Headers,
+    credits?: number,
   ) => McpServer | Promise<McpServer>;
   readonly #credits: AppCreditsRoutes | undefined;
   readonly #renderScoreDoc: RenderScoreDoc | undefined;
@@ -108,7 +106,13 @@ export class RestApi {
 
   constructor(
     runtime: Runtime,
-    serverFor: (owner: string, via: string, headers?: Headers) => McpServer | Promise<McpServer>,
+    serverFor: (
+      owner: string,
+      via: string,
+      headers?: Headers,
+      /** A Kazi caller's spendable Kazi credits from its token. */
+      credits?: number,
+    ) => McpServer | Promise<McpServer>,
     credits?: AppCreditsRoutes,
     record: { renderScoreDoc?: RenderScoreDoc | undefined } = {},
   ) {
@@ -216,12 +220,9 @@ export class RestApi {
         message: 'The body must be one JSON object: the tool’s arguments',
       });
     const result = await this.#call(
-      await this.#serverFor(caller.owner, caller.via, headers),
+      await this.#serverFor(caller.owner, caller.via, headers, caller.credits),
       name,
-      {
-        ...(args as Record<string, unknown>),
-        ...(tool.contract ? { [CONTRACT_ARG]: tool.contract } : {}),
-      },
+      args as Record<string, unknown>,
     );
     if (!result.isError) {
       // What a Kazi caller's call costs, in Kazi's credits: the body stays the tool's result, as
@@ -473,7 +474,7 @@ export class RestApi {
           let cursor: string | undefined;
           do {
             const page = await client.listTools(cursor ? { cursor } : {});
-            tools.push(...(page.tools as ToolInfo[]).map(withoutContract));
+            tools.push(...(page.tools as ToolInfo[]));
             cursor = page.nextCursor;
           } while (cursor);
           return tools;
@@ -514,26 +515,6 @@ export class RestApi {
     await client.connect(clientSide);
     return client;
   }
-}
-
-/**
- * REST is versioned by its OpenAPI document, not a cached tool list, so the contract key stays out
- * of the schemas it publishes and goes on each call from the server's own list.
- */
-function withoutContract(tool: ToolInfo): ToolInfo {
-  const input = tool.inputSchema as { properties?: Record<string, unknown>; required?: string[] };
-  const key = (input.properties?.[CONTRACT_ARG] as { const?: unknown } | undefined)?.const;
-  if (typeof key !== 'string') return tool;
-  const { [CONTRACT_ARG]: _, ...properties } = input.properties ?? {};
-  return {
-    ...tool,
-    inputSchema: {
-      ...input,
-      properties,
-      required: (input.required ?? []).filter((r) => r !== CONTRACT_ARG),
-    },
-    contract: key,
-  };
 }
 
 class TooLarge extends Error {}

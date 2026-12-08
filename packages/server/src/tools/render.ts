@@ -46,7 +46,7 @@ import {
 import type { CallToolResult, McpServer } from '@modelcontextprotocol/server';
 import type * as z from 'zod/v4';
 import { EDITOR_TOOL_META } from '../editor.ts';
-import { KAZI_CREDITS } from '../gate.ts';
+import { KAZI_CREDITS, KAZI_MADE } from '../gate.ts';
 import { admitJob } from '../meter.ts';
 import {
   addPasses,
@@ -180,7 +180,9 @@ export function registerRenderTools(server: McpServer, deps: ServerDeps): void {
         `Long-running: returns a task, or {job_id} for job.get. The result links the file (a resource_link to video://jobs/{job_id}/output, which reads as the file, or its signed URL when large), has a signed download URL and a page_url that plays it in any browser (the link to give a person to watch or share), both working for ${Math.round(rt.config.outputUrlTtlMs / 3_600_000)} h (job.get gives fresh ones). The file itself is deleted ${span(KEEP_MS.job)} after the export finishes (kept_until, and expiry in words): save it from url to keep it${rt.config.exportsDir ? `, and the file is in the exports folder (${rt.config.exportsDir})` : ''}.`,
         ...(rt.gate
           ? [
-              "A picture export (video, GIF) downloads with a cuttingfloor watermark, for reviewing, which is free, until it is released (export.release, priced by length); the result says when it has one, the price and the user's credits.",
+              deps.payer === 'kazi'
+                ? 'A picture export (video, GIF) comes without watermark and costs the user\'s Kazi credits once, priced by its finished length, when its finished result reaches you (_meta["ai.apifunnel/credits"] says how many); when their credits don\'t cover it, it is the review copy with a watermark until export.release.'
+                : "A picture export (video, GIF) downloads with a cuttingfloor watermark, for reviewing, which is free, until it is released (export.release, priced by length); the result says when it has one, the price and the user's credits.",
             ]
           : []),
         'The server keeps the file 7 days, as a working copy: when the user has a finished piece to keep, offer to save it from the url where they keep their files, and media.import it to use it again.',
@@ -252,6 +254,8 @@ export function registerRenderTools(server: McpServer, deps: ServerDeps): void {
         meta: {
           timeline_id: args.timeline_id,
           preset: args.preset,
+          // Kazi pays for what its callers make: the file is released as Kazi is handed it.
+          ...(deps.payer === 'kazi' ? KAZI_MADE : {}),
           ...(span
             ? {
                 range_start_seconds: String(span.start_seconds),
@@ -356,10 +360,16 @@ export function registerRenderTools(server: McpServer, deps: ServerDeps): void {
     'export.release',
     {
       title: 'Remove watermark',
-      description: [
-        "Removes the watermark from a finished file that has a cuttingfloor watermark (watermarked: true on its export result, media.get or media.list), spending its release_credits (priced by length) once from the user's credits. Afterwards every link to it (url, page_url, media.get) serves the clean file, and this returns fresh ones.",
-        'Tell the user the price and get their go-ahead first. Releasing again, or a file that never had the watermark, spends nothing. Not enough credits: quota_exceeded, and the watermarked file still downloads.',
-      ].join(' '),
+      description: (deps.payer === 'kazi'
+        ? [
+            'Removes the watermark from a finished file that still has one (watermarked: true on its export result, media.get or media.list): made elsewhere, or made here when the user\'s Kazi credits did not cover it. Charges its release_credits (priced by length) once to the user\'s Kazi credits (_meta["ai.apifunnel/credits"]). Afterwards every link to it (url, page_url, media.get) serves the clean file, and this returns fresh ones.',
+            'Tell the user the price and get their go-ahead first. Releasing again, or a file without the watermark, costs nothing. Not enough credits: quota_exceeded, and the watermarked file still downloads.',
+          ]
+        : [
+            "Removes the watermark from a finished file that has a cuttingfloor watermark (watermarked: true on its export result, media.get or media.list), spending its release_credits (priced by length) once from the user's credits. Afterwards every link to it (url, page_url, media.get) serves the clean file, and this returns fresh ones.",
+            'Tell the user the price and get their go-ahead first. Releasing again, or a file that never had the watermark, spends nothing. Not enough credits: quota_exceeded, and the watermarked file still downloads.',
+          ]
+      ).join(' '),
       inputSchema: ExportReleaseInput,
       outputSchema: ExportReleaseResult,
       annotations: {
@@ -378,6 +388,7 @@ export function registerRenderTools(server: McpServer, deps: ServerDeps): void {
             owner,
             ref,
             deps.payer === 'kazi' ? 'kazi' : deps.channel === 'rest' ? 'rest' : 'tool',
+            deps.kazi,
           )
         : {
             job_id: args.job_id ?? null,
@@ -451,7 +462,7 @@ export function registerRenderTools(server: McpServer, deps: ServerDeps): void {
       };
       if (args.job_id) {
         // Its links signed again, so a job read days later still hands out working ones.
-        const job = await rt.freshLinks(await rt.jobs.store.get(args.job_id, owner), deps.payer);
+        const job = await rt.freshLinks(await rt.jobs.store.get(args.job_id, owner), deps.kazi);
         if (!job)
           throw new CfError('not_found', `No job ${args.job_id}`, {
             hint: `Finished jobs are kept ${span(KEEP_MS.job)}`,
@@ -469,7 +480,7 @@ export function registerRenderTools(server: McpServer, deps: ServerDeps): void {
       }
       const found = await rt.freshLinks(
         await Promise.all(ids.map((id) => rt.jobs.store.get(id, owner))),
-        deps.payer,
+        deps.kazi,
       );
       const jobs = found.filter((j): j is Job => Boolean(j));
       return ok(
@@ -513,9 +524,9 @@ export function registerRenderTools(server: McpServer, deps: ServerDeps): void {
             }
           : {}),
       });
-      const views = (args.result === 'none' ? jobs : await rt.freshLinks(jobs, deps.payer)).map(
-        (job) => jobView(job, { result: args.result, estimate: rt.jobs.estimate(job.id) }),
-      );
+      const views = (
+        args.result === 'none' ? jobs : await rt.freshLinks(jobs, deps.kazi, false)
+      ).map((job) => jobView(job, { result: args.result, estimate: rt.jobs.estimate(job.id) }));
       return ok({ jobs: views });
     }),
   );

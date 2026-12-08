@@ -165,7 +165,9 @@ export function registerResources(server: McpServer, deps: ServerDeps): void {
     async (uri, vars) => {
       const job = await rt.freshLinks(
         await rt.jobs.store.get(String(vars.job_id), deps.owner()),
-        deps.payer,
+        // A read here has nowhere to state a price, so it releases nothing.
+        deps.kazi,
+        false,
       );
       if (!job)
         throw new ProtocolError(

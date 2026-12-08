@@ -11,6 +11,7 @@ import {
   ProtocolError,
   ProtocolErrorCode,
 } from '@modelcontextprotocol/server';
+import { KAZI_CREDITS } from './gate.ts';
 import { freshResult, toTask } from './result.ts';
 import type { ServerDeps } from './server.ts';
 
@@ -27,7 +28,15 @@ export function registerTasks(server: McpServer, deps: ServerDeps): void {
   server.server.setRequestHandler(
     'tasks/get',
     { params: GetTaskRequestV2Schema.shape.params },
-    async ({ taskId }) => detailed(deps, await mustFind(deps, taskId)),
+    async ({ taskId }) => {
+      const before = deps.kazi?.charged ?? 0;
+      const task = detailed(deps, await mustFind(deps, taskId, true));
+      // What handing over the result released, for Kazi to charge, as a tool result states it.
+      const charged = (deps.kazi?.charged ?? 0) - before;
+      if (charged > 0 && task.result)
+        task.result = { ...task.result, _meta: { ...task.result._meta, [KAZI_CREDITS]: charged } };
+      return task;
+    },
   );
 
   server.server.setRequestHandler(
@@ -47,11 +56,12 @@ export function registerTasks(server: McpServer, deps: ServerDeps): void {
     async ({ taskId }) => detailed(deps, await mustFind(deps, taskId)),
   );
 
-  async function mustFind(d: ServerDeps, taskId: string): Promise<Job> {
+  /** `deliver`: whether handing the result over may release it to Kazi (only tasks/get states a price). */
+  async function mustFind(d: ServerDeps, taskId: string, deliver = false): Promise<Job> {
     const job = /^j_[0-9a-z]{26}$/.test(taskId) ? await store.get(taskId, d.owner()) : undefined;
     if (!job) throw notFound(taskId);
     // Its links signed again, as job.get does.
-    return d.runtime.freshLinks(job, d.payer);
+    return d.runtime.freshLinks(job, d.kazi, deliver);
   }
 }
 

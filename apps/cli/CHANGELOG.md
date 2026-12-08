@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.88.0
+
+### Minor Changes
+
+- d97a2c4: Through Kazi, what you make comes without a watermark: Kazi charges it in its own credits when the finished file reaches you, and a file stays the review copy only when your Kazi credits don't cover it.
+
 ## 0.87.4
 
 ### Patch Changes

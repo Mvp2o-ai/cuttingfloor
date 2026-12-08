@@ -229,6 +229,8 @@ export function createHttpServer(options: HttpOptions): Server {
     via: unknown,
     requestHeaders?: Headers,
     channel: 'mcp' | 'rest' = 'mcp',
+    /** A Kazi caller's spendable Kazi credits from its token; undefined: not metered. */
+    credits?: unknown,
   ) => {
     const signedIn = via === 'oauth' || via === 'script' || via === 'kazi';
     // Before sign-in only discovery reaches a server; refuse any tool all the same.
@@ -257,7 +259,12 @@ export function createHttpServer(options: HttpOptions): Server {
         : {}),
       ...(unverified ? { access: () => Promise.reject(KAZI_UNVERIFIED) } : {}),
       ...(unavailable ? { access: () => Promise.reject(KAZI_UNAVAILABLE) } : {}),
-      ...(via === 'kazi' ? { payer: 'kazi' as const } : {}),
+      ...(via === 'kazi'
+        ? {
+            payer: 'kazi' as const,
+            kazi: { left: typeof credits === 'number' ? credits : undefined, charged: 0 },
+          }
+        : {}),
       // ChatGPT's plugin rules forbid selling credits, so its refusals only say what stopped.
       ...(limits ? { limits: () => limits(owner, { buy: !chatgpt(requestHeaders) }) } : {}),
       ...(account ? { account: () => account(owner) } : {}),
@@ -270,12 +277,14 @@ export function createHttpServer(options: HttpOptions): Server {
         ctx.authInfo?.clientId ?? 'local',
         ctx.authInfo?.extra?.via,
         ctx.requestInfo?.headers,
+        'mcp',
+        ctx.authInfo?.extra?.credits,
       ),
     { onerror: (error) => process.stderr.write(`mcp: ${error.message}\n`) },
   );
   const rest = new RestApi(
     runtime,
-    (owner, via, headers) => serverFor(owner, via, headers, 'rest'),
+    (owner, via, headers, credits) => serverFor(owner, via, headers, 'rest', credits),
     options.credits,
     { renderScoreDoc: options.renderScoreDoc },
   );
@@ -311,7 +320,7 @@ export function createHttpServer(options: HttpOptions): Server {
     request: Request,
     discovery: () => Promise<boolean>,
     adapter: KaziAdapter = 'mcp',
-  ): Promise<{ owner: string; via: string } | undefined> {
+  ): Promise<{ owner: string; via: string; credits?: number } | undefined> {
     if (hashedKeys.length || requireToken || options.scriptKeys || options.kazi) {
       const keyOwner = apiKeyOwner(req);
       const bearer = /^Bearer (cf_\S+)$/i.exec(req.headers.authorization ?? '')?.[1];
@@ -385,7 +394,7 @@ export function createHttpServer(options: HttpOptions): Server {
     token: string,
     kazi: NonNullable<HttpOptions['kazi']>,
     adapter: KaziAdapter,
-  ): Promise<{ owner: string; via: string } | undefined> {
+  ): Promise<{ owner: string; via: string; credits?: number } | undefined> {
     const caller = await kazi.auth.verify(token, adapter);
     if (!caller) {
       res
@@ -412,7 +421,11 @@ export function createHttpServer(options: HttpOptions): Server {
       return { owner: 'anonymous', via: 'kazi-unavailable' };
     }
     await options.onCall?.(owner);
-    return { owner, via: 'kazi' };
+    return {
+      owner,
+      via: 'kazi',
+      ...(caller.credits !== undefined ? { credits: caller.credits } : {}),
+    };
   }
 
   const server = createNodeServer(async (req, res) => {
@@ -763,7 +776,10 @@ export function createHttpServer(options: HttpOptions): Server {
           token: 'redacted',
           clientId: caller.owner,
           scopes: [],
-          extra: { via: caller.via },
+          extra: {
+            via: caller.via,
+            ...(caller.credits !== undefined ? { credits: caller.credits } : {}),
+          },
         },
       });
       // The SDK logs why it refused a request but not who sent it: name the app, so a real

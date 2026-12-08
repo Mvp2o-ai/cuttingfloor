@@ -20,6 +20,11 @@ export interface KaziCaller {
   email?: string;
   /** Whether a person is there to answer (false for subagents and scheduled runs). */
   attended: boolean;
+  /**
+   * The person's spendable Kazi credits when Kazi minted the token (contract v1.4); undefined
+   * when Kazi doesn't meter them, so a release is never refused for credits.
+   */
+  credits?: number;
 }
 
 export class KaziAuth {
@@ -76,6 +81,9 @@ export class KaziAuth {
         ...(verified ? { email } : {}),
         // Missing means nobody is there to answer.
         attended: payload.attended === true,
+        ...(typeof payload.credits === 'number' && Number.isFinite(payload.credits)
+          ? { credits: Math.max(0, payload.credits) }
+          : {}),
       };
     } catch {
       return undefined;
