@@ -9,8 +9,8 @@ export const KAZI_LINKS = {
   demos: 'PsFVYwBiOA',
   welcome: 'rAct6z5wAh',
   account: 'u1Mzist24U',
-  // The clean copy of one of their videos (/r/<file>/kazi): until Kazi applies that flow, home.
-  'clean-copy': '2XDlD9QfXx',
+  // The clean copy of one of their videos (/r/<file>/kazi): shows the export the hand-off names.
+  'clean-copy': 'kCNPDx4Osu',
   phone: 'LzUOknGmzC',
   'demo-dance': '3RVMAHa4dE',
   'demo-interview': 'UXB19gQxHp',

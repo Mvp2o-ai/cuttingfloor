@@ -143,7 +143,7 @@ function markBlock(mark: {
 
 /** The other way to the clean copy: Kazi, signed in with the same email, where the video already is. */
 export function kaziOffer(url: string): string {
-  return `<p class="kazi">Or get it with <a href="${esc(url)}">Kazi</a>, our AI assistant app, signed in with this same email: your videos are already there, and the clean copy uses Kazi credits.</p>`;
+  return `<p class="kazi">Or get it with <a href="${esc(url)}">Kazi</a>, our AI assistant app, signed in with this same email: it opens on this video, and the clean copy uses Kazi credits. Kazi accounts start with 25 free credits.</p>`;
 }
 
 export function esc(s: string): string {

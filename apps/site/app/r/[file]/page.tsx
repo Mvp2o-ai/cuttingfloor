@@ -118,8 +118,8 @@ export default async function ReleasePage({
           <a href={`/r/${r.file}/kazi`} data-track="Release: Kazi offer">
             Kazi
           </a>
-          , our AI assistant app, signed in with this same email: your videos are already there, and
-          the clean copy uses Kazi credits.
+          , our AI assistant app, signed in with this same email: it opens on this video, and the
+          clean copy uses Kazi credits. Kazi accounts start with 25 free credits.
         </p>
       </>
     );
