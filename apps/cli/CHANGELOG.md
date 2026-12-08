@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.88.1
+
+### Patch Changes
+
+- 0435d09: The REST API (/v1) now runs the tools directly instead of through an in-process MCP server: same requests and results, with refusals for bad arguments said in plain words.
+
 ## 0.88.0
 
 ### Minor Changes
