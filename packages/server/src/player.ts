@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { McpServer, ServerContext } from '@modelcontextprotocol/server';
 import { contractOf } from './contract.ts';
-import type { ServerDeps } from './server.ts';
+import type { ServerDeps } from './tool-set.ts';
 import { SERVER_VERSION } from './version.ts';
 
 /**

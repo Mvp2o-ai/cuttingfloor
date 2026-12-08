@@ -6,14 +6,63 @@ import {
   type JobResult,
 } from '@cuttingfloor/jobs';
 import { CfError, RESULT_SUMMARY_ITEMS, restateExpiry } from '@cuttingfloor/schema';
-import { TASKS_EXTENSION_ID_V2 } from '@modelcontextprotocol/ext-tasks/core/v2';
-import type { CallToolResult } from '@modelcontextprotocol/server';
+
+// A tool's result as the core makes it, for every way in: MCP (an agent's) and REST (an app's)
+// each turn it into their own answer. Nothing here knows either protocol.
+
+/** A piece of a result beside its structured content: the same JSON as text, a picture, a link. */
+export type ToolContent = (
+  | { type: 'text'; text: string }
+  | { type: 'image'; data: string; mimeType: string }
+  | { type: 'audio'; data: string; mimeType: string }
+  | {
+      type: 'resource_link';
+      uri: string;
+      name: string;
+      title?: string | undefined;
+      description?: string | undefined;
+      mimeType?: string | undefined;
+      size?: number | undefined;
+    }
+  | {
+      type: 'resource';
+      resource: {
+        uri: string;
+        mimeType?: string | undefined;
+        text?: string | undefined;
+        blob?: string | undefined;
+      };
+    }
+) & {
+  /** Who it is for and how much it matters. */
+  annotations?:
+    | {
+        audience?: Array<'user' | 'assistant'> | undefined;
+        priority?: number | undefined;
+        lastModified?: string | undefined;
+      }
+    | undefined;
+  _meta?: Record<string, unknown> | undefined;
+};
+
+/** What a tool answers: structured content (the output schema's), or an error when isError. */
+export interface ToolResult {
+  content: ToolContent[];
+  structuredContent?: Record<string, unknown> | undefined;
+  isError?: boolean | undefined;
+  _meta?: Record<string, unknown> | undefined;
+}
+
+/** What a tool knows of the call beside its arguments: when the caller has gone. */
+export interface ToolContext {
+  signal?: AbortSignal;
+}
 
 /** The shortest pause a Tasks client is asked to leave between reads. */
 export const POLL_INTERVAL_MS = 1000;
 
 /** A successful tool result: structured content plus the same JSON as text for older clients. */
-export function ok(structured: object, extra: CallToolResult['content'] = []): CallToolResult {
+export function ok(structured: object, extra: ToolResult['content'] = []): ToolResult {
   return {
     content: [...extra, { type: 'text', text: JSON.stringify(structured) }],
     structuredContent: structured as Record<string, unknown>,
@@ -36,7 +85,7 @@ export function freshExpiry<T>(value: T, now = Date.now()): T {
 }
 
 /** A stored tool result with its expiry sentences as of now, in its text as well. */
-export function freshResult(result: CallToolResult, now = Date.now()): CallToolResult {
+export function freshResult(result: ToolResult, now = Date.now()): ToolResult {
   const structured = result.structuredContent;
   if (!structured) return result;
   const fresh = freshExpiry(structured, now);
@@ -51,17 +100,17 @@ export function freshResult(result: CallToolResult, now = Date.now()): CallToolR
 }
 
 /** Domain errors become `isError` results; anything else is an engine error. */
-export function toErrorResult(error: unknown): CallToolResult {
+export function toErrorResult(error: unknown): ToolResult {
   const cf =
     error instanceof CfError
       ? error
       : new CfError('engine_error', error instanceof Error ? error.message : String(error));
-  return errorResult(cf) as CallToolResult;
+  return errorResult(cf) as ToolResult;
 }
 
 export function guard<A, C>(
-  handler: (args: A, ctx: C) => Promise<CallToolResult>,
-): (args: A, ctx: C) => Promise<CallToolResult> {
+  handler: (args: A, ctx: C) => Promise<ToolResult>,
+): (args: A, ctx: C) => Promise<ToolResult> {
   return async (args, ctx) => {
     try {
       return await handler(args, ctx);
@@ -69,23 +118,6 @@ export function guard<A, C>(
       return toErrorResult(error);
     }
   };
-}
-
-interface RequestCtx {
-  mcpReq: { envelope?: Record<string, unknown> };
-}
-
-/**
- * True when this request is on the 2026-07-28 protocol and the client declared the Tasks
- * extension in its per-request capabilities, so a long call may answer with a task.
- */
-export function wantsTask(ctx: unknown): boolean {
-  const envelope = (ctx as RequestCtx).mcpReq?.envelope;
-  if (!envelope?.['io.modelcontextprotocol/protocolVersion']) return false;
-  const caps = envelope['io.modelcontextprotocol/clientCapabilities'] as
-    | { extensions?: Record<string, unknown> }
-    | undefined;
-  return Boolean(caps?.extensions?.[TASKS_EXTENSION_ID_V2]);
 }
 
 /** A span of seconds in words: "40 s", "3 min". */
@@ -149,10 +181,11 @@ function makes(tool: string): string {
 }
 
 /** How a long-running tool answers: a task when the client opted in, otherwise a job handle. */
-export function jobReply(job: Job, ctx: unknown): CallToolResult {
-  if (wantsTask(ctx)) {
-    return { ...toTask(job), resultType: 'task' } as unknown as CallToolResult;
-  }
+/**
+ * A long call's answer: its job handle (status_uri marks one), with the result inside once the
+ * job is already done. An MCP client that runs Tasks gets a task for it instead (tasks.ts).
+ */
+export function jobReply(job: Job): ToolResult {
   const handle = {
     job_id: job.id,
     status: job.status,
@@ -161,7 +194,7 @@ export function jobReply(job: Job, ctx: unknown): CallToolResult {
   };
   // A job already done (the same recipe or idempotency key again) answers in the same shape, its
   // result inside, so code that reads job_id and status never has to tell two shapes apart.
-  const done = job.result as CallToolResult | undefined;
+  const done = job.result as ToolResult | undefined;
   if (job.status === 'completed' && done) {
     if (done.isError) return done;
     const text = JSON.stringify(done.structuredContent);
@@ -183,14 +216,12 @@ export function jobReply(job: Job, ctx: unknown): CallToolResult {
 export async function doneReply(
   store: FileJobStore,
   init: Parameters<FileJobStore['create']>[0],
-  result: CallToolResult,
-  ctx: unknown,
-): Promise<CallToolResult> {
+  result: ToolResult,
+): Promise<ToolResult> {
   if (result.isError) return result;
   const job = await store.create(init);
   return jobReply(
     await store.update(job, { status: 'completed', progress: 1, result: result as never }),
-    ctx,
   );
 }
 

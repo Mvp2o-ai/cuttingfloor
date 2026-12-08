@@ -13,10 +13,9 @@ import {
   type TimelineDoc,
   withJob,
 } from '@cuttingfloor/schema';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { admitJob } from '../meter.ts';
 import { guard, jobReply, ok } from '../result.ts';
-import type { ServerDeps } from '../server.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 import { defaultName, exists, publish } from './render.ts';
 
 // export.timeline: the edit as an NLE or caption file. Best effort (spec §21.6): the warnings
@@ -42,7 +41,7 @@ function hostPath(path: string): string {
     : path;
 }
 
-export function registerInterchangeTools(server: McpServer, deps: ServerDeps): void {
+export function registerInterchangeTools(server: ToolHost, deps: ServerDeps): void {
   const rt = deps.runtime;
   server.registerTool(
     'export.timeline',
@@ -70,7 +69,7 @@ export function registerInterchangeTools(server: McpServer, deps: ServerDeps): v
       const store = rt.jobs.store;
       if (args.idempotency_key) {
         const existing = await store.findIdempotent(owner, 'export.timeline', args.idempotency_key);
-        if (existing) return jobReply(existing, ctx);
+        if (existing) return jobReply(existing);
       }
       const doc = await rt.timelines.get(owner, args.timeline_id);
       const captions = args.format === 'srt' || args.format === 'vtt';
@@ -219,7 +218,7 @@ export function registerInterchangeTools(server: McpServer, deps: ServerDeps): v
         },
         admit,
       );
-      return jobReply(job, ctx);
+      return jobReply(job);
     }),
   );
 }

@@ -12,12 +12,10 @@ import {
   SoundsUnshareResult,
   withJob,
 } from '@cuttingfloor/schema';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { admitJob } from '../meter.ts';
-import { doneReply, guard, jobReply, ok } from '../result.ts';
-import type { ServerDeps } from '../server.ts';
+import { doneReply, guard, jobReply, ok, type ToolContext } from '../result.ts';
 import { communitySoundPage } from '../sound-share.ts';
-import { SOUNDS_TOOL_META } from '../sounds-view.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 
 // sounds.list: the sound library (sound-library.ts) by page, or ranked by a sound in words.
 // sounds.share and sounds.unshare: a sound of the user's into the library's community pack, and
@@ -43,10 +41,9 @@ export const SOUNDS_UNSHARE_DESCRIPTION =
 /** Sounds shared while the call waits; more are a job. */
 const SHARE_INLINE = 3;
 
-const signalOf = (ctx: unknown): AbortSignal =>
-  (ctx as { mcpReq?: { signal?: AbortSignal } }).mcpReq?.signal ?? new AbortController().signal;
+const signalOf = (ctx: ToolContext): AbortSignal => ctx.signal ?? new AbortController().signal;
 
-export function registerSoundTools(server: McpServer, deps: ServerDeps): void {
+export function registerSoundTools(server: ToolHost, deps: ServerDeps): void {
   server.registerTool(
     'sounds.list',
     {
@@ -54,7 +51,6 @@ export function registerSoundTools(server: McpServer, deps: ServerDeps): void {
       description: SOUNDS_LIST_DESCRIPTION,
       inputSchema: SoundsListInput,
       outputSchema: SoundsListResult,
-      _meta: SOUNDS_TOOL_META,
       annotations: {
         title: 'List and search sound effects',
         readOnlyHint: true,
@@ -107,12 +103,12 @@ export function registerSoundTools(server: McpServer, deps: ServerDeps): void {
       const store = rt.jobs.store;
       const init = { owner, tool: 'sounds.share' };
       if (total <= SHARE_INLINE) {
-        return doneReply(store, init, await work(inlineJobContext(signalOf(ctx))), ctx);
+        return doneReply(store, init, await work(inlineJobContext(signalOf(ctx))));
       }
       const admit = await admitJob(deps.limits);
       const job = await store.create({ ...init, statusMessage: 'starting' });
       rt.jobs.start(job, work as never, admit);
-      return jobReply(job, ctx);
+      return jobReply(job);
     }),
   );
 

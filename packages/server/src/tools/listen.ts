@@ -19,12 +19,11 @@ import {
   type SoundsAnalysis,
   withJob,
 } from '@cuttingfloor/schema';
-import type { McpServer } from '@modelcontextprotocol/server';
 import type * as z from 'zod/v4';
 import { admitJob } from '../meter.ts';
 import { guard, jobReply, ok } from '../result.ts';
-import type { ServerDeps } from '../server.ts';
 import { checkSound, withSound } from '../sound.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 
 // Sounds: media.analyze sounds (the 447 AudioSet-strong sounds by name) and media.listen (a
 // sound described in words), both per 40 ms frame. The cut-off is always the agent's; spans are
@@ -149,7 +148,7 @@ export function soundsReport(
   };
 }
 
-export function registerListenTools(server: McpServer, deps: ServerDeps): void {
+export function registerListenTools(server: ToolHost, deps: ServerDeps): void {
   const rt = deps.runtime;
 
   server.registerTool(
@@ -204,7 +203,7 @@ export function registerListenTools(server: McpServer, deps: ServerDeps): void {
       }
       if (args.idempotency_key) {
         const existing = await store.findIdempotent(owner, 'media.listen', args.idempotency_key);
-        if (existing) return jobReply(existing, ctx);
+        if (existing) return jobReply(existing);
       }
       const ref = {
         ...(args.media_id ? { media_id: args.media_id } : { timeline_id: args.timeline_id }),
@@ -288,7 +287,7 @@ export function registerListenTools(server: McpServer, deps: ServerDeps): void {
         },
         { ...admit, work: seconds },
       );
-      return jobReply(job, ctx);
+      return jobReply(job);
     }),
   );
 }

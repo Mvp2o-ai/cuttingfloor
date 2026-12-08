@@ -1,6 +1,5 @@
 import { defineCollection, type Workspace } from '@cuttingfloor/core';
 import type { Job } from '@cuttingfloor/jobs';
-import type { McpServer } from '@modelcontextprotocol/server';
 
 // What each owner's calls did, so a failure can be looked into after a deploy has replaced the
 // container and its logs. One line per tool call and per job end, in the owner's day file on this
@@ -49,7 +48,7 @@ export async function readCalls(ws: Workspace, owner: string): Promise<CallEntry
 }
 
 /** A tool result's outcome: a CfError's code and message, or the SDK's text for its own refusals. */
-function outcome(result: unknown): Pick<CallEntry, 'ok' | 'error' | 'job_id'> {
+export function callOutcome(result: unknown): Pick<CallEntry, 'ok' | 'error' | 'job_id'> {
   const r = (result ?? {}) as {
     isError?: boolean;
     structuredContent?: { code?: unknown; message?: unknown; job_id?: unknown };
@@ -66,42 +65,6 @@ function outcome(result: unknown): Pick<CallEntry, 'ok' | 'error' | 'job_id'> {
       code: typeof sc?.code === 'string' ? sc.code : 'invalid_call',
       message: (typeof sc?.message === 'string' ? sc.message : text).slice(0, MESSAGE_CHARS),
     },
-  };
-}
-
-/**
- * Logs every tools/call this server answers, including the ones the SDK refuses before a tool
- * runs (arguments that fail the schema, an unknown tool). Wraps the request handler the SDK sets
- * when the first tool registers, so it must run before any tool is registered.
- */
-export function logToolCalls(server: McpServer, record: (entry: CallEntry) => void): void {
-  const protocol = server.server as unknown as {
-    setRequestHandler: (method: string, ...rest: unknown[]) => void;
-  };
-  const set = protocol.setRequestHandler.bind(protocol);
-  protocol.setRequestHandler = (method, ...rest) => {
-    const handler = rest.pop() as (request: unknown, ctx: unknown) => Promise<unknown>;
-    if (method !== 'tools/call') return set(method, ...rest, handler);
-    return set(method, ...rest, async (request: unknown, ctx: unknown) => {
-      const tool = String((request as { params?: { name?: unknown } }).params?.name ?? '');
-      const started = Date.now();
-      const at = new Date(started).toISOString();
-      try {
-        const result = await handler(request, ctx);
-        record({ at, tool, ms: Date.now() - started, ...outcome(result) });
-        return result;
-      } catch (error) {
-        const message = error instanceof Error ? error.message : String(error);
-        record({
-          at,
-          tool,
-          ms: Date.now() - started,
-          ok: false,
-          error: { code: 'protocol_error', message: message.slice(0, MESSAGE_CHARS) },
-        });
-        throw error;
-      }
-    });
   };
 }
 

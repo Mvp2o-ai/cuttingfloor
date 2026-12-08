@@ -29,11 +29,10 @@ import {
   type ScoreDoc,
   SOUND_PICTURE_LIMITS,
 } from '@cuttingfloor/schema';
-import type { McpServer } from '@modelcontextprotocol/server';
 import type * as z from 'zod/v4';
 import { guard, ok } from '../result.ts';
-import type { ServerDeps } from '../server.ts';
 import { checkSound } from '../sound.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 
 // render.spectrogram and render.notes: pictures of sound on one pair of axes (engine
 // sound-axes.ts), so a spectrogram of a score's sound and the piano roll of its notes line up
@@ -103,7 +102,7 @@ export function tempoGrid(
 
 const ANALYSIS = `Constant-Q: each semitone row measured with Blackman windows ${CYCLES} periods of its own pitch long (three a third of a semitone apart, the loudest kept), so low rows resolve pitch and high rows resolve time; a column is the mean power over its time. Levels in dBFS, mono mix. A pure tone also lights the rows beside it about 30 dB down, and two rows away about 65 dB down.`;
 
-export function registerRenderSoundTools(server: McpServer, deps: ServerDeps): void {
+export function registerRenderSoundTools(server: ToolHost, deps: ServerDeps): void {
   const rt = deps.runtime;
   const readOnly = {
     readOnlyHint: true,
@@ -154,7 +153,7 @@ One row per semitone from C1 (32.7 Hz) to B9 (15.8 kHz), A4 = 440 Hz; brightness
     },
     guard(async (args, ctx) => {
       const owner = deps.owner();
-      const signal = (ctx as { mcpReq?: { signal?: AbortSignal } }).mcpReq?.signal;
+      const signal = ctx.signal;
       const from = args.start_seconds;
       const tooLong = (until: number) =>
         new CfError(

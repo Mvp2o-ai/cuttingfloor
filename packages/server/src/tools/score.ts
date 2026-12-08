@@ -36,10 +36,9 @@ import {
   scoreEditInput,
   span,
 } from '@cuttingfloor/schema';
-import type { CallToolResult, McpServer } from '@modelcontextprotocol/server';
 import { mediaIdsIn, mediaResolver } from '../render.ts';
-import { guard, ok } from '../result.ts';
-import type { ServerDeps } from '../server.ts';
+import { guard, ok, type ToolResult } from '../result.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 
 // The score.* tools: a score is music made in layers, its own immutable document beside the
 // timeline. Each edit is a granular primitive (core/score/edit.ts) that does what its arguments
@@ -226,7 +225,7 @@ async function applyAndReply(
   ops: ScoreBatchOp[],
   record: { tool: string; args: unknown },
   batch: boolean,
-): Promise<CallToolResult> {
+): Promise<ToolResult> {
   const rt = deps.runtime;
   const owner = deps.owner();
   const base = await rt.scores.get(owner, baseId);
@@ -245,7 +244,7 @@ async function applyAndReply(
   );
 }
 
-export function registerScoreTools(server: McpServer, deps: ServerDeps): void {
+export function registerScoreTools(server: ToolHost, deps: ServerDeps): void {
   const { runtime: rt } = deps;
   const annotations = {
     readOnlyHint: false,

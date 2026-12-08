@@ -5,8 +5,8 @@ import {
   SkillsSearchResult,
 } from '@cuttingfloor/schema';
 import { findSkill, skills } from '@cuttingfloor/skills';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { guard, ok } from '../result.ts';
+import type { ToolHost } from '../tool-set.ts';
 
 // skills.search and skills.get: how to compose the tools for a common job, written down once
 // (skills/*.md). Not editing primitives; discovery of how to use them (AGENTS.md).
@@ -33,7 +33,7 @@ export async function rankedSkills(
   return [...ranked, ...index.list().filter((s) => !ranked.some((m) => m.slug === s.slug))];
 }
 
-export function registerSkillTools(server: McpServer): void {
+export function registerSkillTools(server: ToolHost): void {
   // Start loading now, so the first search does not wait for the model. A broken library
   // surfaces as the tools' error, not as an unhandled rejection.
   skills().catch(() => undefined);

@@ -1,7 +1,6 @@
 import { AccountGetInput, AccountGetResult } from '@cuttingfloor/schema';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { guard, ok } from '../result.ts';
-import type { ServerDeps } from '../server.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 
 // account.get: the signed-in account's plan and credits. Hosted, the deployment answers it
 // (deps.account); a server you run yourself has no plan or credits.
@@ -17,7 +16,7 @@ export const LOCAL: AccountGetResult = {
   account_url: null,
 };
 
-export function registerAccountTools(server: McpServer, deps: ServerDeps): void {
+export function registerAccountTools(server: ToolHost, deps: ServerDeps): void {
   server.registerTool(
     'account.get',
     {

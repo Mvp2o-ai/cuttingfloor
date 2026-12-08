@@ -9,6 +9,7 @@
 - TypeScript run directly by Node 24 (type stripping). Only erasable syntax: no enums, namespaces or parameter properties. Relative imports carry `.ts`.
 - Workspace packages export `./src/index.ts`; there is no build step. The Docker image runs the source directly.
 - Zod v4 (`import * as z from 'zod/v4'`) for every schema. Tool input and output schemas live in `packages/schema`.
+- MCP (for agents) and REST `/v1` (for apps and other infrastructure) are two adapters side by side over the core tools (`packages/server/src/tool-set.ts`): the same functions power both, and neither wraps, calls or depends on the other. The core imports no MCP; what only agents' hosts need (contract key, Tasks, views, compact tool lists, instructions) lives in the MCP adapter (`server.ts`), and what only apps need (HTTP statuses, headers, OpenAPI) in the REST adapter (`apps/hosted/src/rest.ts`). `packages/server/test/adapters.test.ts` holds the line.
 - MCP via the v2 TypeScript SDK (`@modelcontextprotocol/server`). Spec target: MCP 2026-07-28. HTTP goes through `createMcpHandler` (modern plus stateless 2025 fallback).
 - Stateless: timelines are immutable and content-addressed; every durable thing is a file with a TTL under the data root. No database, no project folders, no in-memory state a restart would lose.
 - Engines are subprocesses (`packages/engine`), always called with argument lists, never a shell. Only the server writes MLT XML, with forced producers.

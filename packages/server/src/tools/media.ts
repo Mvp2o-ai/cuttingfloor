@@ -63,20 +63,16 @@ import {
   TIMELINE_SOUND_ANALYSES,
   withJob,
 } from '@cuttingfloor/schema';
-import type { McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { askFrames, checkFrameState, type JudgedFrame, sampleTimes } from '../frames.ts';
 import { JEV_MODEL, JEV_URL } from '../jev.ts';
-import { LIBRARY_TOOL_META } from '../library.ts';
 import { admitJob } from '../meter.ts';
-import { PLAYER_TOOL_META } from '../player.ts';
 import { type SourceSpan, timelineImage } from '../render.ts';
 import { doneReply, guard, jobReply, jobView, LEAD, leadWith, ok } from '../result.ts';
-import type { ServerDeps } from '../server.ts';
 import { checkSound, type Sound, withSound } from '../sound.ts';
 import { listHeld, startUpload, storageOf, storageRoom } from '../storage.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 import { ZIP_FILES } from '../unzip.ts';
-import { UPLOAD_TOOL_META } from '../upload.ts';
 import {
   checkHearingArgs,
   checkHearingSize,
@@ -529,7 +525,7 @@ function lookDigest(questions: Record<string, { type: string }>, frames: LookFra
   );
 }
 
-export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
+export function registerMediaTools(server: ToolHost, deps: ServerDeps): void {
   const rt = deps.runtime;
 
   /** What an export.video job rendered, for the media's origin. */
@@ -653,7 +649,6 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
       inputSchema: MediaImportInput,
       outputSchema: withJob(MediaInfo),
       // ChatGPT passes a file the user attached as this argument; the player shows the import.
-      _meta: { 'openai/fileParams': ['file'], ...PLAYER_TOOL_META },
       annotations: {
         title: 'Import media',
         readOnlyHint: false,
@@ -667,7 +662,7 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
       const store = rt.jobs.store;
       if (args.idempotency_key) {
         const existing = await store.findIdempotent(owner, 'media.import', args.idempotency_key);
-        if (existing) return jobReply(existing, ctx);
+        if (existing) return jobReply(existing);
       }
       if (Boolean(args.source) === Boolean(args.file)) {
         throw new CfError('bad_request', 'Give either source or file', {
@@ -687,7 +682,7 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
               ...(given.still.timeline_id ? { timeline_id: given.still.timeline_id } : {}),
             }
           : undefined;
-      const signal = (ctx as { mcpReq?: { signal?: AbortSignal } }).mcpReq?.signal;
+      const signal = ctx.signal;
       const source =
         'data' in given
           ? {
@@ -754,7 +749,6 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
             statusMessage: 'already imported',
             result: result as never,
           }),
-          ctx,
         );
       };
       /**
@@ -770,7 +764,6 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
           await startIngest(rt, owner, known, await admitJob(deps.limits), {
             ...(args.idempotency_key ? { idempotencyKey: args.idempotency_key } : {}),
           }),
-          ctx,
         );
       };
       const reuse = async (known: MediaRecord) => (await resumed(known)) ?? already(known);
@@ -908,7 +901,7 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
         ...(room === undefined ? {} : { room }),
         ...(args.idempotency_key ? { idempotencyKey: args.idempotency_key } : {}),
       });
-      return jobReply(job, ctx);
+      return jobReply(job);
     }),
   );
 
@@ -928,7 +921,6 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
       ].join(' '),
       inputSchema: MediaUploadInput,
       outputSchema: MediaUploadResult,
-      _meta: UPLOAD_TOOL_META,
       annotations: {
         title: 'Upload media',
         readOnlyHint: false,
@@ -964,7 +956,6 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
       ].join(' '),
       inputSchema: MediaListInput,
       outputSchema: MediaListResult,
-      _meta: LIBRARY_TOOL_META,
       annotations: {
         title: 'List media',
         readOnlyHint: true,
@@ -1062,7 +1053,7 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
       checkHearingArgs(args);
       if (args.idempotency_key) {
         const existing = await store.findIdempotent(owner, 'media.analyze', args.idempotency_key);
-        if (existing) return jobReply(existing, ctx);
+        if (existing) return jobReply(existing);
       }
       if (args.timeline_id) {
         const timelineId = args.timeline_id;
@@ -1186,7 +1177,7 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
           },
           { ...admit, work: seconds },
         );
-        return jobReply(job, ctx);
+        return jobReply(job);
       }
       const mediaId = args.media_id as string;
       const record = await rt.media.get(owner, mediaId);
@@ -1554,7 +1545,7 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
           ...(span !== undefined ? { work: span } : {}),
         },
       );
-      return jobReply(job, ctx);
+      return jobReply(job);
     }),
   );
 
@@ -1583,7 +1574,7 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
       const store = rt.jobs.store;
       if (args.idempotency_key) {
         const existing = await store.findIdempotent(owner, 'media.correlate', args.idempotency_key);
-        if (existing) return jobReply(existing, ctx);
+        if (existing) return jobReply(existing);
       }
       const sides = { a: args.a, b: args.b };
       let longest = 0;
@@ -1641,15 +1632,13 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
         ...(args.idempotency_key ? { idempotencyKey: args.idempotency_key } : {}),
       };
       if (longest <= CORRELATE_INLINE_SECONDS && !args.a.timeline_id && !args.b.timeline_id) {
-        const signal =
-          (ctx as { mcpReq?: { signal?: AbortSignal } }).mcpReq?.signal ??
-          new AbortController().signal;
-        return doneReply(store, init, await work(inlineJobContext(signal)), ctx);
+        const signal = ctx.signal ?? new AbortController().signal;
+        return doneReply(store, init, await work(inlineJobContext(signal)));
       }
       const admit = await admitJob(deps.limits);
       const job = await store.create({ ...init, statusMessage: 'starting' });
       rt.jobs.start(job, work as never, { ...admit, work: longest });
-      return jobReply(job, ctx);
+      return jobReply(job);
     }),
   );
 
@@ -1663,7 +1652,6 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
       ].join(' '),
       inputSchema: MediaRefInput,
       outputSchema: MediaGetResult,
-      _meta: PLAYER_TOOL_META,
       annotations: {
         title: 'Get media',
         readOnlyHint: true,

@@ -43,9 +43,7 @@ import {
   type TimelineDoc,
   withJob,
 } from '@cuttingfloor/schema';
-import type { CallToolResult, McpServer } from '@modelcontextprotocol/server';
 import type * as z from 'zod/v4';
-import { EDITOR_TOOL_META } from '../editor.ts';
 import { KAZI_CREDITS, KAZI_MADE } from '../gate.ts';
 import { admitJob } from '../meter.ts';
 import {
@@ -66,14 +64,15 @@ import {
   jobView,
   ok,
   pacedWait,
+  type ToolResult,
   waitForChange,
 } from '../result.ts';
-import type { ServerDeps } from '../server.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 import { QA_SKILL, QA_SKILL_NOTE } from './skills.ts';
 
 /** QA on a timeline this short answers inline; longer ones become a job. */
 
-export function registerRenderTools(server: McpServer, deps: ServerDeps): void {
+export function registerRenderTools(server: ToolHost, deps: ServerDeps): void {
   const rt = deps.runtime;
   const readOnly = {
     readOnlyHint: true,
@@ -94,12 +93,12 @@ export function registerRenderTools(server: McpServer, deps: ServerDeps): void {
     },
     guard(async (args, ctx) => {
       const owner = deps.owner();
-      const signal = (ctx as { mcpReq?: { signal?: AbortSignal } }).mcpReq?.signal;
+      const signal = ctx.signal;
       const mime = `image/${args.format}`;
       const groupsOf = (frames: number[]) =>
         args.layout === 'grid' ? [frames] : frames.map((f) => [f]);
       const images: z.infer<typeof RenderFramesResult>['images'] = [];
-      const content: CallToolResult['content'] = [];
+      const content: ToolResult['content'] = [];
       const quality = args.format === 'png' ? undefined : args.quality;
       /** The image inline, and kept under outputs/ for its signed link. */
       const add = async (
@@ -190,7 +189,6 @@ export function registerRenderTools(server: McpServer, deps: ServerDeps): void {
       ].join(' '),
       inputSchema: ExportVideoInput,
       outputSchema: withJob(ExportResult),
-      _meta: EDITOR_TOOL_META,
       annotations: {
         title: 'Export video',
         readOnlyHint: false,
@@ -207,7 +205,7 @@ export function registerRenderTools(server: McpServer, deps: ServerDeps): void {
       const args = { ...input, preset };
       if (args.idempotency_key) {
         const existing = await store.findIdempotent(owner, 'export.video', args.idempotency_key);
-        if (existing) return withWarning(jobReply(existing, ctx), renamed);
+        if (existing) return withWarning(jobReply(existing), renamed);
       }
       const doc = await rt.timelines.get(owner, args.timeline_id);
       if (!lengthFrames(doc))
@@ -352,7 +350,7 @@ export function registerRenderTools(server: McpServer, deps: ServerDeps): void {
           kept: 'Copies of clips it had finished making (cleaned sound, in-between frames, fills) are kept and reused, so the new job starts from them',
         },
       );
-      return withWarning(jobReply(job, ctx), renamed);
+      return withWarning(jobReply(job), renamed);
     }),
   );
 
@@ -440,14 +438,7 @@ export function registerRenderTools(server: McpServer, deps: ServerDeps): void {
       }
       const ids = args.job_id ? [args.job_id] : [...new Set(args.job_ids)];
       const wait = pacedWait(owner, ids, args.wait_seconds);
-      await waitForChange(
-        rt.jobs.store,
-        owner,
-        ids,
-        wait.seconds,
-        (ctx as { mcpReq?: { signal?: AbortSignal } }).mcpReq?.signal,
-        wait.paced,
-      );
+      await waitForChange(rt.jobs.store, owner, ids, wait.seconds, ctx.signal, wait.paced);
       answered(owner, ids);
       // One job is read for its result; many at once are a status check, kept small.
       const mode = args.result ?? (args.job_id ? 'full' : 'summary');
@@ -456,7 +447,7 @@ export function registerRenderTools(server: McpServer, deps: ServerDeps): void {
       const extra = (job: Job) => {
         if (mode !== 'full') return [];
         const done = job.result as
-          | { isError?: boolean; content?: CallToolResult['content'] }
+          | { isError?: boolean; content?: ToolResult['content'] }
           | undefined;
         return done && !done.isError ? (done.content ?? []).filter((c) => c.type !== 'text') : [];
       };
@@ -659,7 +650,7 @@ export function currentPreset(
 }
 
 /** Puts the deprecation first in the reply's hint, where the agent reads what to do next. */
-function withWarning(reply: CallToolResult, renamed: OldPreset | undefined): CallToolResult {
+function withWarning(reply: ToolResult, renamed: OldPreset | undefined): ToolResult {
   const structured = reply.structuredContent;
   if (!renamed || !structured || reply.isError) return reply;
   const hint =
