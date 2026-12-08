@@ -37,6 +37,19 @@ export const KAZI_CREDITS = 'ai.apifunnel/credits';
 /** How a release was asked for; `kazi` is paid in Kazi's credits, never from this account's. */
 export type ReleaseVia = 'tool' | 'rest' | 'page' | 'kazi';
 
+/**
+ * One request from Kazi (contract v1.4): the person's spendable Kazi credits as its token states
+ * them (undefined: Kazi doesn't meter them), less what this request has released so far, and what
+ * it released, which Kazi charges from the result's `_meta[KAZI_CREDITS]`.
+ */
+export interface KaziPay {
+  left: number | undefined;
+  charged: number;
+}
+
+/** The job meta a Kazi caller's export or create.* job carries: Kazi pays for its file. */
+export const KAZI_MADE = { payer: 'kazi' } as const;
+
 export const RELEASES = defineCollection<Release>({
   name: 'export_releases',
   scope: 'owner',
@@ -70,6 +83,13 @@ export interface MarkState {
   watermarked: boolean;
   release_credits?: number;
 }
+
+/** A file's state for the one result that answers for it, with what to offer, in words. */
+export type Described = MarkState & {
+  final_url?: string;
+  credits_left?: number | null;
+  watermark_note?: string;
+};
 
 /** A gated file: what releases it and what it costs. */
 interface Gated {
@@ -144,9 +164,64 @@ export class DownloadGate {
   /** Whether the file behind a signed link has the watermark now, and what removing it costs. */
   async state(owner: string, id: string): Promise<MarkState> {
     const gated = await this.#gated(owner, id);
-    if (!gated || (await this.#exempt(owner))) return { watermarked: false };
+    if (!gated) return { watermarked: false };
+    // Kazi's own plans say who pays for what Kazi made, so this account's plan plays no part.
+    if (!(await this.#kaziMade(owner, gated)) && (await this.#exempt(owner)))
+      return { watermarked: false };
     if (await this.#released(owner, gated.releaseId)) return { watermarked: false };
     return { watermarked: true, release_credits: gated.credits };
+  }
+
+  /** Whether a Kazi caller started the job that made a gated file. */
+  async #kaziMade(owner: string, gated: Gated): Promise<boolean> {
+    if (!gated.releaseId.startsWith('j_')) return false;
+    const job = await this.#rt.jobs.store.get(gated.releaseId, owner);
+    return job?.meta?.payer === KAZI_MADE.payer;
+  }
+
+  /**
+   * A file as a Kazi caller is handed it. One Kazi made is released as it is handed over, at its
+   * price, which Kazi charges (`pay.charged`); with fewer Kazi credits than that it stays the
+   * review copy until export.release. Any other (made through another way in) reads as it is,
+   * without this account's credits or final link.
+   */
+  async deliver(owner: string, id: string, pay: KaziPay): Promise<Described> {
+    const gated = await this.#gated(owner, id);
+    if (!gated || (await this.#released(owner, gated.releaseId))) return { watermarked: false };
+    if (!(await this.#kaziMade(owner, gated)))
+      return this.described(owner, id, async () => undefined);
+    if (pay.left === undefined || pay.left >= gated.credits) {
+      if ((await this.#record(owner, gated, 'kazi')).stood) charge(pay, gated.credits);
+      return { watermarked: false };
+    }
+    return {
+      watermarked: true,
+      release_credits: gated.credits,
+      watermark_note: kaziShortNote(gated.credits, pay.left),
+    };
+  }
+
+  /**
+   * Records a release once. Of releases at the same moment one record stands: `stood` says
+   * whether it was this one, and `released_at` is the one that stood.
+   */
+  async #record(
+    owner: string,
+    gated: Gated,
+    via: ReleaseVia,
+  ): Promise<{ stood: boolean; released_at: string }> {
+    const record: Release = {
+      id: gated.releaseId,
+      released_at: new Date().toISOString(),
+      credits: gated.credits,
+      minutes: gated.minutes,
+      via,
+    };
+    const releases = this.#rt.ws.records.collection(RELEASES, { owner });
+    const stood = await releases.insertOnce(gated.releaseId, record);
+    const first = stood ? record : await releases.get(gated.releaseId);
+    await floorChanged(this.#rt.ws, owner);
+    return { stood, released_at: first?.released_at ?? record.released_at };
   }
 
   /**
@@ -197,9 +272,7 @@ export class DownloadGate {
     id: string,
     readCredits?: () => Promise<number | null | undefined>,
     url?: string,
-  ): Promise<
-    MarkState & { final_url?: string; credits_left?: number | null; watermark_note?: string }
-  > {
+  ): Promise<Described> {
     const state = await this.state(owner, id);
     if (!state.watermarked || state.release_credits === undefined) return state;
     const left = await (readCredits ?? (() => this.credits(owner)))();
@@ -268,6 +341,8 @@ export class DownloadGate {
     owner: string,
     ref: { job_id?: string | undefined; media_id?: string | undefined },
     via: ReleaseVia,
+    /** Via `kazi`: the request's Kazi credits, checked against the price and charged. */
+    pay?: KaziPay,
   ): Promise<{
     /** The export or create.* job released; null for a media no job made (a still). */
     job_id: string | null;
@@ -278,45 +353,33 @@ export class DownloadGate {
     /** The signed file to hand back links for. */
     file: { id: string; name: string };
   }> {
-    const rt = this.#rt;
+    const kazi = via === 'kazi';
     const file = await this.#file(owner, ref);
     const gated = await this.#gated(owner, file.id);
     const price = gated?.credits ?? 0;
     const jobId = gated?.releaseId.startsWith('j_') ? gated.releaseId : (ref.job_id ?? null);
-    const now = new Date().toISOString();
-    const free = async () => ({
+    const free = async (released_at = new Date().toISOString()) => ({
       job_id: jobId,
       credits: 0,
       price,
       // Kazi's credits are Kazi's: none of this account's are told.
-      balance: via === 'kazi' ? null : await this.#hooks.balance(owner),
-      released_at: now,
+      balance: kazi ? null : await this.#hooks.balance(owner),
+      released_at,
       file,
     });
-    if (!gated || (await this.#hooks.exempt(owner))) return free();
+    // Kazi's own plans say who pays through Kazi, so this account's plan plays no part there.
+    if (!gated || (!kazi && (await this.#hooks.exempt(owner)))) return free();
     const known = await this.#released(owner, gated.releaseId);
-    if (known) return { ...(await free()), released_at: known.released_at };
-    const spent = via === 'kazi' ? { balance: null } : await this.#spend(owner, gated);
-    const record: Release = {
-      id: gated.releaseId,
-      released_at: now,
-      credits: price,
-      minutes: gated.minutes,
-      via,
-    };
-    const releases = rt.ws.records.collection(RELEASES, { owner });
-    // Of releases at the same moment one record stands; the ledger spent once under its ref.
-    // Kazi charges what the result says, so only the release that stands says a price.
-    let charged = price;
-    if (!(await releases.insertOnce(gated.releaseId, record))) {
-      const first = await releases.get(gated.releaseId);
-      if (first) record.released_at = first.released_at;
-      if (via === 'kazi') charged = 0;
-    }
-    await floorChanged(rt.ws, owner);
+    if (known) return free(known.released_at);
+    if (kazi && pay?.left !== undefined && pay.left < price) throw kaziShort(price, pay.left);
+    const spent = kazi ? { balance: null } : await this.#spend(owner, gated);
+    // The ledger spent once under its ref; Kazi charges what the result says, so only the
+    // release that stood says a price.
+    const record = await this.#record(owner, gated, via);
+    if (kazi && record.stood && pay) charge(pay, price);
     return {
       job_id: jobId,
-      credits: charged,
+      credits: kazi && !record.stood ? 0 : price,
       price,
       balance: spent.balance,
       released_at: record.released_at,
@@ -423,6 +486,29 @@ function priced(
     minutes: cleanCopyMinutes(length),
     createdAt,
   };
+}
+
+/** Adds a release to what a Kazi request charges, and takes it from the credits it has left. */
+function charge(pay: KaziPay, price: number): void {
+  pay.charged += price;
+  if (pay.left !== undefined) pay.left -= price;
+}
+
+/** A release through Kazi that the person's Kazi credits don't cover. */
+function kaziShort(price: number, left: number): CfError {
+  return new CfError(
+    'quota_exceeded',
+    `Removing the watermark from this file uses ${credits(price)}; the user has ${credits(left)}`,
+    {
+      hint: 'The file still downloads with the cuttingfloor watermark, and editing keeps working. Tell the user the watermark can be removed once they have the credits',
+      detail: { price, credits_left: left },
+    },
+  );
+}
+
+/** A file Kazi made whose price is more than the person's Kazi credits, in words. */
+function kaziShortNote(price: number, left: number): string {
+  return `This is the review copy, with watermark (cuttingfloor's logo on the picture): the copy without watermark uses ${credits(price)} and the user has ${credits(left)}. export.release removes the watermark once they have the credits.`;
 }
 
 function credits(n: number): string {

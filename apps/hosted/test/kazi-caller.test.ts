@@ -35,6 +35,8 @@ let workosDown = false;
 let made = 0;
 const spends: Array<{ owner: string; ref: string; credits: number }> = [];
 const balances = new Map<string, number>();
+/** Accounts on a given plan (lifetime, staff), which never carry the mark for direct callers. */
+const exemptOwners = new Set<string>();
 
 const realFetch = globalThis.fetch;
 async function workos(url: URL, init?: RequestInit): Promise<Response> {
@@ -88,7 +90,7 @@ beforeAll(async () => {
   await runtime.start({ sweep: false });
   runtime.useGate(
     {
-      exempt: async () => false,
+      exempt: async (owner) => exemptOwners.has(owner),
       balance: async (owner) => balances.get(owner) ?? 3,
       spend: async (owner, ref, credits) => {
         spends.push({ owner, ref, credits });
@@ -174,10 +176,14 @@ type Out = {
 const call = (c: Client, name: string, args: Record<string, unknown>) =>
   c.callTool({ name, arguments: args }) as Promise<Out>;
 
-/** A finished export of `seconds` for `owner`, as export.video leaves one. */
-async function exported(owner: string, seconds: number) {
+/** A finished export of `seconds` for `owner`, as export.video leaves one (`kazi`: Kazi's caller asked). */
+async function exported(owner: string, seconds: number, kazi = false) {
   const store = runtime.jobs.store;
-  const job = await store.create({ owner, tool: 'export.video' });
+  const job = await store.create({
+    owner,
+    tool: 'export.video',
+    ...(kazi ? { meta: { payer: 'kazi' } } : {}),
+  });
   await runtime.outputs.write(owner, job.id, 'cut.mp4', 'clean cut.mp4', 'export');
   const signed = await runtime.signOutput(owner, job.id, 'cut.mp4');
   const result = {
@@ -243,10 +249,73 @@ describe('Kazi as a first-party caller', () => {
     expect(spends).toEqual([]);
   });
 
+  it('hands over what Kazi made without the mark, priced once for Kazi to charge', async () => {
+    const { jobId, url } = await exported(ACCOUNT, 40, true);
+    const kazi = await connect(await assertion({ credits: 5 }));
+    const read = await call(kazi, 'job.get', { job_id: jobId });
+    const result = (read.structuredContent as { result: Record<string, unknown> }).result;
+    expect(result.watermarked).toBe(false);
+    expect(result.release_credits).toBeUndefined();
+    expect(read._meta?.['ai.apifunnel/credits']).toBe(0.75);
+    expect(spends).toEqual([]);
+    expect(
+      await runtime.ws.records.collection(RELEASES, { owner: ACCOUNT }).get(jobId),
+    ).toMatchObject({ via: 'kazi', credits: 0.75 });
+    expect(await (await fetch(url)).text()).toBe('clean cut.mp4');
+    // Handed over again: nothing more to charge.
+    const again = await call(kazi, 'job.get', { job_id: jobId });
+    expect(again._meta?.['ai.apifunnel/credits']).toBeUndefined();
+  });
+
+  it('keeps the review copy when Kazi credits fall short, and refuses the release', async () => {
+    const { jobId, url } = await exported(ACCOUNT, 40, true);
+    const short = await connect(await assertion({ credits: 0.5 }));
+    const read = await call(short, 'job.get', { job_id: jobId });
+    const result = (read.structuredContent as { result: Record<string, unknown> }).result;
+    expect(result).toMatchObject({ watermarked: true, release_credits: 0.75 });
+    expect(String(result.watermark_note)).toContain('the user has 0.5 credits');
+    expect(read._meta?.['ai.apifunnel/credits']).toBeUndefined();
+    expect(await (await fetch(url)).text()).toBe(`clean cut.mp4${MARK}`);
+    const refused = await call(short, 'export.release', { job_id: jobId });
+    expect(refused.isError).toBe(true);
+    expect(refused.structuredContent).toMatchObject({ code: 'quota_exceeded' });
+    // Kazi doesn't meter this person (no claim): released, and the price stated.
+    const unmetered = await connect(await assertion());
+    const released = await call(unmetered, 'export.release', { job_id: jobId });
+    expect(released._meta?.['ai.apifunnel/credits']).toBe(0.75);
+    expect(spends).toEqual([]);
+  });
+
+  it("states the real price through Kazi whatever this account's plan", async () => {
+    exemptOwners.add(ACCOUNT);
+    try {
+      const { jobId } = await exported(ACCOUNT, 70, true);
+      const kazi = await connect(await assertion({ credits: 5 }));
+      const read = await call(kazi, 'job.get', { job_id: jobId });
+      expect(read._meta?.['ai.apifunnel/credits']).toBe(1.25);
+      // A release through Kazi on such an account states its price too.
+      const made = await exported(ACCOUNT, 10, true);
+      const short = await connect(await assertion({ credits: 0 }));
+      expect(
+        (
+          (await call(short, 'job.get', { job_id: made.jobId })).structuredContent as {
+            result: Record<string, unknown>;
+          }
+        ).result.watermarked,
+      ).toBe(true);
+      expect(await (await fetch(made.url)).text()).toBe(`clean cut.mp4${MARK}`);
+      expect((await call(kazi, 'export.release', { job_id: made.jobId }))._meta).toMatchObject({
+        'ai.apifunnel/credits': 0.25,
+      });
+    } finally {
+      exemptOwners.delete(ACCOUNT);
+    }
+  });
+
   it('says how to release in its instructions, without our credits', async () => {
     const kazi = await connect(await assertion());
     const text = kazi.getInstructions() ?? '';
-    expect(text).toContain("charged once to the user's Kazi credits");
+    expect(text).toContain("comes without watermark and costs the user's Kazi credits once");
     expect(text).not.toContain('final_url');
   });
 
@@ -360,7 +429,12 @@ describe('Kazi as a first-party caller', () => {
     expect(await (await fetch(url)).text()).toBe('clean cut.mp4');
     const again = await v1('export.release', await rest(), { job_id: jobId });
     expect(again.headers.get('ai-apifunnel-credits')).toBe('0');
-    // A read has no price at all.
+    // What Kazi made is released as /v1 hands it over, its price in the header.
+    const made = await exported(ACCOUNT, 70, true);
+    const delivered = await v1('job.get', await rest({ credits: 2 }), { job_id: made.jobId });
+    expect(delivered.headers.get('ai-apifunnel-credits')).toBe('1.25');
+    expect(await (await fetch(made.url)).text()).toBe('clean cut.mp4');
+    // A read of a file already clean has no price at all.
     const read = await v1('job.get', await rest(), { job_id: jobId });
     expect(read.status).toBe(200);
     expect(read.headers.get('ai-apifunnel-credits')).toBeNull();

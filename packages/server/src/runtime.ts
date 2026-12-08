@@ -32,7 +32,7 @@ import { CALLS, CALLS_TTL_MS, type CallEntry, jobEnd, recordCall } from './calls
 import { DEMO_CLIP_URLS } from './demo-clips.ts';
 import { Drain } from './drain.ts';
 import { exportText } from './export-text.ts';
-import { DownloadGate, type GateHooks, RELEASES } from './gate.ts';
+import { DownloadGate, type GateHooks, type KaziPay, RELEASES } from './gate.ts';
 import { SearchIndexer } from './indexer.ts';
 import { METER, METER_TTL_MS, type MeterEntry, meterJob, meterJudgments } from './meter.ts';
 import { Outputs } from './outputs.ts';
@@ -749,15 +749,17 @@ export class Runtime {
    * links this server signed are renewed (the old signature must check out, expired or not), and
    * each old expiry time in the value moves to the new one.
    */
-  async freshLinks<T>(value: T, payer?: 'kazi'): Promise<T> {
-    return exportsInWords(await this.#markState(await this.#freshLinks(value), payer));
+  async freshLinks<T>(value: T, kazi?: KaziPay, deliver = true): Promise<T> {
+    return exportsInWords(await this.#markState(await this.#freshLinks(value), kazi, deliver));
   }
 
   /**
    * A finished job (or a list of them) with its file's mark state as it is now: a release after
-   * the job ended clears `watermarked` from what reading it gives.
+   * the job ended clears `watermarked` from what reading it gives. To a Kazi caller (`kazi`), a
+   * file Kazi made is released as it is handed over (`deliver`; a list only shows), and never
+   * with a final link or this account's credits.
    */
-  async #markState<T>(value: T, payer?: 'kazi'): Promise<T> {
+  async #markState<T>(value: T, kazi: KaziPay | undefined, deliver: boolean): Promise<T> {
     const gate = this.gate;
     if (!gate || value === undefined || value === null) return value;
     // One balance read per owner for the whole answer, however many jobs it lists.
@@ -770,9 +772,10 @@ export class Runtime {
         if (!balances.has(owner)) balances.set(owner, gate.credits(owner));
         return balances.get(owner) as Promise<number | null | undefined>;
       };
-      // Kazi pays for its releases: no final link (it spends here) and no credits of ours.
-      const state = await (payer === 'kazi'
-        ? gate.described(owner, job.id, async () => undefined)
+      const state = await (kazi
+        ? deliver
+          ? gate.deliver(owner, job.id, kazi)
+          : gate.described(owner, job.id, async () => undefined)
         : gate.described(owner, job.id, readCredits, out.url)
       ).catch(() => undefined);
       if (!state) continue;

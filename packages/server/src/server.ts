@@ -6,6 +6,7 @@ import { registerCatalogs } from './catalog.ts';
 import { isStandard, requireContract, rewriteJson } from './contract.ts';
 import { drainingError } from './drain.ts';
 import { registerEditor } from './editor.ts';
+import { KAZI_CREDITS, type KaziPay } from './gate.ts';
 import { registerLibrary } from './library.ts';
 import type { OwnerLimits } from './meter.ts';
 import { registerPlayer } from './player.ts';
@@ -69,6 +70,12 @@ export interface ServerDeps {
    * carry neither the final link nor this account's credits.
    */
   payer?: 'kazi';
+  /**
+   * With payer `kazi`: the person's spendable Kazi credits from the token (left undefined: Kazi
+   * doesn't meter them), and what this request releases; a file Kazi made is released as its
+   * result is handed over, when the credits cover it, and the result states the price.
+   */
+  kazi?: KaziPay;
   /** The score store: a score document by id (render.notes, render.spectrogram). Absent: a score_id is refused. */
   loadScore?: LoadScore;
   /** A score's sound over a range, rendered to a WAV (render.spectrogram). Absent: a score_id is refused. */
@@ -94,7 +101,7 @@ function instructions(config: Runtime['config'], payer?: 'kazi'): string {
     ? ''
     : payer === 'kazi'
       ? `
-Credits: making is free (edits, jobs, judgments). Exports, created media and full-size frames come watermarked (watermarked: true): url is the review copy with a cuttingfloor watermark, free. export.release removes the watermark for release_credits (priced by length), charged once to the user's Kazi credits; tell them the price and get their go-ahead first. Audio, text and their own uploads are never watermarked.`
+Credits: editing, previews, analysis and judgments are free. A picture you make (an export, a create.* media) comes without watermark and costs the user's Kazi credits once, when its finished result reaches you (_meta["ai.apifunnel/credits"] says how many), priced by its finished length. Tell the user that and get their go-ahead before making one; look with preview "inline" and render.frames, which cost nothing. When their credits don't cover it, the result is the review copy with a watermark (watermarked: true) until export.release removes it. Audio, text and their own uploads cost nothing.`
       : `
 Credits: making is free (edits, jobs, judgments). Exports, created media and full-size frames come as two links (watermarked: true): url, the review copy with a cuttingfloor watermark, free; final_url, the clean copy, which spends release_credits (priced by length) once when opened. Give the user both, with the price and credits_left; export.release also removes it. Audio, text and their own uploads are never watermarked.`;
   return `cuttingfloor is a headless video editor: media comes in, is cut and finished, and leaves as a download. Work, not storage: ${KEEPING}; links work ${span(config.outputUrlTtlMs)} (re-read for fresh ones). Download finished or approved work (or have the user); if they count on keeping it, say it's temporary. To go on later, keep timeline.get's document (timeline.load) and the files (media.import again). media.delete drops unwanted media.
@@ -151,6 +158,10 @@ export function createServer(deps: ServerDeps): McpServer {
   // Only where support.contact is offered.
   if (deps.runtime.config.mode === 'hosted') offerSupportOnRepeatedErrors(server, deps);
   requireContract(server, deps.payer);
+  if (deps.payer === 'kazi') {
+    deps.kazi ??= { left: undefined, charged: 0 };
+    chargeKazi(server, deps.kazi);
+  }
   compactSchemas(server);
   allowTaskReplies(server);
   drainTools(server, deps.runtime);
@@ -206,6 +217,30 @@ function drainTools(server: McpServer, runtime: ServerDeps['runtime']): void {
           return toErrorResult(drainingError());
         }
         return handler(...args);
+      }) as never,
+    )) as typeof server.registerTool;
+}
+
+/**
+ * A Kazi caller's tool result states what the call released in `_meta[KAZI_CREDITS]`, for Kazi to
+ * charge; a tool that states its own (export.release, 0 when already released) keeps it.
+ */
+function chargeKazi(server: McpServer, pay: KaziPay): void {
+  const register = server.registerTool.bind(server);
+  server.registerTool = ((name: string, config: unknown, handler: (...a: unknown[]) => unknown) =>
+    register(
+      name,
+      config as never,
+      (async (...args: unknown[]) => {
+        const before = pay.charged;
+        const result = (await handler(...args)) as {
+          isError?: boolean;
+          _meta?: Record<string, unknown>;
+        };
+        const charged = pay.charged - before;
+        if (!result || result.isError || charged <= 0 || result._meta?.[KAZI_CREDITS] !== undefined)
+          return result;
+        return { ...result, _meta: { ...result._meta, [KAZI_CREDITS]: charged } };
       }) as never,
     )) as typeof server.registerTool;
 }

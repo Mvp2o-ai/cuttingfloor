@@ -1719,10 +1719,11 @@ export function registerMediaTools(server: McpServer, deps: ServerDeps): void {
         args.end_seconds !== undefined ||
         args.offset > 0 ||
         args.limit !== undefined;
-      // Kazi pays for its releases: no final link (it spends here) and no credits of ours.
+      // To Kazi, a media Kazi made is released as it is handed over, and Kazi charges it; never
+      // a final link (it spends here) nor credits of ours.
       const mark = rt.gate
-        ? deps.payer === 'kazi'
-          ? await rt.gate.described(owner, record.media_id, async () => undefined)
+        ? deps.kazi
+          ? await rt.gate.deliver(owner, record.media_id, deps.kazi)
           : await rt.gate.described(owner, record.media_id, undefined, link?.url)
         : undefined;
       const answer: Record<string, unknown> = {

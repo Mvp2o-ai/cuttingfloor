@@ -46,6 +46,7 @@ import {
 } from '@cuttingfloor/schema';
 import type { McpServer } from '@modelcontextprotocol/server';
 import type * as z from 'zod/v4';
+import { KAZI_MADE } from '../gate.ts';
 import { admitJob } from '../meter.ts';
 import { renderInSandbox } from '../motion.ts';
 import { pairedSpan } from '../render.ts';
@@ -180,7 +181,12 @@ export function mediaCreator(deps: ServerDeps) {
     const job = await store.create({
       owner,
       tool,
-      meta: { media_id: record.media_id, ...(from.length ? { inputs: from.join(',') } : {}) },
+      meta: {
+        media_id: record.media_id,
+        ...(from.length ? { inputs: from.join(',') } : {}),
+        // Kazi pays for what its callers make: the media is released as Kazi is handed it.
+        ...(deps.payer === 'kazi' ? KAZI_MADE : {}),
+      },
       statusMessage: `making ${record.media_id}`,
       ...key,
     });
