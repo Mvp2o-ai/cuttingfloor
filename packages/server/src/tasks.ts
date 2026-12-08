@@ -10,10 +10,11 @@ import {
   type McpServer,
   ProtocolError,
   ProtocolErrorCode,
+  type ServerContext,
 } from '@modelcontextprotocol/server';
 import { KAZI_CREDITS } from './gate.ts';
-import { freshResult, toTask } from './result.ts';
-import type { ServerDeps } from './server.ts';
+import { freshResult, type ToolResult, toTask } from './result.ts';
+import type { ServerDeps } from './tool-set.ts';
 
 /**
  * MCP Tasks (io.modelcontextprotocol/tasks, 2026-07-28) on top of the job store.
@@ -75,10 +76,40 @@ function detailed(deps: ServerDeps, job: Job) {
     ...toTask(job, deps.runtime.jobs.estimate(job.id)),
     resultType: 'complete',
     ...(job.status === 'completed' && job.result
-      ? { result: { ...freshResult(job.result as CallToolResult), resultType: 'complete' } }
+      ? { result: { ...freshResult(job.result as ToolResult), resultType: 'complete' } }
       : {}),
     ...(job.status === 'failed'
       ? { error: job.error ?? { code: -32603, message: 'Task failed' } }
       : {}),
   };
+}
+
+/**
+ * True when this request is on the 2026-07-28 protocol and the client declared the Tasks
+ * extension in its per-request capabilities, so a long call may answer with a task.
+ */
+export function wantsTask(ctx: ServerContext): boolean {
+  const envelope = (ctx as { mcpReq?: { envelope?: Record<string, unknown> } }).mcpReq?.envelope;
+  if (!envelope?.['io.modelcontextprotocol/protocolVersion']) return false;
+  const caps = envelope['io.modelcontextprotocol/clientCapabilities'] as
+    | { extensions?: Record<string, unknown> }
+    | undefined;
+  return Boolean(caps?.extensions?.[TASKS_EXTENSION_ID_V2]);
+}
+
+/**
+ * A long call's job handle (jobReply: its status_uri) as a task, for a client that runs Tasks;
+ * any other result as it is.
+ */
+export async function taskReply(
+  deps: ServerDeps,
+  ctx: ServerContext,
+  result: ToolResult,
+): Promise<ToolResult | (ReturnType<typeof toTask> & { resultType: 'task' })> {
+  const sc = result.structuredContent as { job_id?: unknown; status_uri?: unknown } | undefined;
+  if (result.isError || typeof sc?.job_id !== 'string' || typeof sc.status_uri !== 'string')
+    return result;
+  if (!wantsTask(ctx)) return result;
+  const job = await deps.runtime.jobs.store.get(sc.job_id, deps.owner());
+  return job ? { ...toTask(job), resultType: 'task' } : result;
 }

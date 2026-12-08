@@ -23,14 +23,13 @@ import {
   TIMELINE_PICTURE_ANALYSES,
   type TimelineDoc,
 } from '@cuttingfloor/schema';
-import type { CallToolResult } from '@modelcontextprotocol/server';
 import { askFrames, sampleTimes } from '../frames.ts';
 import { JEV_MODEL, JEV_URL } from '../jev.ts';
 import { admitJob } from '../meter.ts';
 import { assertOnline, sourcesFor } from '../render.ts';
-import { jobReply, ok } from '../result.ts';
-import type { ServerDeps } from '../server.ts';
+import { jobReply, ok, type ToolResult } from '../result.ts';
 import type { Sound } from '../sound.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 import { PICTURE } from './judge.ts';
 
 // The measured facts of media.analyze kept apart from media.ts: speakers and voice on a sound,
@@ -275,7 +274,7 @@ export async function analyzeTimelinePicture(
   args: MeasureArgs,
   ctx: unknown,
   lookDigest: (questions: Record<string, { type: string }>, frames: never[]) => unknown,
-): Promise<CallToolResult> {
+): Promise<ToolResult> {
   const rt = deps.runtime;
   const owner = deps.owner();
   const store = rt.jobs.store;
@@ -509,5 +508,5 @@ export async function analyzeTimelinePicture(
     },
     admit,
   );
-  return jobReply(job, ctx);
+  return jobReply(job);
 }

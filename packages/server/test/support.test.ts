@@ -5,7 +5,7 @@ import { createServer } from '@cuttingfloor/server';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { beforeAll, describe, expect, it } from 'vitest';
-import { offersSupport } from '../src/tools/support.ts';
+import { offersSupport } from '../src/support-offer.ts';
 import { call, connect, type TestEnv, testRuntime } from './helpers.ts';
 
 // support.contact: every call answers with the acknowledgement and keeps one record per message;

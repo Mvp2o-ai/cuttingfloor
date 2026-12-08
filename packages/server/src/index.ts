@@ -1,4 +1,4 @@
-export { type CallEntry, readCalls } from './calls.ts';
+export { type CallEntry, callOutcome, readCalls } from './calls.ts';
 export { CONTRACT_ARG, contractOf } from './contract.ts';
 export {
   DRAIN_MARKER,
@@ -52,7 +52,7 @@ export {
   type RuntimeConfig,
   urlSecretKey,
 } from './runtime.ts';
-export { createServer, type ServerDeps } from './server.ts';
+export { createServer } from './server.ts';
 export {
   answerSounds,
   fuseRankings,
@@ -74,6 +74,15 @@ export {
   SoundSharing,
 } from './sound-share.ts';
 export { listHeld, startUpload, storageOf, storedBytes } from './storage.ts';
+export {
+  buildTools,
+  callTool,
+  compactJson,
+  type ServerDeps,
+  type ToolDef,
+  ToolSet,
+  toJson,
+} from './tool-set.ts';
 export { readSupportMessages, type SupportMessage } from './tools/support.ts';
 export { RECORDER_JS } from './upload.ts';
 export { UPLOADS, UploadRefused, type UploadState, Uploads } from './uploads.ts';

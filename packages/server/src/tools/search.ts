@@ -15,14 +15,13 @@ import {
   type SeekCriterion,
   withJob,
 } from '@cuttingfloor/schema';
-import type { McpServer } from '@modelcontextprotocol/server';
 import type * as z from 'zod/v4';
 import { askFrames } from '../frames.ts';
 import { askJev, JEV_MODEL, JEV_URL } from '../jev.ts';
 import { admitJob } from '../meter.ts';
 import { framesUri } from '../render.ts';
 import { doneReply, guard, jobReply, ok } from '../result.ts';
-import type { ServerDeps } from '../server.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 import { jevKeyRequired } from './judge.ts';
 
 // media.search: media.seek across the floor. Free filters first (kind, ids, origin, name,
@@ -172,7 +171,7 @@ function runs(
 
 const round = (n: number) => Math.round(n * 1000) / 1000;
 
-export function registerSearchTools(server: McpServer, deps: ServerDeps): void {
+export function registerSearchTools(server: ToolHost, deps: ServerDeps): void {
   const rt = deps.runtime;
 
   server.registerTool(
@@ -214,7 +213,7 @@ export function registerSearchTools(server: McpServer, deps: ServerDeps): void {
       }
       if (args.idempotency_key) {
         const existing = await store.findIdempotent(owner, 'media.search', args.idempotency_key);
-        if (existing) return jobReply(existing, ctx);
+        if (existing) return jobReply(existing);
       }
       const from = args.start_seconds ?? 0;
       const until = args.end_seconds ?? Number.POSITIVE_INFINITY;
@@ -353,14 +352,13 @@ export function registerSearchTools(server: McpServer, deps: ServerDeps): void {
       }
       const init = { owner, tool: 'media.search', meta: {} };
       if (!judgments) {
-        return doneReply(store, init, ok({ searched: true, ...base, matches: empty }), ctx);
+        return doneReply(store, init, ok({ searched: true, ...base, matches: empty }));
       }
       if (estimate.judgments > CONFIRM_OVER_JUDGMENTS && !args.cost_override) {
         return doneReply(
           store,
           init,
           ok({ searched: false, ...base, warning: warning(estimate, args), matches: empty }),
-          ctx,
         );
       }
 
@@ -479,7 +477,7 @@ export function registerSearchTools(server: McpServer, deps: ServerDeps): void {
         },
         { ...admit, lane: 'remote', work: judgments },
       );
-      return jobReply(job, ctx);
+      return jobReply(job);
     }),
   );
 }

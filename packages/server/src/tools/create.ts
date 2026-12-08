@@ -44,15 +44,14 @@ import {
   UPSCALE_LIMITS,
   withJob,
 } from '@cuttingfloor/schema';
-import type { McpServer } from '@modelcontextprotocol/server';
 import type * as z from 'zod/v4';
 import { KAZI_MADE } from '../gate.ts';
 import { admitJob } from '../meter.ts';
 import { renderInSandbox } from '../motion.ts';
 import { pairedSpan } from '../render.ts';
 import { guard, jobReply, ok } from '../result.ts';
-import type { ServerDeps } from '../server.ts';
 import { SYNC_URL, syncKeyRequired, syncLipsync } from '../sync.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 
 // create.*: new media from a recipe. Each is a job whose result is a media_id; the same recipe
 // returns the same media while it lives. HTML runs only in the motion sandbox.
@@ -152,7 +151,7 @@ export function mediaCreator(deps: ServerDeps) {
     const store = rt.jobs.store;
     if (args.idempotency_key) {
       const existing = await store.findIdempotent(owner, tool, args.idempotency_key);
-      if (existing) return jobReply(existing, ctx);
+      if (existing) return jobReply(existing);
     }
     const hash = createHash('sha256')
       .update(JSON.stringify([tool, RECIPE_VERSION, recipe]))
@@ -169,7 +168,6 @@ export function mediaCreator(deps: ServerDeps) {
           statusMessage: 'made before from the same recipe',
           result: ok((await shape(known)) as never) as never,
         }),
-        ctx,
       );
     }
     const admit = await admitJob(deps.limits);
@@ -227,11 +225,11 @@ export function mediaCreator(deps: ServerDeps) {
       },
       { lane, ...admit, ...(work ? { work } : {}) },
     );
-    return jobReply(job, ctx);
+    return jobReply(job);
   };
 }
 
-export function registerCreateTools(server: McpServer, deps: ServerDeps): void {
+export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
   const rt = deps.runtime;
 
   const create = mediaCreator(deps);
@@ -725,7 +723,7 @@ export function registerCreateTools(server: McpServer, deps: ServerDeps): void {
       }
       if (args.idempotency_key) {
         const existing = await store.findIdempotent(owner, 'create.stems', args.idempotency_key);
-        if (existing) return jobReply(existing, ctx);
+        if (existing) return jobReply(existing);
       }
       const stems = [...new Set(args.stems)] as Stem[];
       const hashOf = (stem: Stem) =>
@@ -766,7 +764,6 @@ export function registerCreateTools(server: McpServer, deps: ServerDeps): void {
             statusMessage: 'made before from the same media',
             result: reply(known),
           }),
-          ctx,
         );
       }
       const admit = await admitJob(deps.limits);
@@ -829,7 +826,7 @@ export function registerCreateTools(server: McpServer, deps: ServerDeps): void {
         },
         { lane: 'heavy', ...admit, ...(p.duration ? { work: p.duration } : {}) },
       );
-      return jobReply(job, ctx);
+      return jobReply(job);
     }),
   );
 

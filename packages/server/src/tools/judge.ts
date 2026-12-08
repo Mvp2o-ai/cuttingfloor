@@ -17,12 +17,11 @@ import {
   type JudgeQuestion,
   JudgeTimelinePicture,
 } from '@cuttingfloor/schema';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { askJev, JEV_URL, type JevImage } from '../jev.ts';
 import { admitJob } from '../meter.ts';
 import { assertOnline, sourcesFor } from '../render.ts';
 import { guard, ok } from '../result.ts';
-import type { ServerDeps } from '../server.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 
 // judge.ask: one Jev call about a state you give, entry by entry: text, JSON and pictures (an
 // image, or a video frame). media.analyze look uses the same questions, key and limits per frame.
@@ -86,7 +85,7 @@ export function pictureSize(record: MediaRecord): { width: number; height: numbe
 export const judgeUnits = (questions: number, pictures: number) =>
   Math.ceil(questions / JUDGE_LIMITS.lookQuestions) + Math.max(0, pictures - 1);
 
-export function registerJudgeTools(server: McpServer, deps: ServerDeps): void {
+export function registerJudgeTools(server: ToolHost, deps: ServerDeps): void {
   const rt = deps.runtime;
 
   /** A ready media's picture: the image itself, or a video's frame at a time. */
@@ -205,9 +204,7 @@ export function registerJudgeTools(server: McpServer, deps: ServerDeps): void {
       const units = judgeUnits(Object.keys(args.questions).length, refs.length + frames.length);
       // Out of credits: refused, as a job would be.
       await admitJob(deps.limits);
-      const signal =
-        (ctx as { mcpReq?: { signal?: AbortSignal } }).mcpReq?.signal ??
-        new AbortController().signal;
+      const signal = ctx.signal ?? new AbortController().signal;
       const found = await Promise.all(refs.map(([name, ref]) => picture(owner, name, ref)));
       const images: JevImage[] = await Promise.all(
         found.map(async ({ record, time }, i) => {

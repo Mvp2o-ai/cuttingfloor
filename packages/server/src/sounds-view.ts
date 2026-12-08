@@ -2,8 +2,8 @@ import { readFileSync } from 'node:fs';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { contractOf } from './contract.ts';
 import { MCP_APP_MIME, viewUi } from './player.ts';
-import type { ServerDeps } from './server.ts';
 import { SOUND_FILES } from './sound-library.ts';
+import type { ServerDeps } from './tool-set.ts';
 import { SERVER_VERSION } from './version.ts';
 
 /**

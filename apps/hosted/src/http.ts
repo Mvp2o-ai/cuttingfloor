@@ -17,6 +17,7 @@ import {
 import { type AccountGetResult, CfError } from '@cuttingfloor/schema';
 import {
   answerSounds,
+  buildTools,
   createServer,
   DRAIN_RETRY_SECONDS,
   drainingError,
@@ -28,6 +29,7 @@ import {
   recordHtml,
   recordPageCsp,
   recordPageSession,
+  type ServerDeps,
   UploadRefused,
   type UploadState,
 } from '@cuttingfloor/server';
@@ -223,8 +225,11 @@ async function isDiscovery(request: Request): Promise<boolean> {
  */
 export function createHttpServer(options: HttpOptions): Server {
   const { runtime, credentials, oauth } = options;
-  /** One MCP server for one request, as `owner` signed in `via`; /mcp and /v1 both use it. */
-  const serverFor = (
+  /**
+   * What one request's tools act with, as `owner` signed in `via`: /mcp builds its MCP server on
+   * it, /v1 its REST tools, side by side.
+   */
+  const depsFor = (
     owner: string,
     via: unknown,
     requestHeaders?: Headers,
@@ -248,7 +253,7 @@ export function createHttpServer(options: HttpOptions): Server {
     const saved = options.savedKeys
       ? new SavedCredentialStore(credentials, options.savedKeys)
       : credentials;
-    return createServer({
+    return {
       runtime,
       channel,
       credentials: headers ? new RequestCredentialStore(saved, headers) : saved,
@@ -269,22 +274,24 @@ export function createHttpServer(options: HttpOptions): Server {
       ...(limits ? { limits: () => limits(owner, { buy: !chatgpt(requestHeaders) }) } : {}),
       ...(account ? { account: () => account(owner) } : {}),
       ...(options.renderScoreDoc ? { renderScoreDoc: options.renderScoreDoc } : {}),
-    });
+    } satisfies ServerDeps;
   };
   const handler = createMcpHandler(
     (ctx) =>
-      serverFor(
-        ctx.authInfo?.clientId ?? 'local',
-        ctx.authInfo?.extra?.via,
-        ctx.requestInfo?.headers,
-        'mcp',
-        ctx.authInfo?.extra?.credits,
+      createServer(
+        depsFor(
+          ctx.authInfo?.clientId ?? 'local',
+          ctx.authInfo?.extra?.via,
+          ctx.requestInfo?.headers,
+          'mcp',
+          ctx.authInfo?.extra?.credits,
+        ),
       ),
     { onerror: (error) => process.stderr.write(`mcp: ${error.message}\n`) },
   );
   const rest = new RestApi(
     runtime,
-    (owner, via, headers, credits) => serverFor(owner, via, headers, 'rest', credits),
+    (owner, via, headers, credits) => buildTools(depsFor(owner, via, headers, 'rest', credits)),
     options.credits,
     { renderScoreDoc: options.renderScoreDoc },
   );

@@ -16,7 +16,7 @@ import {
 import { outputMime } from './mime.ts';
 import { timelineImage, timelineWaveform } from './render.ts';
 import { jobView } from './result.ts';
-import type { ServerDeps } from './server.ts';
+import type { ServerDeps } from './tool-set.ts';
 import { SERVER_VERSION } from './version.ts';
 
 export const HEALTH_URI = 'video://server/health';

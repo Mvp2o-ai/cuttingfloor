@@ -10,6 +10,9 @@ import {
   type ToolError,
 } from '@cuttingfloor/schema';
 import {
+  callOutcome,
+  callTool,
+  compactJson,
   KAZI_CREDITS,
   type RecordDeps,
   type RenderScoreDoc,
@@ -17,17 +20,17 @@ import {
   recordSessionCall,
   recordTakeCall,
   SERVER_VERSION,
+  type ToolSet,
+  toJson,
   verifyRecordLink,
 } from '@cuttingfloor/server';
-import { Client } from '@modelcontextprotocol/client';
-import { InMemoryTransport, type McpServer } from '@modelcontextprotocol/server';
 import * as z from 'zod/v4';
 import { type AppCredits, AppleOtherAccount, AppleRejected } from './apple.ts';
 
-// The tools as plain HTTP for code that doesn't speak MCP: POST /v1/<tool> with the arguments as
-// the JSON body answers the tool's result, and /openapi.json describes every tool from the same
-// schemas tools/list gives. Each call runs through the same MCP server /mcp builds for that caller
-// (same checks, metering, jobs and results), over an in-memory connection, so the two can't drift.
+// The REST adapter, for apps and other infrastructure: POST /v1/<tool> with the arguments as the
+// JSON body answers the tool's result, and /openapi.json describes every tool from its schemas.
+// It calls the same core tools the MCP adapter (for agents) does, directly: the two stand side by
+// side, and neither goes through or depends on the other.
 
 type Caller = { owner: string; via: string; credits?: number };
 
@@ -94,30 +97,20 @@ const CORS = {
 
 export class RestApi {
   readonly #runtime: Runtime;
-  readonly #serverFor: (
-    owner: string,
-    via: string,
-    headers?: Headers,
-    credits?: number,
-  ) => McpServer | Promise<McpServer>;
+  readonly #toolsFor: (owner: string, via: string, headers?: Headers, credits?: number) => ToolSet;
   readonly #credits: AppCreditsRoutes | undefined;
   readonly #renderScoreDoc: RenderScoreDoc | undefined;
   #tools: Promise<ToolInfo[]> | undefined;
 
   constructor(
     runtime: Runtime,
-    serverFor: (
-      owner: string,
-      via: string,
-      headers?: Headers,
-      /** A Kazi caller's spendable Kazi credits from its token. */
-      credits?: number,
-    ) => McpServer | Promise<McpServer>,
+    /** The tools a caller may call; a Kazi caller's with its spendable Kazi credits. */
+    toolsFor: (owner: string, via: string, headers?: Headers, credits?: number) => ToolSet,
     credits?: AppCreditsRoutes,
     record: { renderScoreDoc?: RenderScoreDoc | undefined } = {},
   ) {
     this.#runtime = runtime;
-    this.#serverFor = serverFor;
+    this.#toolsFor = toolsFor;
     this.#credits = credits;
     this.#renderScoreDoc = record.renderScoreDoc;
   }
@@ -220,7 +213,9 @@ export class RestApi {
         message: 'The body must be one JSON object: the tool’s arguments',
       });
     const result = await this.#call(
-      await this.#serverFor(caller.owner, caller.via, headers, caller.credits),
+      req,
+      caller.owner,
+      this.#toolsFor(caller.owner, caller.via, headers, caller.credits),
       name,
       args as Record<string, unknown>,
     );
@@ -464,56 +459,56 @@ export class RestApi {
     return Math.ceil(this.#runtime.config.inlineMaxBytes * 1.4) + 1024 ** 2;
   }
 
-  /** Every tool, as tools/list gives it (the same for every account). */
+  /** Every tool, from its schemas (the same for every account). */
   #listTools(): Promise<ToolInfo[]> {
-    this.#tools ??= Promise.resolve(this.#serverFor('anonymous', 'anonymous'))
-      .then((server) => this.#connect(server))
-      .then(async (client) => {
-        try {
-          const tools: ToolInfo[] = [];
-          let cursor: string | undefined;
-          do {
-            const page = await client.listTools(cursor ? { cursor } : {});
-            tools.push(...(page.tools as ToolInfo[]));
-            cursor = page.nextCursor;
-          } while (cursor);
-          return tools;
-        } finally {
-          await client.close();
-        }
-      })
-      .catch((error: unknown) => {
-        this.#tools = undefined;
-        throw error;
-      });
+    this.#tools ??= Promise.resolve(
+      this.#toolsFor('anonymous', 'anonymous')
+        .list()
+        .map((t) => ({
+          name: t.name,
+          ...(t.config.title ? { title: t.config.title } : {}),
+          ...(t.config.description ? { description: t.config.description } : {}),
+          inputSchema: compactJson(toJson(t.config.inputSchema, 'input'), false),
+          ...(t.config.outputSchema
+            ? { outputSchema: compactJson(toJson(t.config.outputSchema, 'output'), true) }
+            : {}),
+          ...(t.config.annotations ? { annotations: { ...t.config.annotations } } : {}),
+        })),
+    );
     return this.#tools;
   }
 
-  async #call(server: McpServer, name: string, args: Record<string, unknown>) {
-    const client = await this.#connect(server);
+  /** Runs one tool for its caller, logged as every call is, until the caller goes. */
+  async #call(
+    req: IncomingMessage,
+    owner: string,
+    tools: ToolSet,
+    name: string,
+    args: Record<string, unknown>,
+  ) {
+    const tool = tools.get(name);
+    if (!tool) throw new CfError('not_found', `No tool ${name}`);
+    const gone = new AbortController();
+    req.on('close', () => gone.abort());
+    const signal = AbortSignal.any([gone.signal, AbortSignal.timeout(CALL_TIMEOUT_MS)]);
+    const started = Date.now();
+    const at = new Date(started).toISOString();
+    let result: Awaited<ReturnType<typeof callTool>>;
     try {
-      return (await client.callTool({ name, arguments: args }, { timeout: CALL_TIMEOUT_MS })) as {
-        isError?: boolean;
-        structuredContent?: Record<string, unknown>;
-        content?: Array<{ type: string; text?: string }>;
-      };
+      result = await callTool(tool, args, { signal });
     } catch (error) {
-      // A protocol refusal (arguments that don't parse as the tool's input) rather than a result.
-      return {
+      result = {
         isError: true,
         content: [{ type: 'text', text: error instanceof Error ? error.message : String(error) }],
       };
-    } finally {
-      await client.close();
     }
-  }
-
-  async #connect(server: McpServer): Promise<Client> {
-    const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
-    await server.connect(serverSide);
-    const client = new Client({ name: 'cuttingfloor-rest', version: SERVER_VERSION });
-    await client.connect(clientSide);
-    return client;
+    this.#runtime.logCall(owner, {
+      at,
+      tool: name,
+      ms: Date.now() - started,
+      ...callOutcome(result),
+    });
+    return result;
   }
 }
 

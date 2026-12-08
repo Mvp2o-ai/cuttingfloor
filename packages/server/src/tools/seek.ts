@@ -14,14 +14,13 @@ import {
   MediaSeekResult,
   withJob,
 } from '@cuttingfloor/schema';
-import type { McpServer } from '@modelcontextprotocol/server';
 import type * as z from 'zod/v4';
 import { askFrames, checkFrameState, type JudgedFrame, sampleTimes } from '../frames.ts';
 import { JEV_MODEL, JEV_URL } from '../jev.ts';
 import { admitJob } from '../meter.ts';
 import { assertOnline, framesUri, sourcesFor } from '../render.ts';
 import { guard, jobReply, ok } from '../result.ts';
-import type { ServerDeps } from '../server.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 import { checkText, jevKeyRequired, PICTURE, pictureSize } from './judge.ts';
 
 // media.seek: plain-language criteria, each asked of sampled frames as a Jev noul, and the runs
@@ -87,7 +86,7 @@ export function seekMatches(
   );
 }
 
-export function registerSeekTools(server: McpServer, deps: ServerDeps): void {
+export function registerSeekTools(server: ToolHost, deps: ServerDeps): void {
   const rt = deps.runtime;
 
   server.registerTool(
@@ -141,7 +140,7 @@ export function registerSeekTools(server: McpServer, deps: ServerDeps): void {
       checkText(args.state ?? {});
       if (args.idempotency_key) {
         const existing = await store.findIdempotent(owner, 'media.seek', args.idempotency_key);
-        if (existing) return jobReply(existing, ctx);
+        if (existing) return jobReply(existing);
       }
 
       // What to sample: the media file, or the timeline as it renders.
@@ -304,7 +303,7 @@ export function registerSeekTools(server: McpServer, deps: ServerDeps): void {
         // Judgment calls do the waiting; its frames take render slots like any render.
         { ...admit, lane: 'remote', work: duration },
       );
-      return jobReply(job, ctx);
+      return jobReply(job);
     }),
   );
 }

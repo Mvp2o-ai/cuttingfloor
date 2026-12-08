@@ -3,7 +3,7 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { MCP_APP_MIME, mediaOrigins, viewUi } from './player.ts';
 import type { RecordSession } from './record.ts';
 import type { Runtime } from './runtime.ts';
-import type { ServerDeps } from './server.ts';
+import type { ServerDeps } from './tool-set.ts';
 import { SERVER_VERSION } from './version.ts';
 
 /**

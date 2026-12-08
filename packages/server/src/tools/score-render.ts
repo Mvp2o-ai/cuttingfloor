@@ -15,10 +15,9 @@ import {
   ScoreRenderResult,
   withJob,
 } from '@cuttingfloor/schema';
-import type { McpServer } from '@modelcontextprotocol/server';
 import { guard } from '../result.ts';
 import { renderScoreSound } from '../score-render.ts';
-import type { ServerDeps } from '../server.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 import { mediaCreator } from './create.ts';
 import { QA_SKILL } from './skills.ts';
 
@@ -49,7 +48,7 @@ function upgradeFacts(v: Record<string, unknown>): Record<string, unknown> {
   };
 }
 
-export function registerScoreRenderTools(server: McpServer, deps: ServerDeps): void {
+export function registerScoreRenderTools(server: ToolHost, deps: ServerDeps): void {
   const rt = deps.runtime;
   const create = mediaCreator(deps);
 

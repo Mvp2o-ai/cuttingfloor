@@ -34,7 +34,6 @@ import {
   TimelineRef,
   withJob,
 } from '@cuttingfloor/schema';
-import type { CallToolResult, McpServer } from '@modelcontextprotocol/server';
 import { PLACING_TOOLS, placementsFor } from '../placements.ts';
 import {
   assertFonts,
@@ -52,8 +51,8 @@ import {
   timelineWaveform,
   waveformUri,
 } from '../render.ts';
-import { guard, jobReply, ok } from '../result.ts';
-import type { ServerDeps } from '../server.ts';
+import { guard, jobReply, ok, type ToolResult } from '../result.ts';
+import type { ServerDeps, ToolHost } from '../tool-set.ts';
 
 const EDIT_DESCRIPTIONS: Record<EditTool, { title: string; description: string }> = {
   'timeline.set_sequence': {
@@ -226,7 +225,7 @@ const EDIT_DESCRIPTIONS: Record<EditTool, { title: string; description: string }
 const RETURNS =
   'Returns the new timeline_id (edit that one next), what changed, and where each changed clip now sits.';
 
-export function registerTimelineTools(server: McpServer, deps: ServerDeps): void {
+export function registerTimelineTools(server: ToolHost, deps: ServerDeps): void {
   const { runtime: rt } = deps;
   const annotations = {
     readOnlyHint: false,
@@ -410,7 +409,7 @@ async function applyAndReply(
   record: { tool: string; args: unknown },
   batch = false,
   extra: Record<string, unknown> = {},
-): Promise<CallToolResult> {
+): Promise<ToolResult> {
   const rt = deps.runtime;
   const owner = deps.owner();
   const base = await rt.timelines.get(owner, baseId);
@@ -448,7 +447,7 @@ async function applyAndReply(
       );
     }
   }
-  const content: CallToolResult['content'] = [];
+  const content: ToolResult['content'] = [];
   let previewRef: {
     uri: string;
     at_seconds: number[];
