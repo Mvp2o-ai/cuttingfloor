@@ -592,6 +592,34 @@ h2.lede {
   color: var(--ink);
 }
 
+/* The app's store badges (stores.tsx), at one visible height. Google's PNG holds its badge
+   (564x168) inside 41px of clear space, so it is drawn larger and pulled in by that space. */
+.stores {
+  margin-top: 28px;
+  display: grid;
+  gap: 12px;
+}
+.stores-row {
+  --badge: 44px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+.stores-row a {
+  display: block;
+  line-height: 0;
+}
+.stores-row img {
+  display: block;
+  width: auto;
+  height: var(--badge);
+}
+.stores-row .badge-play {
+  height: calc(var(--badge) * 250 / 168);
+  margin: calc(var(--badge) * -41 / 168);
+}
+
 /* Try it in Kazi: the link, then a line on what opens, small. */
 .try-kazi {
   margin-top: 28px;

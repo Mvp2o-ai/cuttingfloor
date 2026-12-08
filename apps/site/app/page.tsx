@@ -14,6 +14,7 @@ import { Prompts } from './prompts.tsx';
 import { FAQS, structuredData } from './seo.ts';
 import { Session } from './session/session.tsx';
 import { Check, Footer, JsonLd, Nav, SIGN_UP } from './shell.tsx';
+import { StoreBadges } from './stores.tsx';
 
 // The home page's Markdown version is /index.md; layout.tsx has the rest of its metadata.
 export const metadata: Metadata = {
@@ -136,6 +137,7 @@ export default function Home() {
                   Watch it edit
                 </a>
               </div>
+              <StoreBadges place="home" />
               <p>
                 Open source ({LICENCE}): <a href="/self-host">run it yourself, free</a>.
               </p>
