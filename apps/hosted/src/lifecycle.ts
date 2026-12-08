@@ -928,11 +928,11 @@ export class Lifecycle {
    */
   async #kaziHandoffRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!this.#fromSite(req)) return json(res, 401, { error: 'unauthorized' });
-    let body: { user?: unknown; share_code?: unknown; via?: unknown; file?: unknown };
+    let body: { user?: unknown; share_code?: unknown; via?: unknown; arguments?: unknown };
     try {
       body = JSON.parse(await readBody(req, 16 * 1024));
     } catch {
-      return json(res, 400, { error: 'body must be JSON: {user, share_code, via?, file?}' });
+      return json(res, 400, { error: 'body must be JSON: {user, share_code, via?, arguments?}' });
     }
     const owner = typeof body.user === 'string' ? body.user : '';
     if (!isUser(owner)) return json(res, 400, { error: 'user must be a WorkOS user id' });
@@ -942,10 +942,12 @@ export class Lifecycle {
     // The AI app they came from (chatgpt, claude): a hint for Kazi, so a bad one is left out.
     const via =
       typeof body.via === 'string' && /^[a-z0-9-]{1,32}$/.test(body.via) ? body.via : undefined;
-    // One of their files Kazi opens on (its review copy, to get the clean copy there).
-    const file = handoffFile(body.file);
-    if (body.file !== undefined && !file)
-      return json(res, 400, { error: 'file must be {id: a j_… or m_… id, name}' });
+    // What the share's hand-off call runs with (its job_id, say); the share decides which it takes.
+    const args = handoffArguments(body.arguments);
+    if (body.arguments !== undefined && !args)
+      return json(res, 400, {
+        error: 'arguments must be a JSON object of at most 2000 characters',
+      });
     let user: { email?: string; email_verified?: boolean; first_name?: string; last_name?: string };
     try {
       user = (await this.#workos(`/user_management/users/${encodeURIComponent(owner)}`)) as {
@@ -969,7 +971,7 @@ export class Lifecycle {
         share_code: share,
         ...(name ? { name } : {}),
         ...(via ? { via } : {}),
-        ...(file ? { file } : {}),
+        ...(args ? { arguments: args } : {}),
       });
       return json(res, 200, { url: link.url, expires_at: link.expires_at });
     } catch (error) {
@@ -1596,12 +1598,10 @@ async function partnerUser(
   return { email, sub };
 }
 
-/** A hand-off's file: one of the person's exports or media by id, with its name. */
-function handoffFile(value: unknown): { id: string; name: string } | undefined {
-  const f = value as { id?: unknown; name?: unknown } | null | undefined;
-  if (typeof f?.id !== 'string' || !/^[jm]_[0-9a-z]{26}$/.test(f.id)) return undefined;
-  const name = typeof f.name === 'string' ? f.name.trim().slice(0, 200) : '';
-  return name ? { id: f.id, name } : undefined;
+/** A hand-off's arguments for the share's call: a JSON object, at most 2000 characters (Kazi's cap). */
+function handoffArguments(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  return JSON.stringify(value).length <= 2000 ? (value as Record<string, unknown>) : undefined;
 }
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');

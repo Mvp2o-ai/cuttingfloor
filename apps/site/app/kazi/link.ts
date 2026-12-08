@@ -8,8 +8,8 @@ export async function kaziLink(
   via: string | undefined,
   env: { key?: string; server?: string },
   call: typeof fetch = fetch,
-  /** Where Kazi opens: a share (the demos by default), and one of their files to open on. */
-  to: { share?: string; file?: { id: string; name: string } } = {},
+  /** Where Kazi opens: a share (the demos by default), and the arguments its hand-off call takes. */
+  to: { share?: string; arguments?: Record<string, unknown> } = {},
 ): Promise<string | null> {
   if (!env.key) return null;
   try {
@@ -20,7 +20,7 @@ export async function kaziLink(
         user,
         share_code: to.share ?? KAZI_LINKS.demos,
         ...(via && /^[a-z0-9-]{1,32}$/.test(via) ? { via } : {}),
-        ...(to.file ? { file: to.file } : {}),
+        ...(to.arguments ? { arguments: to.arguments } : {}),
       }),
       cache: 'no-store',
       signal: AbortSignal.timeout(12_000),
