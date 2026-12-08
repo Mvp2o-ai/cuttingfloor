@@ -5,7 +5,7 @@ import { referralCookie, referralPath } from './app/referral.ts';
 
 // Three jobs, and the matcher keeps them narrow so every public page stays a static file:
 // - Sessions for the signed-in pages. Signed-out visitors to /account, /upload, /welcome, /kazi, /r/<file>, the staff
-//   pages (/admin, /admin/<account id>) and the billing
+//   pages (/admin, /admin/<account id>), /r/<file>/kazi and the billing
 //   routes go to the WorkOS sign-in first; /start sends them to the sign-up screen itself.
 // - A person's link, /r/<code> (referral.ts): no sign-in; it leaves the tagged links' cookie,
 //   naming the code, and the page shows what cuttingfloor makes.
@@ -19,7 +19,7 @@ const auth = authkitProxy({
 });
 
 const AUTH =
-  /^\/(account|upload|welcome|kazi|start|callback|admin)$|^\/admin\/user_[0-9A-Z]{26}$|^\/api\/|^\/r\/[^/]+$/;
+  /^\/(account|upload|welcome|kazi|start|callback|admin)$|^\/admin\/user_[0-9A-Z]{26}$|^\/api\/|^\/r\/[^/]+(?:\/kazi)?$/;
 
 export default function proxy(request: NextRequest, event: NextFetchEvent) {
   const { pathname } = request.nextUrl;
@@ -45,6 +45,7 @@ export const config = {
     '/start',
     '/callback',
     '/r/:file',
+    '/r/:file/kazi',
     '/admin',
     '/admin/:id(user_[0-9A-Z]{26})',
     '/api/:path*',
