@@ -1,6 +1,7 @@
 import { signOut } from '@workos-inc/authkit-nextjs';
 import { cookies, headers } from 'next/headers';
 import type { ReactNode } from 'react';
+import { Logotype } from './logo.tsx';
 import { Marker } from './shell.tsx';
 import { MarkSignedIn } from './signed-in.tsx';
 import { SIGNED_IN_COOKIE } from './signed-in-cookie.ts';
@@ -30,7 +31,7 @@ export function AppNav({
       <div className="app-nav-inner">
         <a className="app-wordmark" href="/">
           <Marker />
-          cuttingfloor
+          <Logotype />
         </a>
         <nav className="app-links" aria-label="Account">
           {links.map((l) => (

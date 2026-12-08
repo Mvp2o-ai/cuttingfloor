@@ -8,7 +8,7 @@
  *     Archivo_600SemiBold.ttf> [--chrome <path>] [--work <dir>]
  */
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -33,12 +33,16 @@ const work = values.work ?? mkdtempSync(join(tmpdir(), 'cf-cards-'));
 mkdirSync(OUT, { recursive: true });
 mkdirSync(work, { recursive: true });
 
-// The brand, as in build-mark.ts: Archivo, the cut-square mark, warm white ink, the site's green.
+// The brand, as in build-mark.ts: Archivo, the logo, warm white ink, the site's green.
 const BG = '#080A09';
 const INK = '#F7F4EE';
 const DIM = 'rgba(247,244,238,0.62)';
 const GREEN = '#2BD665';
-const MARK = `<svg viewBox="0 0 32 32"><path d="M4.4 4.4H24.4L4.4 24.4Z" fill="${GREEN}"/><path d="M27.6 7.6V27.6H7.6Z" fill="${INK}"/></svg>`;
+// The logo, as the site serves it, with the name in the card's ink.
+const LOGO = readFileSync(
+  new URL('../../../apps/site/public/logos/cuttingfloor-lockup-horizontal.svg', import.meta.url),
+  'utf8',
+).replace('fill="#FFFFFF"', `fill="${INK}"`);
 
 const CARDS = {
   open: {
@@ -123,8 +127,7 @@ ${card.button ? '' : `<div class="scan" style="left:${tileLeft - 100}px;top:${ti
 @font-face { font-family: Archivo; font-weight: 600; src: url("${pathToFileURL(join(fontDir, 'Archivo_600SemiBold.ttf')).href}"); }
 html, body { margin: 0; width: ${width}px; height: ${height}px; background: ${BG}; color: ${INK}; font-family: Archivo; overflow: hidden; }
 main { box-sizing: border-box; height: 100%; padding: ${96 * u}px; display: flex; flex-direction: column; justify-content: center; gap: ${36 * u}px; max-width: ${measure * u + 192 * u}px; ${area} }
-.lockup { display: flex; align-items: center; gap: ${18 * u}px; font-weight: 800; font-size: ${54 * u}px; letter-spacing: -0.02em; }
-.lockup svg { width: ${64 * u}px; height: ${64 * u}px; }
+.lockup svg { display: block; height: ${92 * u}px; width: auto; }
 .eyebrow { font-weight: 600; font-size: ${34 * u}px; letter-spacing: 0.16em; text-transform: uppercase; color: ${GREEN}; margin-top: ${40 * u}px; }
 h1 { margin: 0; font-weight: 800; font-size: ${78 * u}px; line-height: 1.02; letter-spacing: -0.03em; }
 p { margin: 0; font-weight: 600; font-size: ${44 * u}px; line-height: 1.3; color: ${DIM}; }
@@ -136,7 +139,7 @@ p b { color: ${INK}; }
 .ask { position: absolute; display: flex; flex-direction: column; font-weight: 800; line-height: 1.15; letter-spacing: -0.01em; color: ${INK}; text-wrap: balance; }
 .or { position: absolute; width: 80px; height: 80px; display: flex; align-items: center; justify-content: center; font-weight: 600; font-size: ${shape === 'square' ? 28 : 36}px; color: ${GREEN}; letter-spacing: 0.16em; text-transform: uppercase; }
 </style><main>
-<div class="lockup">${MARK}<span>cuttingfloor</span></div>
+<div class="lockup">${LOGO}</div>
 <div class="eyebrow">${card.eyebrow}</div>
 <h1>${card.title}</h1>
 <p>${card.body}</p>

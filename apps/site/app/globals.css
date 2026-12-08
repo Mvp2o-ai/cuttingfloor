@@ -7,6 +7,8 @@
   --rule: #2a2722;
   --key: #00b140;
   --key-ink: #00742c;
+  /* Kazi's own orange, for its wordmark. */
+  --kazi: #cc5600;
   --paper: #e8e1d1;
   --paper-ink: #151310;
   --paper-mute: #6b6457;
@@ -133,21 +135,25 @@ a {
   border-left: 1px solid var(--rule);
   border-right: 1px solid var(--rule);
 }
+/* The logo: the mark and the name in public/logos' proportions, sized by font-size. */
 .wordmark {
-  font-weight: 800;
-  font-variation-settings: "wdth" 70;
   font-size: 24px;
-  letter-spacing: -0.02em;
   text-decoration: none;
   display: flex;
   align-items: center;
-  gap: 10px;
+  gap: 0.137em;
 }
 .marker {
-  width: 18px;
-  height: 18px;
+  width: 0.919em;
+  height: 0.919em;
   flex-shrink: 0;
   fill: var(--key);
+}
+.logotype {
+  display: block;
+  width: 4.197em;
+  height: 1.4305em;
+  flex-shrink: 0;
 }
 .nav-links {
   display: flex;
@@ -670,11 +676,11 @@ h2.lede {
   background: var(--ink);
 }
 .connect-tabs button.ours {
-  color: var(--key);
+  color: var(--kazi);
 }
 .connect-tabs button.ours[aria-selected="true"] {
   color: var(--bg);
-  background: var(--key);
+  background: var(--kazi);
 }
 .connect-tabs button.kazi-word {
   font-family: var(--font-kazi), sans-serif;
@@ -796,7 +802,7 @@ h2.lede {
   line-height: 1.1;
 }
 .works-in li.ours {
-  color: var(--key);
+  color: var(--kazi);
 }
 .works-in {
   margin-top: 28px;
@@ -845,9 +851,6 @@ h2.lede {
   height: 1em;
   flex: none;
   display: block;
-}
-.connect-now-apps .kazi-word {
-  color: var(--key);
 }
 .connect-now p {
   margin: 10px 0 0;
@@ -1570,9 +1573,6 @@ h2.lede {
   flex: none;
   display: block;
 }
-.agent-app .kazi-word {
-  color: var(--key);
-}
 .mcp-address + .ledger {
   margin-top: 24px;
 }
@@ -1985,8 +1985,8 @@ h2.lede {
 }
 /* The narrowest phones keep the mark, which still links home, and drop the name. */
 @media (max-width: 374px) {
-  .nav-inner:has(.account-links) .wordmark {
-    font-size: 0;
+  .nav-inner:has(.account-links) .logotype {
+    display: none;
   }
 }
 @media (max-width: 374px) and (pointer: coarse) {
@@ -2719,6 +2719,7 @@ button.link-big {
   font-weight: 700;
   font-variation-settings: normal;
   letter-spacing: 0;
+  color: var(--kazi);
 }
 .demo-tool {
   display: inline-flex;
@@ -3769,8 +3770,13 @@ table.pr-grid td {
   line-height: 1;
   white-space: nowrap;
 }
+.logo-word.kazi-word {
+  font-weight: 700;
+  font-variation-settings: normal;
+  letter-spacing: 0;
+}
 .logo-slot.ours {
-  color: var(--key);
+  color: var(--kazi);
 }
 
 .cl-index {
@@ -4372,7 +4378,6 @@ table.pr-grid td {
 .live-bar b {
   margin-left: 8px;
   font-size: 15px;
-  color: var(--key);
 }
 .live-screen video {
   display: block;
@@ -4554,9 +4559,6 @@ table.pr-grid td {
   height: 1em;
   flex: none;
   display: block;
-}
-.dm-add-apps .kazi-word {
-  color: var(--key);
 }
 .dm-add-apps .dm-steps {
   margin: 0;
@@ -5748,12 +5750,9 @@ figure.allow-access {
 .app .app-wordmark {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 0.137em;
   color: var(--app-text);
-  font-family: var(--font-display), system-ui, sans-serif;
-  font-weight: 700;
   font-size: 17px;
-  letter-spacing: -0.01em;
 }
 .app .app-wordmark:hover {
   text-decoration: none;
