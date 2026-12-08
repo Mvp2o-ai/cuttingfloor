@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.90.1
+
+### Patch Changes
+
+- 87f45d9: The "Or get it with Kazi" link signs a signed-out visitor in first instead of failing.
+
 ## 0.90.0
 
 ### Minor Changes

@@ -30,6 +30,8 @@ describe('the staff pages', () => {
     expect((await open('/api/admin/adjust')).status).toBe(307);
     // The fixtures page is for development and holds no one's data.
     expect((await open('/admin/preview')).status).toBe(200);
+    // A review copy's way into Kazi signs them in first, as its release page does.
+    expect((await open('/r/j_abcdefghijklmnopqrstuvwxyz/kazi')).status).toBe(307);
   });
 });
 
