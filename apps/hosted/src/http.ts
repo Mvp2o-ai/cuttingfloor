@@ -47,7 +47,7 @@ import { finalShortPage } from './final-page.ts';
 import type { KaziAdapter, KaziAuth } from './kazi-auth.ts';
 import type { JwtTokenVerifier } from './oauth.ts';
 import { referralLink } from './referral.ts';
-import { type AppCreditsRoutes, RestApi } from './rest.ts';
+import { RestApi } from './rest.ts';
 import { isUser } from './rights.ts';
 import { aiCatalog, CARD_TYPE, sendDiscovery, serverCard } from './server-card.ts';
 import { jsonBody, report, share } from './sound-routes.ts';
@@ -86,8 +86,6 @@ export interface HttpOptions {
   limits?: (owner: string, options?: { buy?: boolean }) => Promise<OwnerLimits>;
   /** Hosted: a signed-in owner's plan and credits, for account.get (not maintenance keys). */
   account?: (owner: string) => Promise<AccountGetResult>;
-  /** Hosted: the phone app's credits and App Store purchases (POST /v1/credits.get, /v1/credits.apple). */
-  credits?: AppCreditsRoutes;
   /** Told of each signed-in owner's MCP request (first-call records). */
   onCall?: (owner: string) => void | Promise<void>;
   /** Told the app a signed-in owner's request came from: its clientInfo name, else User-Agent's. */
@@ -292,7 +290,6 @@ export function createHttpServer(options: HttpOptions): Server {
   const rest = new RestApi(
     runtime,
     (owner, via, headers, credits) => buildTools(depsFor(owner, via, headers, 'rest', credits)),
-    options.credits,
     { renderScoreDoc: options.renderScoreDoc },
   );
   const hashedKeys = [...(options.apiKeys ?? new Map()).entries()].map(([key, owner]) => ({

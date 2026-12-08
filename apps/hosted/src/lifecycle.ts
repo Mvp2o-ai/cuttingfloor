@@ -15,7 +15,6 @@ import {
   startUpload,
 } from '@cuttingfloor/server';
 import type { Access, AccessCheck, Balance } from './access.ts';
-import { type AppleCredits, AppleRejected } from './apple.ts';
 import type { Mailer } from './email.ts';
 import { dueFiles, expiryMessage, exportOf, type Going } from './expiry-notices.ts';
 import type { Kazi } from './kazi.ts';
@@ -55,8 +54,8 @@ import {
 //   (`POST /account/notifications`, kept as `expiry_emails: off` in its WorkOS metadata).
 // - Stripe's webhook (`POST /stripe/webhook`) credits cuttingfloor's packs and takes back refunds
 //   (stripe-credits.ts), and the site does the same as checkout returns (`POST /account/payments`),
-//   whichever is first. App Store purchases and refunds come through apple.ts
-//   (`POST /apple/notifications` here, the app's own posts on /v1).
+//   whichever is first. (App Store packs of the old Cutting Floor AI app are in the ledger's
+//   history only: purchases there go through Kazi now.)
 // - Lifetime is not given for using a client, or for being a Kazi member: only the `plan` tag gives
 //   it (access.ts).
 // - A partner whose users never sign in here (the Cutting Floor AI app, through one-mcp) gets a
@@ -88,8 +87,6 @@ export interface LifecycleOptions {
   ledger: Ledger;
   /** Kazi's partner API, for the hand-off into Kazi after a sign-up on our site. */
   kazi?: Kazi;
-  /** App Store purchases and refunds (`POST /apple/notifications`). */
-  apple?: AppleCredits;
   workosKey: string;
   stripeKey: string;
   accountUrl: string;
@@ -662,8 +659,8 @@ export class Lifecycle {
   }
 
   /**
-   * The routes the site, Stripe and Apple call: `POST /stripe/webhook`,
-   * `POST /apple/notifications`, `POST /account/payments`, `GET /account/usage`,
+   * The routes the site and Stripe call: `POST /stripe/webhook`,
+   * `POST /account/payments`, `GET /account/usage`,
    * `POST /account/top-up`, `GET /account/media`, `POST /account/uploads`, and `GET`/`POST /account/keys` and
    * `POST /account/keys/revoke`, `POST /account/kazi-handoff`, and partners' `POST /partner/keys`
    * and `DELETE /partner/users`. Returns false for any other path.
@@ -674,7 +671,6 @@ export class Lifecycle {
       this.#o.standby &&
       ((url.pathname === '/partner/users' && req.method === 'DELETE') ||
         url.pathname === '/stripe/webhook' ||
-        url.pathname === '/apple/notifications' ||
         url.pathname === '/account/payments' ||
         url.pathname === '/account/top-up')
     ) {
@@ -699,10 +695,6 @@ export class Lifecycle {
     }
     if (url.pathname === '/stripe/webhook' && req.method === 'POST') {
       await this.#webhook(req, res);
-      return true;
-    }
-    if (url.pathname === '/apple/notifications' && req.method === 'POST') {
-      await this.#appleRoute(req, res);
       return true;
     }
     if (url.pathname === '/account/payments' && req.method === 'POST') {
@@ -1473,32 +1465,6 @@ export class Lifecycle {
     } catch (error) {
       process.stderr.write(`lifecycle: ${owner}: payment: ${(error as Error).message}\n`);
       return json(res, 503, { error: 'the payment could not be read just now' });
-    }
-  }
-
-  /** App Store Server Notifications V2: {signedPayload}. */
-  async #appleRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const apple = this.#o.apple;
-    let body: { signedPayload?: unknown };
-    try {
-      body = JSON.parse(await readBody(req, 256 * 1024));
-    } catch {
-      return json(res, 400, { error: 'body must be JSON: {signedPayload}' });
-    }
-    if (!apple) return json(res, 503, { error: 'App Store purchases are off on this server' });
-    const signed = typeof body.signedPayload === 'string' ? body.signedPayload : '';
-    if (!signed) return json(res, 400, { error: 'signedPayload is required' });
-    try {
-      process.stderr.write(`apple notifications: ${await apple.notification(signed)}\n`);
-      return json(res, 200, { received: true });
-    } catch (error) {
-      if (error instanceof AppleRejected) {
-        process.stderr.write(`apple notifications: rejected: ${error.message}\n`);
-        return json(res, 400, { error: error.message });
-      }
-      process.stderr.write(`apple notifications: ${(error as Error).message}\n`);
-      // Apple sends it again later.
-      return json(res, 500, { error: 'not handled' });
     }
   }
 
