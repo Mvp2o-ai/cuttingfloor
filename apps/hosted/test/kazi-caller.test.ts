@@ -8,6 +8,7 @@ import { RELEASES, Runtime } from '@cuttingfloor/server';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { createLocalJWKSet, exportJWK, generateKeyPair, type JWK, SignJWT } from 'jose';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as z from 'zod/v4';
 import type { AccessCheck } from '../src/access.ts';
 import { createHttpServer } from '../src/http.ts';
 import { KaziAuth } from '../src/kazi-auth.ts';
@@ -265,6 +266,20 @@ describe('Kazi as a first-party caller', () => {
     // Handed over again: nothing more to charge.
     const again = await call(kazi, 'job.get', { job_id: jobId });
     expect(again._meta?.['ai.apifunnel/credits']).toBeUndefined();
+  });
+
+  it("states the price on a task result's own _meta when tasks/get hands it over", async () => {
+    const { jobId } = await exported(ACCOUNT, 40, true);
+    const kazi = await connect(await assertion({ credits: 5 }));
+    const task = (await kazi.request(
+      { method: 'tasks/get', params: { taskId: jobId } } as never,
+      z.object({}).passthrough() as never,
+    )) as {
+      result?: { structuredContent?: Record<string, unknown>; _meta?: Record<string, unknown> };
+    };
+    expect(task.result?.structuredContent?.watermarked).toBe(false);
+    expect(task.result?._meta?.['ai.apifunnel/credits']).toBe(0.75);
+    expect(spends).toEqual([]);
   });
 
   it('keeps the review copy when Kazi credits fall short, and refuses the release', async () => {

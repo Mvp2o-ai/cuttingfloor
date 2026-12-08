@@ -157,7 +157,8 @@ export function createServer(deps: ServerDeps): McpServer {
   logToolCalls(server, (entry) => deps.runtime.logCall(deps.owner(), entry));
   // Only where support.contact is offered.
   if (deps.runtime.config.mode === 'hosted') offerSupportOnRepeatedErrors(server, deps);
-  requireContract(server, deps.payer);
+  // MCP is for agents, whose hosts cache tool lists; REST (an app's infrastructure) has none.
+  requireContract(server, deps.payer, deps.channel !== 'rest');
   if (deps.payer === 'kazi') {
     deps.kazi ??= { left: undefined, charged: 0 };
     chargeKazi(server, deps.kazi);

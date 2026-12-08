@@ -10,8 +10,6 @@ import {
   type ToolError,
 } from '@cuttingfloor/schema';
 import {
-  CONTRACT_ARG,
-  contractOf,
   KAZI_CREDITS,
   type RecordDeps,
   type RenderScoreDoc,
@@ -48,8 +46,6 @@ type ToolInfo = {
   inputSchema: Record<string, unknown>;
   outputSchema?: Record<string, unknown>;
   annotations?: Record<string, unknown>;
-  /** The contract key the server requires on every call (CONTRACT_ARG): REST sends it itself. */
-  contract?: string;
 };
 
 /** How long one call may run; long work answers at once with a job_id (job.get waits on it). */
@@ -223,13 +219,11 @@ export class RestApi {
         code: 'bad_request',
         message: 'The body must be one JSON object: the tool’s arguments',
       });
-    const server = await this.#serverFor(caller.owner, caller.via, headers, caller.credits);
-    // The key of this caller's own tool list: Kazi's words differ from everyone else's.
-    const contract = tool.contract ? contractOf(server) || tool.contract : undefined;
-    const result = await this.#call(server, name, {
-      ...(args as Record<string, unknown>),
-      ...(contract ? { [CONTRACT_ARG]: contract } : {}),
-    });
+    const result = await this.#call(
+      await this.#serverFor(caller.owner, caller.via, headers, caller.credits),
+      name,
+      args as Record<string, unknown>,
+    );
     if (!result.isError) {
       // What a Kazi caller's call costs, in Kazi's credits: the body stays the tool's result, as
       // the OpenAPI document describes it, so the price goes in a header (contract v1.3).
@@ -480,7 +474,7 @@ export class RestApi {
           let cursor: string | undefined;
           do {
             const page = await client.listTools(cursor ? { cursor } : {});
-            tools.push(...(page.tools as ToolInfo[]).map(withoutContract));
+            tools.push(...(page.tools as ToolInfo[]));
             cursor = page.nextCursor;
           } while (cursor);
           return tools;
@@ -521,26 +515,6 @@ export class RestApi {
     await client.connect(clientSide);
     return client;
   }
-}
-
-/**
- * REST is versioned by its OpenAPI document, not a cached tool list, so the contract key stays out
- * of the schemas it publishes and goes on each call from the server's own list.
- */
-function withoutContract(tool: ToolInfo): ToolInfo {
-  const input = tool.inputSchema as { properties?: Record<string, unknown>; required?: string[] };
-  const key = (input.properties?.[CONTRACT_ARG] as { const?: unknown } | undefined)?.const;
-  if (typeof key !== 'string') return tool;
-  const { [CONTRACT_ARG]: _, ...properties } = input.properties ?? {};
-  return {
-    ...tool,
-    inputSchema: {
-      ...input,
-      properties,
-      required: (input.required ?? []).filter((r) => r !== CONTRACT_ARG),
-    },
-    contract: key,
-  };
 }
 
 class TooLarge extends Error {}
