@@ -20,7 +20,7 @@ export class Kazi {
    * same account, on the playbook share `share_code` (the same key, as both sides are ours).
    * `name` names a Kazi account made for them; one they already have keeps its own. `via` is the
    * AI app they came from (chatgpt, claude), so the demo leads with how to add cuttingfloor there.
-   * `file` is one of their files for Kazi to open on (a review copy whose clean copy they want).
+   * `arguments` go to the share's hand-off call (the share's definition says which names it takes).
    */
   handoff(body: {
     email: string;
@@ -28,7 +28,7 @@ export class Kazi {
     share_code: string;
     name?: string;
     via?: string;
-    file?: { id: string; name: string };
+    arguments?: Record<string, unknown>;
   }): Promise<{ url: string; expires_at: string }> {
     return this.#call('POST', '/api/partner/cuttingfloor/handoff', body);
   }

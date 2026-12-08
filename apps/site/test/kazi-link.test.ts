@@ -31,14 +31,14 @@ describe('the Kazi link', () => {
     });
   });
 
-  it('asks for another share and a file to open on, when given', async () => {
+  it("asks for another share and its hand-off call's arguments, when given", async () => {
     const s = server(Response.json({ url: 'https://app.apifunnel.ai/handoff/tok' }));
-    const file = { id: 'j_abcdefghijklmnopqrstuvwxyz', name: 'cut.mp4' };
-    await kaziLink('user_1', undefined, ENV, s.call, { share: KAZI_LINKS.home, file });
+    const args = { job_id: 'j_abcdefghijklmnopqrstuvwxyz' };
+    await kaziLink('user_1', undefined, ENV, s.call, { share: KAZI_LINKS.home, arguments: args });
     expect(JSON.parse(String(s.asked[0]?.init.body))).toEqual({
       user: 'user_1',
       share_code: KAZI_LINKS.home,
-      file,
+      arguments: args,
     });
   });
 

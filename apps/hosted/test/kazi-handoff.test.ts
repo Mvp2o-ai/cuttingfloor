@@ -145,17 +145,17 @@ describe('kazi handoff', () => {
     expect(asked[0]?.body).not.toHaveProperty('via');
   });
 
-  it('passes on the file Kazi opens on, and refuses one that is not a file id', async () => {
+  it("passes on the share's hand-off arguments, and refuses ones that are not a small object", async () => {
     asked.length = 0;
-    const file = { id: 'j_abcdefghijklmnopqrstuvwxyz', name: 'cut.mp4' };
-    expect((await handoff({ user: VERIFIED, share_code: 'PsFVYwBiOA', file })).status).toBe(200);
-    expect(asked[0]?.body).toMatchObject({ file });
-    const bad = await handoff({
-      user: VERIFIED,
-      share_code: 'PsFVYwBiOA',
-      file: { id: '../x', name: 'cut.mp4' },
-    });
-    expect(bad.status).toBe(400);
+    const args = { job_id: 'j_abcdefghijklmnopqrstuvwxyz' };
+    expect(
+      (await handoff({ user: VERIFIED, share_code: 'PsFVYwBiOA', arguments: args })).status,
+    ).toBe(200);
+    expect(asked[0]?.body).toMatchObject({ arguments: args });
+    for (const bad of [['j_x'], 'j_x', { note: 'x'.repeat(2000) }])
+      expect(
+        (await handoff({ user: VERIFIED, share_code: 'PsFVYwBiOA', arguments: bad })).status,
+      ).toBe(400);
     expect(asked).toHaveLength(1);
   });
 
