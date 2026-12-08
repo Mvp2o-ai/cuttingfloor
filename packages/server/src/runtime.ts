@@ -32,7 +32,13 @@ import { CALLS, CALLS_TTL_MS, type CallEntry, jobEnd, recordCall } from './calls
 import { DEMO_CLIP_URLS } from './demo-clips.ts';
 import { Drain } from './drain.ts';
 import { exportText } from './export-text.ts';
-import { DownloadGate, type GateHooks, type KaziPay, RELEASES } from './gate.ts';
+import {
+  DownloadGate,
+  type GateHooks,
+  KAZI_REVIEW_COPIES,
+  type KaziPay,
+  RELEASES,
+} from './gate.ts';
 import { SearchIndexer } from './indexer.ts';
 import { METER, METER_TTL_MS, type MeterEntry, meterJob, meterJudgments } from './meter.ts';
 import { Outputs } from './outputs.ts';
@@ -658,6 +664,7 @@ export class Runtime {
       await records.collection(DOWNLOADS, { owner }).expire(FUNNEL_TTL_MS);
       // A release outlives its file (made again, it is a new export), kept like the downloads.
       await records.collection(RELEASES, { owner }).expire(FUNNEL_TTL_MS);
+      await records.collection(KAZI_REVIEW_COPIES, { owner }).expire(FUNNEL_TTL_MS);
     }
     await this.#sweepCache();
     // Hosted sign-in steps (apps/hosted funnel.ts), one folder per day.
