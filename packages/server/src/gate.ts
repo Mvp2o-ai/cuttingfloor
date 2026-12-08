@@ -56,6 +56,16 @@ export const RELEASES = defineCollection<Release>({
   fs: { dir: 'releases' },
 });
 
+/**
+ * Files Kazi made that were first handed over as the review copy (the person's Kazi credits were
+ * short): they stay the review copy until export.release, so a later read never charges.
+ */
+export const KAZI_REVIEW_COPIES = defineCollection<{ id: string; handed_at: string }>({
+  name: 'kazi_review_copies',
+  scope: 'owner',
+  fs: { dir: 'kazi-review-copies' },
+});
+
 /** What the hosting app answers for the gate: plans and credits live there. */
 export interface GateHooks {
   /** True for an account on a given plan (staff, lifetime, enterprise): never marked. */
@@ -180,9 +190,10 @@ export class DownloadGate {
   }
 
   /**
-   * A file as a Kazi caller is handed it. One Kazi made is released as it is handed over, at its
-   * price, which Kazi charges (`pay.charged`); with fewer Kazi credits than that it stays the
-   * review copy until export.release. Any other (made through another way in) reads as it is,
+   * A file as a Kazi caller is handed it. One Kazi made is released as it is first handed over, at
+   * its price, which Kazi charges (`pay.charged`); with fewer Kazi credits than that it is the
+   * review copy, and stays one on every later read until export.release, so credits bought later
+   * are never spent without being asked. Any other (made through another way in) reads as it is,
    * without this account's credits or final link.
    */
   async deliver(owner: string, id: string, pay: KaziPay): Promise<Described> {
@@ -190,15 +201,22 @@ export class DownloadGate {
     if (!gated || (await this.#released(owner, gated.releaseId))) return { watermarked: false };
     if (!(await this.#kaziMade(owner, gated)))
       return this.described(owner, id, async () => undefined);
+    const reviewCopies = this.#rt.ws.records.collection(KAZI_REVIEW_COPIES, { owner });
+    const review = {
+      watermarked: true,
+      release_credits: gated.credits,
+      watermark_note: kaziReviewNote(gated.credits),
+    };
+    if (await reviewCopies.get(gated.releaseId)) return review;
     if (pay.left === undefined || pay.left >= gated.credits) {
       if ((await this.#record(owner, gated, 'kazi')).stood) charge(pay, gated.credits);
       return { watermarked: false };
     }
-    return {
-      watermarked: true,
-      release_credits: gated.credits,
-      watermark_note: kaziShortNote(gated.credits, pay.left),
-    };
+    await reviewCopies.insertOnce(gated.releaseId, {
+      id: gated.releaseId,
+      handed_at: new Date().toISOString(),
+    });
+    return { ...review, watermark_note: kaziShortNote(gated.credits, pay.left) };
   }
 
   /**
@@ -509,6 +527,11 @@ function kaziShort(price: number, left: number): CfError {
 /** A file Kazi made whose price is more than the person's Kazi credits, in words. */
 function kaziShortNote(price: number, left: number): string {
   return `This is the review copy, with watermark (cuttingfloor's logo on the picture): the copy without watermark uses ${credits(price)} and the user has ${credits(left)}. export.release removes the watermark once they have the credits.`;
+}
+
+/** A file Kazi made that was handed over as the review copy, read again, in words. */
+function kaziReviewNote(price: number): string {
+  return `This is the review copy, with watermark (cuttingfloor's logo on the picture): export.release removes the watermark for ${credits(price)}.`;
 }
 
 function credits(n: number): string {

@@ -301,6 +301,25 @@ describe('Kazi as a first-party caller', () => {
     expect(spends).toEqual([]);
   });
 
+  it('keeps a file handed over as the review copy until export.release, credits bought or not', async () => {
+    const { jobId, url } = await exported(ACCOUNT, 40, true);
+    const short = await connect(await assertion({ credits: 0 }));
+    await call(short, 'job.get', { job_id: jobId });
+    // The person buys credits; opening the file again charges nothing and keeps the mark.
+    const topped = await connect(await assertion({ credits: 5 }));
+    const again = await call(topped, 'job.get', { job_id: jobId });
+    const result = (again.structuredContent as { result: Record<string, unknown> }).result;
+    expect(result).toMatchObject({ watermarked: true, release_credits: 0.75 });
+    expect(String(result.watermark_note)).toContain('export.release removes the watermark');
+    expect(again._meta?.['ai.apifunnel/credits']).toBeUndefined();
+    expect(await (await fetch(url)).text()).toBe(`clean cut.mp4${MARK}`);
+    const released = await call(topped, 'export.release', { job_id: jobId });
+    expect(released._meta?.['ai.apifunnel/credits']).toBe(0.75);
+    const after = await call(topped, 'job.get', { job_id: jobId });
+    expect(after.structuredContent).toMatchObject({ result: { watermarked: false } });
+    expect(after._meta?.['ai.apifunnel/credits']).toBeUndefined();
+  });
+
   it("states the real price through Kazi whatever this account's plan", async () => {
     exemptOwners.add(ACCOUNT);
     try {
