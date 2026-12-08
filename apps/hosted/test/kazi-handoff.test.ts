@@ -145,6 +145,20 @@ describe('kazi handoff', () => {
     expect(asked[0]?.body).not.toHaveProperty('via');
   });
 
+  it('passes on the file Kazi opens on, and refuses one that is not a file id', async () => {
+    asked.length = 0;
+    const file = { id: 'j_abcdefghijklmnopqrstuvwxyz', name: 'cut.mp4' };
+    expect((await handoff({ user: VERIFIED, share_code: 'PsFVYwBiOA', file })).status).toBe(200);
+    expect(asked[0]?.body).toMatchObject({ file });
+    const bad = await handoff({
+      user: VERIFIED,
+      share_code: 'PsFVYwBiOA',
+      file: { id: '../x', name: 'cut.mp4' },
+    });
+    expect(bad.status).toBe(400);
+    expect(asked).toHaveLength(1);
+  });
+
   it('refuses a caller without the site key, a bad body or an unverified email, without asking Kazi', async () => {
     asked.length = 0;
     expect((await handoff({ user: VERIFIED, share_code: 'PsFVYwBiOA' }, 'wrong')).status).toBe(401);

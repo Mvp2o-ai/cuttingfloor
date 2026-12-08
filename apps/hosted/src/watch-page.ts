@@ -41,6 +41,11 @@ export function watchPage(o: {
     finalUrl: string;
     /** Seconds of the end card a watermarked video closes on. */
     endCard?: number;
+    /**
+     * The site's way to the clean copy through Kazi (/r/<id>/kazi): it signs the viewer in and
+     * finds the file only on their own account, so a shared link opens nothing for a stranger.
+     */
+    kaziUrl?: string | undefined;
   };
 }): string {
   const name = esc(o.name);
@@ -96,6 +101,8 @@ ${og}
   .meta { color: var(--muted); font-size: 14px; }
   a { color: var(--accent); }
   .mark { color: var(--muted); font-size: 14px; margin: 12px 0 0; }
+  .kazi { color: var(--muted); font-size: 14px; margin: 8px 0 0; }
+  .kazi a { color: inherit; }
   .made { color: var(--muted); font-size: 14px; margin: 16px 0 0; text-align: center; }
   form { margin: 12px 0 0; }
   button { font: inherit; font-weight: 600; padding: 10px 16px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; cursor: pointer; }
@@ -123,10 +130,20 @@ function overButton(mark: { credits: number; finalUrl: string }) {
   return `<form id="over" class="over" method="post" action="${esc(mark.finalUrl)}" hidden><button type="submit">Remove the watermark · ${credits(mark.credits)}</button></form>`;
 }
 
-function markBlock(mark: { credits: number; left?: number | null | undefined; finalUrl: string }) {
+function markBlock(mark: {
+  credits: number;
+  left?: number | null | undefined;
+  finalUrl: string;
+  kaziUrl?: string | undefined;
+}) {
   const has = typeof mark.left === 'number' ? `; you have ${credits(mark.left)}` : '';
   return `<p class="mark">This file has a cuttingfloor watermark. Removing it uses ${credits(mark.credits)}${has}. From then on this link plays and downloads it without the watermark.</p>
-  <form method="post" action="${esc(mark.finalUrl)}"><button type="submit">Remove the watermark · ${credits(mark.credits)}</button></form>`;
+  <form method="post" action="${esc(mark.finalUrl)}"><button type="submit">Remove the watermark · ${credits(mark.credits)}</button></form>${mark.kaziUrl ? `\n  ${kaziOffer(mark.kaziUrl)}` : ''}`;
+}
+
+/** The other way to the clean copy: Kazi, signed in with the same email, where the video already is. */
+export function kaziOffer(url: string): string {
+  return `<p class="kazi">Or get it with <a href="${esc(url)}">Kazi</a>, our AI assistant app, signed in with this same email: your videos are already there, and the clean copy uses Kazi credits.</p>`;
 }
 
 export function esc(s: string): string {

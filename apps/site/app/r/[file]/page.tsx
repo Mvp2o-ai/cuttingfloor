@@ -28,12 +28,12 @@ export default async function ReleasePage({
   searchParams,
 }: {
   params: Promise<{ file: string }>;
-  searchParams: Promise<{ released?: string; short?: string; failed?: string }>;
+  searchParams: Promise<{ released?: string; short?: string; failed?: string; kazi?: string }>;
 }) {
   const { file } = await params;
   if (REFERRAL_CODE.test(file)) return <ReferralLanding />;
   const { user } = await withAuth({ ensureSignedIn: true });
-  const { released, short, failed } = await searchParams;
+  const { released, short, failed, kazi } = await searchParams;
   const found = FILE_ID.test(file) ? await releaseOf(user.id, file) : undefined;
   const r = found?.ok ? found.release : undefined;
 
@@ -87,11 +87,13 @@ export default async function ReleasePage({
           {r.name}: {credits(price)} credit{price === 1 ? '' : 's'} to remove the watermark, once.
           {r.credits_left === null ? '' : ` You have ${credits(r.credits_left)}.`}
         </p>
-        {short || failed ? (
+        {short || failed || kazi ? (
           <p className="acct-banner" role="status">
             {short
               ? 'Not enough credits yet: nothing was spent.'
-              : 'The watermark could not be removed just now: nothing was spent. Try again.'}
+              : kazi
+                ? 'Kazi could not be opened just now. Try again in a moment.'
+                : 'The watermark could not be removed just now: nothing was spent. Try again.'}
           </p>
         ) : null}
         <div className="actions">
@@ -111,6 +113,14 @@ export default async function ReleasePage({
             Watch the review copy
           </a>
         </div>
+        <p className="lede">
+          Or get it with{' '}
+          <a href={`/r/${r.file}/kazi`} data-track="Release: Kazi offer">
+            Kazi
+          </a>
+          , our AI assistant app, signed in with this same email: your videos are already there, and
+          the clean copy uses Kazi credits.
+        </p>
       </>
     );
   }

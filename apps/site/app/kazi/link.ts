@@ -8,6 +8,8 @@ export async function kaziLink(
   via: string | undefined,
   env: { key?: string; server?: string },
   call: typeof fetch = fetch,
+  /** Where Kazi opens: a share (the demos by default), and one of their files to open on. */
+  to: { share?: string; file?: { id: string; name: string } } = {},
 ): Promise<string | null> {
   if (!env.key) return null;
   try {
@@ -16,8 +18,9 @@ export async function kaziLink(
       headers: { authorization: `Bearer ${env.key}`, 'content-type': 'application/json' },
       body: JSON.stringify({
         user,
-        share_code: KAZI_LINKS.demos,
+        share_code: to.share ?? KAZI_LINKS.demos,
         ...(via && /^[a-z0-9-]{1,32}$/.test(via) ? { via } : {}),
+        ...(to.file ? { file: to.file } : {}),
       }),
       cache: 'no-store',
       signal: AbortSignal.timeout(12_000),
