@@ -1,4 +1,4 @@
-import { esc } from './watch-page.ts';
+import { esc, kaziOffer } from './watch-page.ts';
 
 /**
  * What a final-copy link (/final/…) shows when the account has too few credits to remove the
@@ -13,6 +13,8 @@ export function finalShortPage(o: {
   reviewUrl: string;
   /** The site's account page, where credits are bought. */
   accountUrl: string;
+  /** The site's way to the clean copy through Kazi, signed in (watch-page.ts kaziOffer). */
+  kaziUrl?: string | undefined;
 }): string {
   const credits = (n: number) => `${Math.round(n * 100) / 100} credit${n === 1 ? '' : 's'}`;
   return `<!doctype html>
@@ -34,6 +36,8 @@ export function finalShortPage(o: {
   p { margin: 0 0 16px; color: var(--muted); }
   a.go { display: inline-block; padding: 10px 16px; border-radius: 10px; background: var(--accent); color: #fff; font-weight: 600; text-decoration: none; }
   a.alt { display: inline-block; margin-left: 12px; color: var(--fg); }
+  p.kazi { margin: 16px 0 0; font-size: 14px; }
+  p.kazi a { color: inherit; }
 </style>
 </head>
 <body>
@@ -42,7 +46,7 @@ export function finalShortPage(o: {
   <p>${esc(o.name)} without the watermark uses ${credits(o.price)}, and this account has ${credits(o.left)}. Nothing was spent. Once you have the credits, open the same link again.</p>
   <a class="go" href="${esc(o.accountUrl)}">Get credits</a>
   <a class="alt" href="${esc(o.reviewUrl)}">Download the review copy</a>
-</main>
+${o.kaziUrl ? `  ${kaziOffer(o.kaziUrl)}\n` : ''}</main>
 </body>
 </html>`;
 }

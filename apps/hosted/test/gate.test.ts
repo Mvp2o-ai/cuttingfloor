@@ -65,6 +65,7 @@ beforeAll(async () => {
     runtime,
     credentials: new LocalCredentialStore({}, false),
     apiKeys: parseApiKeys(`alice:${KEY},staff:${KEY}-staff,poor:${KEY}-poor`),
+    accountUrl: 'https://site.test/account',
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -298,6 +299,23 @@ describe('the download gate', () => {
     expect(refused.status).toBe(402);
     expect(await refused.text()).toContain('Get credits');
     expect(balances.get('poor')).toBe(0.25);
+  });
+
+  it("offers an account's own way to the clean copy through Kazi, signed in on the site", async () => {
+    const owner = 'user_01KAZ10FFER000000000000001';
+    balances.set(owner, 0);
+    const { jobId, pageUrl } = await exported(owner, 'offer.mp4', 'video/mp4', 40);
+    const way = `https://site.test/r/${jobId}/kazi`;
+    const page = await (await fetch(pageUrl)).text();
+    expect(page).toContain(`Or get it with <a href="${way}">Kazi</a>`);
+    const action = /<form method="post" action="([^"]+)"/.exec(page)?.[1]?.replaceAll('&amp;', '&');
+    const short = await fetch(new URL(action ?? '', base), { method: 'POST', redirect: 'manual' });
+    expect(short.status).toBe(402);
+    expect(await short.text()).toContain(`<a href="${way}">Kazi</a>`);
+    // A file with no account behind it (a maintenance key's) has no Kazi to go to.
+    balances.set('alice', 0);
+    const keyed = await exported('alice', 'keyed.mp4', 'video/mp4', 40);
+    expect(await (await fetch(keyed.pageUrl)).text()).not.toContain('Kazi');
   });
 
   it('releases over /v1 as apps call it, the same once-only spend', async () => {

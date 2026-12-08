@@ -292,6 +292,12 @@ export function createHttpServer(options: HttpOptions): Server {
     (owner, via, headers, credits) => buildTools(depsFor(owner, via, headers, 'rest', credits)),
     { renderScoreDoc: options.renderScoreDoc },
   );
+  // The way to a watermarked file's clean copy through Kazi: the site's /r/<id>/kazi, which signs
+  // the viewer in and finds the file only on their account. Only where the site is (accountUrl).
+  const kaziWay = (owner: string, fileId: string) =>
+    options.accountUrl && isUser(owner) && /^[jm]_/.test(fileId)
+      ? new URL(`/r/${fileId}/kazi`, options.accountUrl).href
+      : undefined;
   const hashedKeys = [...(options.apiKeys ?? new Map()).entries()].map(([key, owner]) => ({
     digest: createHash('sha256').update(key).digest(),
     owner,
@@ -602,6 +608,7 @@ export function createHttpServer(options: HttpOptions): Server {
                         left,
                         finalUrl: `/final/${url.pathname.slice('/watch/'.length)}?${query}`,
                         endCard: REVIEW_CARDS.end,
+                        kaziUrl: kaziWay(owner, signedFile(filePath, name).file_id),
                       },
                     }
                   : {}),
@@ -652,6 +659,7 @@ export function createHttpServer(options: HttpOptions): Server {
                   left: detail.credits_left ?? 0,
                   reviewUrl: file,
                   accountUrl: options.accountUrl ?? 'https://cuttingfloor.ai/account',
+                  kaziUrl: kaziWay(owner, file_id),
                 }),
               );
               return;

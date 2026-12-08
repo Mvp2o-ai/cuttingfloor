@@ -31,6 +31,17 @@ describe('the Kazi link', () => {
     });
   });
 
+  it('asks for another share and a file to open on, when given', async () => {
+    const s = server(Response.json({ url: 'https://app.apifunnel.ai/handoff/tok' }));
+    const file = { id: 'j_abcdefghijklmnopqrstuvwxyz', name: 'cut.mp4' };
+    await kaziLink('user_1', undefined, ENV, s.call, { share: KAZI_LINKS.home, file });
+    expect(JSON.parse(String(s.asked[0]?.init.body))).toEqual({
+      user: 'user_1',
+      share_code: KAZI_LINKS.home,
+      file,
+    });
+  });
+
   it('answers no link for a refusal, a failure, a non-Kazi url or no key', async () => {
     expect(
       await kaziLink('u', undefined, ENV, server(new Response('', { status: 502 })).call),
