@@ -468,9 +468,13 @@ export class RestApi {
           name: t.name,
           ...(t.config.title ? { title: t.config.title } : {}),
           ...(t.config.description ? { description: t.config.description } : {}),
-          inputSchema: compactJson(toJson(t.config.inputSchema, 'input'), false),
+          inputSchema: objectJson(compactJson(toJson(t.config.inputSchema, 'input'), false)),
           ...(t.config.outputSchema
-            ? { outputSchema: compactJson(toJson(t.config.outputSchema, 'output'), true) }
+            ? {
+                outputSchema: objectJson(
+                  compactJson(toJson(t.config.outputSchema, 'output'), true),
+                ),
+              }
             : {}),
           ...(t.config.annotations ? { annotations: { ...t.config.annotations } } : {}),
         })),
@@ -510,6 +514,11 @@ export class RestApi {
     });
     return result;
   }
+}
+
+/** Arguments and results are always JSON objects, a union of shapes included. */
+function objectJson(schema: Record<string, unknown>): Record<string, unknown> {
+  return schema.type ? schema : { ...schema, type: 'object' };
 }
 
 class TooLarge extends Error {}
