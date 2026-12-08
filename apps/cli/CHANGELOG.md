@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.90.2
+
+### Patch Changes
+
+- 448c7e1: "Or get it with Kazi" opens Kazi on the video itself (its clean-copy share), and says Kazi accounts start with 25 free credits.
+
 ## 0.90.1
 
 ### Patch Changes
