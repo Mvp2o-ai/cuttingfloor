@@ -127,8 +127,6 @@ export interface Ledger {
   entries(owner: string): Promise<CreditEntry[]>;
   /** An entry by its id, in whichever account has it (an App Store refund finds its purchase). */
   findEntry(id: string): Promise<CreditEntry | undefined>;
-  /** The account whose App Store purchases carry this appAccountToken. */
-  byAppleToken(token: string): Promise<string | undefined>;
   /** Every account's owner. */
   owners(): Promise<string[]>;
   /** Removes the account and its entries (the account was deleted). */
@@ -418,12 +416,6 @@ export class MongoLedger implements Ledger {
     return doc ? fromEntry(doc) : undefined;
   }
 
-  async byAppleToken(token: string): Promise<string | undefined> {
-    const { accounts } = await this.#cols();
-    return (await accounts.findOne({ apple_account_token: token }, { projection: { _id: 1 } }))
-      ?._id;
-  }
-
   async owners(): Promise<string[]> {
     const { accounts } = await this.#cols();
     return (await accounts.find({}, { projection: { _id: 1 } }).toArray()).map((d) => d._id);
@@ -661,12 +653,6 @@ export class FileLedger implements Ledger {
       const found = await this.#entryRecords(owner).get(id);
       if (found) return found;
     }
-    return undefined;
-  }
-
-  async byAppleToken(token: string): Promise<string | undefined> {
-    for (const owner of await this.owners())
-      if ((await this.#settings(owner).get('credits'))?.apple_account_token === token) return owner;
     return undefined;
   }
 

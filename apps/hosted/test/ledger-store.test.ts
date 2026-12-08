@@ -189,8 +189,6 @@ for (const [name, make, up] of stores) {
         apple_account_token: 'tok-a',
         balance: 3,
       });
-      expect(await ledger.byAppleToken('tok-a')).toBe(A);
-      expect(await ledger.byAppleToken('tok-b')).toBeUndefined();
       expect(
         await ledger.update('user_01NOBODY0000000000000000000', { refill: null }),
       ).toBeUndefined();

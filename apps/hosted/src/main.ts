@@ -6,7 +6,6 @@ import { LOW_CREDITS } from '@cuttingfloor/plans';
 import { configFromEnv, Runtime } from '@cuttingfloor/server';
 import { AccessCheck } from './access.ts';
 import { ADMIN_KEYS, AdminApi } from './admin-api.ts';
-import { AppleCredits } from './apple.ts';
 import { AppsSeen } from './apps-seen.ts';
 import { recordDownload } from './downloads.ts';
 import { ResendProvider } from './email.ts';
@@ -116,17 +115,6 @@ const kaziAuth =
   kaziList && publicUrl
     ? new KaziAuth(kaziIssuers(kaziList), { mcp: `${publicUrl}/mcp`, rest: `${publicUrl}/v1` })
     : undefined;
-// The Cutting Floor AI app's credits and App Store purchases.
-// Sandbox purchases add credits only for staff and these testers (comma-separated emails).
-const apple = access
-  ? new AppleCredits({
-      ledger,
-      access,
-      sandboxEmails: (process.env.CUTTINGFLOOR_APPLE_SANDBOX_EMAILS ?? '')
-        .split(',')
-        .filter(Boolean),
-    })
-  : undefined;
 // Keys users make on the account page for scripts: only where accounts are checked.
 const scriptKeys = access ? new ScriptKeys(runtime.ws) : undefined;
 // The admin API's keys and cuttingfloor's own rights table (who is an admin).
@@ -181,7 +169,6 @@ const lifecycle =
         access,
         ledger,
         ...(kazi ? { kazi } : {}),
-        ...(apple ? { apple } : {}),
         workosKey,
         stripeKey,
         accountUrl,
@@ -323,7 +310,6 @@ const server = createHttpServer({
           apps.seen(owner, app);
         },
         account: (owner: string) => lifecycle.account(owner),
-        ...(apple ? { credits: apple } : {}),
         route: async (req, res, url) =>
           (await adminApi?.route(req, res, url)) ||
           (await sequence?.route(req, res, url)) ||

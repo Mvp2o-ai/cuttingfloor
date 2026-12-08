@@ -1,7 +1,6 @@
 import { defineCollection, type Records } from '@cuttingfloor/core';
 import { FREE_CREDITS, packOf, taggedPlan } from '@cuttingfloor/plans';
 import * as z from 'zod/v4';
-import { appleEntryId, appleRefundId } from './apple.ts';
 import { type Ledger, type NewEntry, totals } from './ledger.ts';
 
 // The split from Kazi's shared ledger, run by scripts/ledger-opening.ts and checked by
@@ -393,6 +392,9 @@ function signedUpInWindow(entries: readonly { id: string }[], a: HandedAccount):
 
 /** What the hand-off's own entries come to here: the opening and the rows it carried by ref. */
 const ACTIVATION = 'grant:activation';
+/** The ledger ids of an App Store purchase and its refund, by transaction id. */
+const appleEntryId = (transactionId: string) => `apple:${transactionId}`;
+const appleRefundId = (transactionId: string) => `apple-refund:${transactionId}`;
 
 /** Open here with only our grant, and releases spent here since: a request got in at the switch. */
 function openedAtSwitch(entries: readonly { id: string }[], a: HandedAccount): boolean {
