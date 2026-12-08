@@ -116,7 +116,7 @@ const kaziAuth =
   kaziList && publicUrl
     ? new KaziAuth(kaziIssuers(kaziList), { mcp: `${publicUrl}/mcp`, rest: `${publicUrl}/v1` })
     : undefined;
-// The Cutting Floor AI app's credits and App Store purchases.
+// The CuttingfloorAI app's credits and App Store purchases.
 // Sandbox purchases add credits only for staff and these testers (comma-separated emails).
 const apple = access
   ? new AppleCredits({

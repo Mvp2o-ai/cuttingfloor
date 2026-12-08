@@ -21,7 +21,7 @@ import { ScriptKeys } from '../src/keys.ts';
 import { FileLedger } from '../src/ledger.ts';
 import { Lifecycle } from '../src/lifecycle.ts';
 
-// The Cutting Floor AI app's credits on /v1, with the key the app already calls /v1 with: the
+// The CuttingfloorAI app's credits on /v1, with the key the app already calls /v1 with: the
 // balance as it shows it, the App Store packs (cuttingfloor's packs as ai.cuttingfloor.app.<id>)
 // and the appAccountToken; a purchase recorded once whether the app or Apple's notification
 // comes first; a refund taking the pack back once. Apple's signature check is a stand-in here

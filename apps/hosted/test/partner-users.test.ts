@@ -14,7 +14,7 @@ import { Lifecycle } from '../src/lifecycle.ts';
 import { testLedger } from './test-ledger.ts';
 
 // Deleting a partner's user (DELETE /partner/users): when someone deletes their account in the
-// partner's app (one-mcp, for Kazi and the Cutting Floor AI app), the same login's account here
+// partner's app (one-mcp, for Kazi and the CuttingfloorAI app), the same login's account here
 // goes too, with everything kept for it. WorkOS is a stand-in, answering the calls the server
 // makes; the real WorkOS runs in scripts/smoke-partner-keys.ts.
 

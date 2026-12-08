@@ -59,7 +59,7 @@ import {
 //   (`POST /apple/notifications` here, the app's own posts on /v1).
 // - Lifetime is not given for using a client, or for being a Kazi member: only the `plan` tag gives
 //   it (access.ts).
-// - A partner whose users never sign in here (the Cutting Floor AI app, through one-mcp) gets a
+// - A partner whose users never sign in here (the CuttingfloorAI app, through one-mcp) gets a
 //   script key for each of them (`POST /partner/keys`). The account is the one with that email,
 //   made when there is none; one the partner made (`plan_reason: made by <partner>`, with no plan)
 //   gets no welcome email from us. The partner's

@@ -720,7 +720,7 @@ const CREDITS_PATHS = {
       operationId: 'credits_get',
       summary: 'Credits, as the phone app shows them',
       description:
-        "Not a tool: for the Cutting Floor AI app. The account's balance (null on a given plan, which has no cap), whether it is low or out, the App Store packs, and the appAccountToken to set on each StoreKit purchase so it lands on this account.",
+        "Not a tool: for the CuttingfloorAI app. The account's balance (null on a given plan, which has no cap), whether it is low or out, the App Store packs, and the appAccountToken to set on each StoreKit purchase so it lands on this account.",
       tags: ['credits'],
       requestBody: {
         required: false,
@@ -768,7 +768,7 @@ const CREDITS_PATHS = {
       operationId: 'credits_apple',
       summary: 'Record an App Store purchase',
       description:
-        "Not a tool: for the Cutting Floor AI app. Checks one StoreKit transaction against Apple's certificates and adds its pack's credits once; the same transaction again adds 0. Finish the transaction only after a 200. A transaction made with another account's appAccountToken answers 403 with code forbidden; a payload Apple did not sign, a revoked transaction or a product cuttingfloor doesn't sell answers 400.",
+        "Not a tool: for the CuttingfloorAI app. Checks one StoreKit transaction against Apple's certificates and adds its pack's credits once; the same transaction again adds 0. Finish the transaction only after a 200. A transaction made with another account's appAccountToken answers 403 with code forbidden; a payload Apple did not sign, a revoked transaction or a product cuttingfloor doesn't sell answers 400.",
       tags: ['credits'],
       requestBody: {
         required: true,

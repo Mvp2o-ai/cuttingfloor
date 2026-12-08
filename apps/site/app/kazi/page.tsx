@@ -15,7 +15,7 @@ export const metadata = { title: 'Opening Kazi — cuttingfloor', robots: { inde
 // (Kazi takes seconds, and a blank wait that long lost a sign-up); when Kazi can't
 // answer, the welcome page that connects an agent, as before. Someone who signed in to an older
 // account on the sign-up screen gets that page straight away: only a new account goes on.
-// On an Android phone it waits for a choice instead: the Cutting Floor AI app (talk to edit),
+// On an Android phone it waits for a choice instead: the CuttingfloorAI app (talk to edit),
 // which most who left Kazi without typing never saw, or Kazi on a tap (android.tsx).
 export default async function Kazi() {
   const { user } = await withAuth({ ensureSignedIn: true });

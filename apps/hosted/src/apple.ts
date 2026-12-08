@@ -10,7 +10,7 @@ import type { AccessCheck } from './access.ts';
 import { APPLE_ROOT_CA_G3 } from './apple-root-ca.ts';
 import type { Ledger } from './ledger.ts';
 
-// Credits in the Cutting Floor AI iPhone app: what it shows (POST /v1/credits.get) and the packs it
+// Credits in the CuttingfloorAI iPhone app: what it shows (POST /v1/credits.get) and the packs it
 // sells through the App Store, each cuttingfloor's own pack as `ai.cuttingfloor.app.<pack id>`.
 // The app posts each StoreKit transaction (POST /v1/credits.apple) and App Store Server
 // Notifications V2 report the same purchase (ONE_TIME_CHARGE) and any refund or revoke
@@ -23,7 +23,7 @@ import type { Ledger } from './ledger.ts';
 
 export const APPLE_BUNDLE_ID = 'ai.cuttingfloor.app';
 export const APPLE_APP_ID = 6832958273;
-/** Cutting Floor AI's App Store product ids are this and a pack id. */
+/** CuttingfloorAI's App Store product ids are this and a pack id. */
 export const APPLE_PRODUCT_PREFIX = `${APPLE_BUNDLE_ID}.`;
 
 export interface ApplePack {

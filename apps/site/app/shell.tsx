@@ -132,7 +132,7 @@ export function Nav({ cta = 'Start free', strip = true }: { cta?: string; strip?
               Edit by voice on this phone <span aria-hidden="true">→</span>
             </b>
             <small>
-              Cutting Floor AI for Android: hold to talk, say the edit. Free on Google Play.
+              CuttingfloorAI for Android: hold to talk, say the edit. Free on Google Play.
             </small>
           </a>
         </>
