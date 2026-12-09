@@ -488,7 +488,9 @@ export const EditArgs = {
   }),
   'transition.add': z.object({
     clip_id: z.string().describe('The clip before the cut; the clip after it must touch it'),
-    kind: TransitionKind.describe('video://catalog/transitions; crossfade on audio tracks'),
+    kind: TransitionKind.describe(
+      'video://catalog/transitions: dissolve crosses the picture (and its linked sound); crossfade is sound only',
+    ),
     duration_seconds: length(600).describe('At least two frames'),
     mode: z
       .enum(['overlap', 'handles'])
