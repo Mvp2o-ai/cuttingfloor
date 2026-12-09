@@ -90,7 +90,7 @@ export const AGENT_PAINS: Pain[] = [
     pain: 'Made-up timecodes and durations',
     answer:
       'Every edit says exactly where each changed clip now sits, so the agent reads positions instead of guessing them.',
-    tools: ['timeline.get', 'timeline.diff'],
+    tools: ['timeline.get'],
   },
   {
     pain: 'A black box you can’t adjust',

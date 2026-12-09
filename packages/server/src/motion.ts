@@ -16,7 +16,7 @@ export async function renderInSandbox(
 ): Promise<{ type: string; warnings: string[] }> {
   if (!base) {
     throw new CfError('engine_error', 'No motion sandbox is configured on this server', {
-      hint: 'Run the motion service (docker compose up, which starts it) and set CUTTINGFLOOR_MOTION_URL; create.matte needs no sandbox',
+      hint: 'Run the motion service (docker compose up, which starts it) and set CUTTINGFLOOR_MOTION_URL',
     });
   }
   let res: Response;

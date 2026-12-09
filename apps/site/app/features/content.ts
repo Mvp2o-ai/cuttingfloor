@@ -217,12 +217,8 @@ export const GROUPS: Group[] = [
         tools: ['create.motion'],
       },
       {
-        say: 'Stills from HTML as PNG, transparent where nothing is painted: title and end cards, thumbnails, overlays.',
+        say: 'Stills from HTML as PNG, transparent where nothing is painted: title and end cards, thumbnails, overlays, solid and gradient backgrounds.',
         tools: ['create.still'],
-      },
-      {
-        say: 'Mattes: solid colours and gradients for backgrounds and colour washes.',
-        tools: ['create.matte'],
       },
       { say: 'Voiceover with timed words.', tools: ['create.voiceover'] },
       {
@@ -249,7 +245,7 @@ export const GROUPS: Group[] = [
       },
       {
         say: 'Music fitted to the picture: the beat on the cuts, a hit on the moment, the last note on the last frame. Tempo changes and levels that move over time.',
-        tools: ['score.set_tempo', 'score.set_markers', 'score.set_automation'],
+        tools: ['score.set_tempo', 'score.set_automation'],
       },
       {
         say: 'Hum or whistle a tune and hear it on any instrument. The finished music comes out as sound to lay under the video.',
@@ -306,8 +302,8 @@ export const GROUPS: Group[] = [
         tools: ['media.analyze'],
       },
       {
-        say: 'What changed between two versions, and the full history of edits to step back through.',
-        tools: ['timeline.diff', 'timeline.history'],
+        say: 'The full history of edits to step back through, every version kept.',
+        tools: ['timeline.history'],
       },
     ],
   },

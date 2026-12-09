@@ -2,28 +2,23 @@ import type { ScoreDoc } from '@cuttingfloor/schema';
 import { describe, expect, it } from 'vitest';
 import {
   colourLevel,
-  drawPianoRoll,
   drawSpectrogram,
   HIGH_PITCH,
   LOW_PITCH,
-  partColour,
   pitchHz,
   pixelAt,
-  playedNotes,
   type Raster,
-  type Rgb,
   type SoundLayout,
   SPECTROGRAM_RATE,
   scoreEndBeats,
   scoreGrid,
   soundLayout,
-  velocityAlpha,
   xOf,
   yOf,
 } from '../src/index.ts';
 
 // Pictures of sound, read back pixel by pixel: the spectrogram's colours turned back into dB
-// with its own scale, and the piano roll's notes found by colour.
+// with its own scale.
 
 const R = SPECTROGRAM_RATE;
 
@@ -235,78 +230,20 @@ function score(): ScoreDoc {
   };
 }
 
-describe('piano roll', () => {
-  const doc = score();
-  const ids = ['p_bass', 'p_lead'];
-  const notes = playedNotes(doc, ids, 0, 16);
-  const grid = scoreGrid(doc, 0, 16);
-  const roll = drawPianoRoll(notes, ['Bass', 'Lead'], { from: 0, until: 8, longEdge: 1280, grid });
-  const l = roll.layout;
-  /** The pixel in the middle of a pitch's row at beat b (0.5 s a beat). */
-  const at = (pitch: number, beat: number) =>
-    pixelAt(roll.image, Math.round(xOf(l, beat * 0.5)), Math.round(yOf(l, pitch) + l.rowPx / 2));
-  const background = (pitch: number) => at(pitch, 15.5);
-  const close = (a: readonly number[], b: readonly number[], by = 4) =>
-    a.every((v, i) => Math.abs(v - (b[i] as number)) <= by);
-  const fill = (part: number, pitch: number, velocity: number) => {
-    const bg = background(pitch);
-    const c = partColour(part);
-    const al = velocityAlpha(velocity);
-    return bg.map((v, i) => Math.round(v + ((c[i] as number) - v) * al));
-  };
-
-  it('plays each region its source notes, mirrored regions in both places', () => {
-    expect(scoreEndBeats(doc)).toBe(16);
-    expect(notes.map((n) => [n.part, n.pitch, n.at])).toEqual([
-      [0, 36, 0],
-      [1, 72, 1],
-      [0, 40, 2],
-      [0, 36, 8],
-      [0, 40, 10],
-    ]);
-    expect(notes.find((n) => n.pitch === 72)?.start).toBe(0.5);
-  });
-
-  it('draws notes on their rows and columns, in their part colour by velocity', () => {
-    expect(close(at(36, 0.5), fill(0, 36, 120))).toBe(true);
-    expect(close(at(36, 8.5), fill(0, 36, 120))).toBe(true);
-    expect(close(at(40, 2.5), fill(0, 40, 20))).toBe(true);
-    expect(close(at(40, 10.5), fill(0, 40, 20))).toBe(true);
-    // Not before it starts, nor after it ends, nor on the rows beside it.
-    expect(close(at(36, 1.5), background(36))).toBe(true);
-    expect(close(at(37, 0.5), background(37))).toBe(true);
-    expect(close(at(35, 0.5), background(35))).toBe(true);
-    // A hard note is brighter than a soft one.
-    const sum = (c: Rgb) => c[0] + c[1] + c[2];
-    expect(sum(at(36, 0.5))).toBeGreaterThan(sum(at(40, 2.5)) + 100);
-  });
-
-  it('leaves out a note that starts outside its region', () => {
-    expect(close(at(43, 5.5), background(43))).toBe(true);
-    expect(close(at(43, 13.5), background(43))).toBe(true);
-    expect(roll.drawn).toBe(5);
-  });
-
-  it('gives two parts two colours', () => {
-    const bass = at(36, 0.5);
-    const lead = at(72, 1.5);
-    expect(close(lead, fill(1, 72, 120))).toBe(true);
-    // Sky blue against orange: blue leads in one, red in the other.
-    expect(bass[2]).toBeGreaterThan(bass[0]);
-    expect(lead[0]).toBeGreaterThan(lead[2]);
+describe('score grid', () => {
+  it('ends where the last region or note does', () => {
+    expect(scoreEndBeats(score())).toBe(16);
   });
 
   it('draws bars from the score meter, on the same axes as the spectrogram', () => {
-    expect(roll.bars.map((b) => [b.bar, b.seconds])).toEqual([
+    const grid = scoreGrid(score(), 0, 16);
+    expect(grid.bars.map((b) => [b.bar, b.seconds])).toEqual([
       [1, 0],
       [2, 2],
       [3, 4],
       [4, 6],
     ]);
-    expect(roll.beatLines).toBe(16);
-    const s = drawSpectrogram(silence(8), 0, { from: 0, until: 8, longEdge: 1280 });
-    expect(s.layout).toEqual(roll.layout);
-    expect(soundLayout(1280, 0, 8)).toEqual(l);
+    expect(grid.beats).toHaveLength(16);
   });
 
   it('follows a tempo change and a meter change', () => {

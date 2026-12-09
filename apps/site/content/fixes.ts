@@ -528,7 +528,6 @@ export const FIXES: Fix[] = [
     related: ['make-a-short-film-from-ai-clips', 'trim-a-video', 'compress-a-video'],
     tools: [
       { tool: 'timeline.history', does: 'lists the versions so far' },
-      { tool: 'timeline.diff', does: 'says what changed between two versions' },
       { tool: 'timeline.get', does: 'the whole edit as a document you can keep' },
       { tool: 'timeline.load', does: 'brings a kept edit back later' },
       EXPORT,
@@ -580,7 +579,6 @@ export const FIXES: Fix[] = [
     tools: [
       BRING,
       { tool: 'media.analyze (transcript, speakers)', does: 'every word, and who said it' },
-      { tool: 'media.search', does: 'finds moments across all your files from a description' },
       { tool: 'media.seek', does: 'finds a moment you describe in the picture' },
       { tool: 'clip.add', does: 'takes each moment out of the stream' },
       { tool: 'clip.set_transform', does: 'reframes to vertical' },

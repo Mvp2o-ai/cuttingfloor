@@ -8,8 +8,7 @@ import {
   textWidth,
 } from './raster.ts';
 
-// The axes render.spectrogram and render.notes share, so the two pictures of the same span line
-// up pixel for pixel: time left to right (seconds, linear), one row per semitone from C1 at the
+// The axes render.spectrogram draws on: time left to right (seconds, linear), one row per semitone from C1 at the
 // bottom to B9 at the top (MIDI 24 to 131, A4 = 440 Hz = 69), note names and a keyboard up the
 // left side, bar numbers along the top, seconds along the bottom and a key line under them.
 

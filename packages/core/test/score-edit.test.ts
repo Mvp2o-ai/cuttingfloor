@@ -399,47 +399,6 @@ describe('score.set_meter', () => {
   });
 });
 
-describe('score.set_markers', () => {
-  it('replaces the list; a marker in seconds keeps its time, one in beats its beat', () => {
-    const fps = { num: 25, den: 1 };
-    const first = edit(start(120, fps), [
-      'score.set_markers',
-      { markers: [{ name: 'old', at_beats: 1 }] },
-    ]).doc;
-    const doc = edit(first, [
-      'score.set_markers',
-      {
-        markers: [
-          { name: 'cut', at_seconds: 3 },
-          { name: 'drop', at_beats: 8 },
-        ],
-      },
-    ]).doc;
-    expect(doc.markers.map((m) => m.name)).toEqual(['cut', 'drop']);
-    const before = toScoreView('sc_x', doc).markers;
-    expect(before?.[0]).toMatchObject({
-      given: 'seconds',
-      at_beats: 6,
-      at_seconds: 3,
-      at_frames: 75,
-    });
-    const slower = edit(doc, ['score.set_tempo', { tempo: 60 }]).doc;
-    const after = toScoreView('sc_x', slower).markers;
-    expect(after?.[0]).toMatchObject({
-      given: 'seconds',
-      at_beats: 3,
-      at_seconds: 3,
-      at_frames: 75,
-    });
-    expect(after?.[1]).toMatchObject({
-      given: 'beats',
-      at_beats: 8,
-      at_seconds: 8,
-      at_frames: 200,
-    });
-  });
-});
-
 describe('score.set_automation', () => {
   it('replaces a param’s points in a range and keeps the rest', () => {
     const doc = edit(
@@ -743,10 +702,6 @@ describe('platform limits', () => {
         },
       ];
     }, /20,001 automation points; a score holds up to 20,000/);
-    const markers = Array.from({ length: 1001 }, (_, i) => ({ name: `m${i}`, at_beats: i }));
-    expect(refused(() => edit(start(), ['score.set_markers', { markers }])).message).toMatch(
-      /up to 1,000 markers in a score \(a limit of the platform\)/,
-    );
   });
 });
 
@@ -957,15 +912,6 @@ describe('score.load', () => {
         {
           target: { send_id: 's11', param: 'level_db' },
           points: [{ at_beats: 1, value: -3, curve: 'smooth' }],
-        },
-      ],
-      [
-        'score.set_markers',
-        {
-          markers: [
-            { name: 'a', at_seconds: 1.5 },
-            { name: 'b', at_beats: 3 },
-          ],
         },
       ],
       ['score.set_meter', { meter: { beats: 3, unit: 4 }, from_bar: 2 }],

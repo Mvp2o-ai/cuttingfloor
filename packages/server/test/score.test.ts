@@ -2,7 +2,6 @@ import { newScore, SCORES } from '@cuttingfloor/core';
 import {
   deviceParamsText,
   ScoreBatchResult,
-  ScoreDiffResult,
   ScoreEditResults,
   type ScoreEditTool,
   ScoreHistoryResult,
@@ -169,23 +168,8 @@ describe('score tools', () => {
       notes: [{ note_id: freed.note_ids[1], pitch: 'D#2', velocity: 127 }],
     });
 
-    // A marker in seconds comes back as a beat; after a tempo change it keeps its time.
-    const marked = await edit(client, 'score.set_markers', {
-      score_id: changed.score_id,
-      markers: [
-        { name: 'cut', at_seconds: 5 },
-        { name: 'drop', at_beats: 12 },
-      ],
-    });
-    expect(marked.markers[0]).toMatchObject({
-      name: 'cut',
-      given: 'seconds',
-      at_beats: 10,
-      at_seconds: 5,
-      at_frames: 125,
-    });
     const slower = await edit(client, 'score.set_tempo', {
-      score_id: marked.score_id,
+      score_id: changed.score_id,
       changes: [{ at_beats: 8, tempo: 90 }],
     });
     expect(slower).toMatchObject({
@@ -239,13 +223,6 @@ describe('score tools', () => {
     });
 
     const view = ScoreView.parse(await ok(client, 'score.get', { score_id: bed.score_id }));
-    // 4 s to the change at beat 8, then 1 s at 90: beat 9.5.
-    expect(view.markers?.[0]).toMatchObject({ name: 'cut', at_beats: 9.5, at_seconds: 5 });
-    expect(view.markers?.[1]).toMatchObject({
-      name: 'drop',
-      at_beats: 12,
-      at_seconds: 6.666666667,
-    });
     const drumRegions = view.parts?.find((p) => p.part_id === drums?.part_id)?.regions ?? [];
     expect(drumRegions.map((r) => (r.type === 'notes' ? r.mirrors.length : null))).toEqual([
       2, 2, 2, 0,
@@ -289,29 +266,12 @@ describe('score tools', () => {
       'score.add_part',
       'score.set_automation',
       'score.set_tempo',
-      'score.set_markers',
       'score.set_notes',
       'score.unique_region',
       'score.batch',
       'score.create',
     ]);
     expect(history.truncated).toBe(false);
-
-    const diff = ScoreDiffResult.parse(
-      await ok(client, 'score.diff', { from: first, to: bed.score_id }),
-    );
-    expect(diff.changed.map((c) => c.type)).toEqual(
-      expect.arrayContaining([
-        'tempo',
-        'markers',
-        'part',
-        'device',
-        'send',
-        'region',
-        'note',
-        'automation',
-      ]),
-    );
 
     // The get document restores the same score.
     const loaded = ScoreIdResult.parse(await ok(client, 'score.load', { score: view }));
@@ -321,10 +281,6 @@ describe('score tools', () => {
       score_id: null,
       parent: null,
     });
-    const same = ScoreDiffResult.parse(
-      await ok(client, 'score.diff', { from: bed.score_id, to: loaded.score_id }),
-    );
-    expect(same.changed).toEqual([]);
   });
 
   it('cover every edit tool', async () => {
@@ -421,7 +377,6 @@ describe('score tools', () => {
     });
     await step('score.remove_send', { send_id: send.send_id });
     await step('score.set_tempo', { tempo: 96.5 });
-    await step('score.set_markers', { markers: [] });
     await step('score.remove_part', { part_id: b.part_id });
     const view = ScoreView.parse(await ok(client, 'score.get', { score_id: id }));
     expect(view.parts?.map((p) => p.part_id)).toEqual([a.part_id, c.part_id]);

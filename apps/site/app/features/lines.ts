@@ -144,7 +144,6 @@ export const LINES: Record<string, Line> = {
     group: 'create',
     say: 'Turn an HTML page into a PNG: a title card, thumbnail or overlay.',
   },
-  'create.matte': { group: 'create', say: 'Make a solid colour or gradient background.' },
   'create.cutout': {
     group: 'create',
     say: 'Remove the background from a person, product or object.',
@@ -158,10 +157,6 @@ export const LINES: Record<string, Line> = {
   'media.analyze': {
     group: 'analyze',
     say: 'Read footage as data: transcript, beats, faces, tracking, silences, scenes, speech, loudness, sounds, a song’s key, the notes of a hummed tune, the moment each hit lands.',
-  },
-  'media.search': {
-    group: 'analyze',
-    say: 'Find moments across all your videos, photos and transcripts from plain words.',
   },
   'media.seek': {
     group: 'analyze',
@@ -181,7 +176,6 @@ export const LINES: Record<string, Line> = {
     say: 'Read the whole piece: its layers, instruments, notes and changes.',
   },
   'score.load': { group: 'music', say: 'Bring back a saved piece of music.' },
-  'score.diff': { group: 'music', say: 'Show what changed between two versions of a piece.' },
   'score.history': {
     group: 'music',
     say: 'List the edits that made this version of a piece, to step back to any of them.',
@@ -193,10 +187,6 @@ export const LINES: Record<string, Line> = {
   'score.set_meter': {
     group: 'music',
     say: 'Set the beats in a bar (4/4, 3/4, 6/8), from any bar on.',
-  },
-  'score.set_markers': {
-    group: 'music',
-    say: 'Mark moments in the music, such as where the picture cuts, by beat or by time.',
   },
   'score.add_part': {
     group: 'music',
@@ -268,15 +258,10 @@ export const LINES: Record<string, Line> = {
     group: 'review',
     say: 'See frames of the edit or a file, as a contact sheet or full-size stills.',
   },
-  'render.notes': {
-    group: 'review',
-    say: 'See the music’s notes as a picture, one colour per layer, with bars and beats.',
-  },
   'render.spectrogram': {
     group: 'review',
     say: 'See sound as a picture: notes by pitch, hits and hiss, with bar lines.',
   },
-  'timeline.diff': { group: 'review', say: 'Show what changed between two versions of the edit.' },
   'timeline.history': {
     group: 'review',
     say: 'List the edits that made this version, to step back to any of them.',

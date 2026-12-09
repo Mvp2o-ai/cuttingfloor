@@ -37,12 +37,6 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'never',
   },
   {
-    name: 'timeline.diff',
-    title: 'Diff timelines',
-    readOnly: true,
-    longRunning: 'never',
-  },
-  {
     name: 'timeline.set_sequence',
     title: 'Set sequence',
     readOnly: false,
@@ -247,12 +241,6 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'never',
   },
   {
-    name: 'score.diff',
-    title: 'Diff scores',
-    readOnly: true,
-    longRunning: 'never',
-  },
-  {
     name: 'score.set_tempo',
     title: 'Set score tempo',
     readOnly: false,
@@ -261,12 +249,6 @@ export const TOOLS: ToolEntry[] = [
   {
     name: 'score.set_meter',
     title: 'Set score meter',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
-    name: 'score.set_markers',
-    title: 'Set score markers',
     readOnly: false,
     longRunning: 'never',
   },
@@ -451,12 +433,6 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'always',
   },
   {
-    name: 'media.search',
-    title: 'Search media by natural language',
-    readOnly: false,
-    longRunning: 'always',
-  },
-  {
     name: 'media.listen',
     title: 'Find sounds in media by description',
     readOnly: false,
@@ -495,12 +471,6 @@ export const TOOLS: ToolEntry[] = [
   {
     name: 'create.still',
     title: 'Create a still',
-    readOnly: false,
-    longRunning: 'always',
-  },
-  {
-    name: 'create.matte',
-    title: 'Create a matte',
     readOnly: false,
     longRunning: 'always',
   },
@@ -579,12 +549,6 @@ export const TOOLS: ToolEntry[] = [
   {
     name: 'render.spectrogram',
     title: 'Render spectrogram',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
-    name: 'render.notes',
-    title: 'Render notes',
     readOnly: false,
     longRunning: 'never',
   },
