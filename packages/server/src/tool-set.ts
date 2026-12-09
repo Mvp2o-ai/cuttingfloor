@@ -23,7 +23,6 @@ import {
 import { registerScoreTools } from './tools/score.ts';
 import { registerScoreRecordTool } from './tools/score-record.ts';
 import { registerScoreRenderTools } from './tools/score-render.ts';
-import { registerSearchTools } from './tools/search.ts';
 import { registerSeekTools } from './tools/seek.ts';
 import { registerSkillTools } from './tools/skills.ts';
 import { registerSoundTools } from './tools/sounds.ts';
@@ -190,7 +189,7 @@ export interface ServerDeps {
    * result is handed over, when the credits cover it, and the result states the price.
    */
   kazi?: KaziPay;
-  /** The score store: a score document by id (render.notes, render.spectrogram). Absent: a score_id is refused. */
+  /** The score store: a score document by id (render.spectrogram). Absent: a score_id is refused. */
   loadScore?: LoadScore;
   /** A score's sound over a range, rendered to a WAV (render.spectrogram). Absent: a score_id is refused. */
   renderScoreSound?: RenderScoreSound;
@@ -241,7 +240,6 @@ export function buildTools(deps: ServerDeps): ToolSet {
   registerScoreRecordTool(tools, deps);
   registerMediaTools(tools, deps);
   registerSeekTools(tools, deps);
-  registerSearchTools(tools, deps);
   registerListenTools(tools, deps);
   registerSoundTools(tools, deps);
   registerJudgeTools(tools, deps);

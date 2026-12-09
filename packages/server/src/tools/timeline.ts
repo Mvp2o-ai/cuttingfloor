@@ -9,7 +9,7 @@ import {
   ticksPerFrame,
   toView,
 } from '@cuttingfloor/core';
-import { lengthFrames, measureMix } from '@cuttingfloor/engine';
+import { lengthFrames } from '@cuttingfloor/engine';
 import {
   BatchInput,
   BatchResult,
@@ -23,8 +23,6 @@ import {
   span,
   TimelineCreateInput,
   TimelineCreateResult,
-  TimelineDiffInput,
-  TimelineDiffResult,
   type TimelineDoc,
   TimelineGetResult,
   TimelineHistoryInput,
@@ -32,12 +30,10 @@ import {
   TimelineIdResult,
   TimelineLoadInput,
   TimelineRef,
-  withJob,
 } from '@cuttingfloor/schema';
 import { PLACING_TOOLS, placementsFor } from '../placements.ts';
 import {
   assertFonts,
-  assertOnline,
   factsResolver,
   fontsIn,
   framesUri,
@@ -45,13 +41,12 @@ import {
   mediaResolver,
   nestedIdsIn,
   previewFrames,
-  sourcesFor,
   timelineImage,
   timelineResolver,
   timelineWaveform,
   waveformUri,
 } from '../render.ts';
-import { guard, jobReply, ok, type ToolResult } from '../result.ts';
+import { guard, ok, type ToolResult } from '../result.ts';
 import type { ServerDeps, ToolHost } from '../tool-set.ts';
 
 const EDIT_DESCRIPTIONS: Record<EditTool, { title: string; description: string }> = {
@@ -288,25 +283,6 @@ export function registerTimelineTools(server: ToolHost, deps: ServerDeps): void 
         id = doc.parent;
       }
       return ok({ entries, truncated: Boolean(id) && entries.length >= args.limit });
-    }),
-  );
-
-  server.registerTool(
-    'timeline.diff',
-    {
-      title: 'Diff timelines',
-      description: 'Which clips, tracks and settings differ between two timelines.',
-      inputSchema: TimelineDiffInput,
-      outputSchema: TimelineDiffResult,
-      annotations: { ...readOnly, title: 'Diff timelines' },
-    },
-    guard(async (args) => {
-      const owner = deps.owner();
-      const [a, b] = await Promise.all([
-        rt.timelines.get(owner, args.from),
-        rt.timelines.get(owner, args.to),
-      ]);
-      return ok({ changed: diff(a, b) });
     }),
   );
 

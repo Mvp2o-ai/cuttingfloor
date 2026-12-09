@@ -659,8 +659,6 @@ export const TimelineHistoryResult = z.object({
   ),
   truncated: z.boolean(),
 });
-export const TimelineDiffInput = z.object({ from: TimelineId, to: TimelineId });
-export const TimelineDiffResult = z.object({ changed: z.array(Change) });
 
 // Media
 /** Limits that protect the server. */
@@ -1412,15 +1410,6 @@ export const MediaInfo = z.object({
     .optional()
     .describe('The extension its format takes (.png, .mp4), from the file itself, not its name'),
   mime_type: z.string().optional().describe('Its MIME type, likewise'),
-  probe: z
-    .object({
-      format: z.record(z.string(), z.unknown()),
-      streams: z.array(z.record(z.string(), z.unknown())),
-    })
-    .optional()
-    .describe(
-      'media.get: everything FFprobe read from the file, as it gives it: the format and every stream (codec, pix_fmt, color_space, color_primaries, color_transfer, color_range, bit depth, sample rate, channel layout, tags, side data). Not for fonts and LUTs',
-    ),
   font_family: z
     .string()
     .optional()
@@ -1487,6 +1476,28 @@ export const MediaInfo = z.object({
     .describe(
       'Summaries of media.analyze results (counts, not data); include puts each in full at the top level',
     ),
+  warnings: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'create.motion and create.still: what went wrong in the page as it rendered (uncaught errors, console errors, files blocked or not found, tags never closed). It rendered anyway',
+    ),
+  error: ToolError.optional(),
+});
+export type MediaInfo = z.infer<typeof MediaInfo>;
+
+/** media.get: the media, with everything the probe read and the analyses include asks for in full. */
+export const MediaGetResult = MediaInfo.extend({
+  ...MarkNoteFields,
+  probe: z
+    .object({
+      format: z.record(z.string(), z.unknown()),
+      streams: z.array(z.record(z.string(), z.unknown())),
+    })
+    .optional()
+    .describe(
+      'media.get: everything FFprobe read from the file, as it gives it: the format and every stream (codec, pix_fmt, color_space, color_primaries, color_transfer, color_range, bit depth, sample rate, channel layout, tags, side data). Not for fonts and LUTs',
+    ),
   transcript: Transcript.optional().describe(
     'With include ["transcript"]: every word as {text, start_seconds, end_seconds, confidence}',
   ),
@@ -1505,12 +1516,6 @@ export const MediaInfo = z.object({
   sounds: SoundsAnalysis.optional().describe(
     'With include ["sounds"]: the latest media.analyze sounds run, every probability included',
   ),
-  warnings: z
-    .array(z.string())
-    .optional()
-    .describe(
-      'create.motion and create.still: what went wrong in the page as it rendered (uncaught errors, console errors, files blocked or not found, tags never closed). It rendered anyway',
-    ),
   job: z
     .object({
       job_id: JobId,
@@ -1523,13 +1528,7 @@ export const MediaInfo = z.object({
     })
     .optional()
     .describe('media.get, while importing or being made: the job doing it'),
-  error: ToolError.optional(),
-});
-export type MediaInfo = z.infer<typeof MediaInfo>;
 
-/** media.get: the media, with the measured analyses include asks for in full. */
-export const MediaGetResult = MediaInfo.extend({
-  ...MarkNoteFields,
   speakers: SpeakersAnalysis.optional(),
   voice: VoiceAnalysis.optional(),
   colour: ColourAnalysis.optional(),
@@ -2209,25 +2208,6 @@ export const CreateStemsResult = z.object({
     .record(z.string(), MediaInfo)
     .describe('Per stem asked for: the new audio media (32-bit float WAV, 44.1 kHz stereo)'),
 });
-
-export const CreateMatteInput = z
-  .object({
-    color: Colour.optional().describe('A solid colour'),
-    gradient: z
-      .object({
-        from: Colour,
-        to: Colour,
-        angle: z.number().min(0).max(360).default(180).describe('Degrees; 180 runs top to bottom'),
-        kind: z.enum(['linear', 'radial']).default('linear'),
-      })
-      .optional(),
-    width: size(1920),
-    height: size(1080),
-    ...createCommon,
-  })
-  .refine((m) => Boolean(m.color) !== Boolean(m.gradient), {
-    message: 'Give either color or gradient',
-  });
 
 // Jobs
 export const JobStatus = z.enum(['working', 'completed', 'failed', 'cancelled']);

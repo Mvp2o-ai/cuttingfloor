@@ -39,7 +39,6 @@ import {
   type KaziPay,
   RELEASES,
 } from './gate.ts';
-import { SearchIndexer } from './indexer.ts';
 import { METER, METER_TTL_MS, type MeterEntry, meterJob, meterJudgments } from './meter.ts';
 import { Outputs } from './outputs.ts';
 import { LEAD, leadWith } from './result.ts';
@@ -361,8 +360,6 @@ export class Runtime {
   /** Scores: music made in layers, kept as timelines are. */
   readonly scores: ScoreStore;
   readonly media: MediaLibrary;
-  /** media.search's picture index of each ready media. */
-  readonly indexer: SearchIndexer;
   readonly jobs: JobRunner;
   readonly uploads: Uploads;
   /** Files jobs and previews leave for download. */
@@ -463,7 +460,6 @@ export class Runtime {
       allowPrivateUrls: config.allowPrivateUrls,
       ...(config.mediaHostPath ? { hostFolders: { '/media/videos': config.mediaHostPath } } : {}),
       ...(config.uploadPage ? { uploadPage: config.uploadPage } : {}),
-      onReady: (owner, record) => this.indexer.enqueue(owner, record.media_id),
       ...(config.demoOwner
         ? {
             sharedFrom: demoCopy(
@@ -474,7 +470,6 @@ export class Runtime {
           }
         : {}),
     });
-    this.indexer = new SearchIndexer(this.media);
     if (config.maxRenders) setRenderLimit(config.maxRenders);
     this.jobs = new JobRunner(new FileJobStore(this.ws), config.maxJobs, {
       ...(config.node ? { node: config.node } : {}),

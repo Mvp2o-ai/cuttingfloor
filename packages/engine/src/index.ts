@@ -20,7 +20,6 @@ export {
 export { CARD_QR, type CardShape } from './card-qr.ts';
 export { compositeFor, rotoFilters } from './composite.ts';
 export { crossCorrelate, fft, type Offset } from './correlate.ts';
-export { gradientPosition, type MatteSpec, renderMatte } from './create.ts';
 export { alignGroups, forcedAlign, logSoftmax, W2V_LABELS, wordTokens } from './ctc.ts';
 export {
   CUTOUT_MODELS,
@@ -106,18 +105,6 @@ export {
   renderMusic,
 } from './music.ts';
 export {
-  drawPianoRoll,
-  hex,
-  PART_COLOURS,
-  type PianoRoll,
-  partColour,
-  playedNotes,
-  type RollNote,
-  scoreEndBeats,
-  scoreGrid,
-  velocityAlpha,
-} from './piano-roll.ts';
-export {
   type Box,
   type ChannelStats,
   type ColourStats,
@@ -166,20 +153,7 @@ export {
   renderMediaFrames,
   renderTimelineFrames,
 } from './render.ts';
-export {
-  buildPictureIndex,
-  dot,
-  embedTexts,
-  INDEX_VERSION,
-  KEYFRAMES,
-  type Keyframe,
-  keyframePictures,
-  keyframeVectors,
-  type PictureIndex,
-  pickKeyframes,
-  readPictureIndex,
-  SEARCH_MODEL,
-} from './search.ts';
+export { scoreEndBeats, scoreGrid } from './score-grid.ts';
 export {
   isMade,
   type MatteSource,

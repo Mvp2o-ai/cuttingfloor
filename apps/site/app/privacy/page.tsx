@@ -67,7 +67,7 @@ export default function Privacy() {
             'Accounts and payments: WorkOS (sign-in and accounts), Stripe (payments and invoices), Apple (credits bought in the Cutting Floor AI iPhone app). Your credit balance is kept by us, with your other account records.',
             'Kazi, our sister product: your name and email, only when you go on from our site into Kazi.',
             'Email: Resend sends account email.',
-            'Judgment model: TypeSafe gets the frames and text your agent asks a question about (judge.ask, media.seek, media.search, or a look through a video), only to answer it.',
+            'Judgment model: TypeSafe gets the frames and text your agent asks a question about (judge.ask, media.seek, or a look through a video), only to answer it.',
             'Lip sync, only with your own key: sync. labs gets the stretch of video and the speech your agent names, under your account with them.',
           ]}
         />

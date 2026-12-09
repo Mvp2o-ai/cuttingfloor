@@ -73,9 +73,8 @@ try {
   const { tools } = await client.listTools();
   const names = new Set(tools.map((t) => t.name));
   const score = [...names].filter((n) => n.startsWith('score.'));
-  expect(score.length === 31, `31 score tools (got ${score.length})`);
-  for (const n of ['render.spectrogram', 'render.notes', 'score.render', 'score.record'])
-    expect(names.has(n), n);
+  expect(score.length === 29, `29 score tools (got ${score.length})`);
+  for (const n of ['render.spectrogram', 'score.render', 'score.record']) expect(names.has(n), n);
 
   step('a score is built in one batch, with ops referred to by name');
   const created = await call('score.create', {
@@ -142,8 +141,6 @@ try {
   expect(again.media_id === mediaId, 'the recipe cache answered');
 
   step('the score can be looked at');
-  const roll = await raw('render.notes', { score_id: scoreId });
-  expect(!roll.isError && Boolean(roll.content?.some((c) => c.type === 'image')), 'render.notes');
   const picture = await raw('render.spectrogram', { score_id: scoreId });
   expect(
     !picture.isError && Boolean(picture.content?.some((c) => c.type === 'image')),

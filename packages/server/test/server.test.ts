@@ -45,9 +45,11 @@ const anyResult = z.object({}).passthrough();
  * score.render among them; 675 327 measured before it), 690 000, and to 700 000 for sharing
  * sounds (sounds.share, each sound answered as the library lists it, and sounds.unshare) and a
  * .zip sent as its files (691 301 measured), and to 720 000 for the contract key every tool
- * takes and times in seconds with the unit in each key (702 899 measured).
+ * takes and times in seconds with the unit in each key (702 899 measured). Down to 560 000 when job
+ * results stopped promising what only media.get include returns and eight conveniences went, the
+ * OpenAI plugin scan having failed on the list's size (540 979 measured).
  */
-const BUDGET_BYTES = 720_000;
+const BUDGET_BYTES = 560_000;
 let env: TestEnv;
 
 beforeAll(async () => {
@@ -223,7 +225,6 @@ describe('protocol surface', () => {
         'clip.unlink',
         'create.cutout',
         'create.lipsync',
-        'create.matte',
         'create.motion',
         'create.stabilized',
         'create.stems',
@@ -248,22 +249,18 @@ describe('protocol surface', () => {
         'media.import',
         'media.list',
         'media.listen',
-        'media.search',
         'media.seek',
         'media.upload',
         'range.extract',
         'range.lift',
         'render.frames',
-        'render.notes',
         'render.spectrogram',
         'score.create',
         'score.get',
         'score.load',
-        'score.diff',
         'score.history',
         'score.set_tempo',
         'score.set_meter',
-        'score.set_markers',
         'score.add_part',
         'score.set_part',
         'score.remove_part',
@@ -294,7 +291,6 @@ describe('protocol surface', () => {
         'sounds.unshare',
         'text.set',
         'timeline.create',
-        'timeline.diff',
         'timeline.get',
         'timeline.history',
         'timeline.load',
@@ -336,13 +332,11 @@ describe('protocol surface', () => {
         'judge.ask',
         'media.get',
         'media.list',
-        'score.diff',
         'score.get',
         'score.history',
         'skills.get',
         'skills.search',
         'sounds.list',
-        'timeline.diff',
         'timeline.get',
         'timeline.history',
       ].sort(),
@@ -366,7 +360,6 @@ describe('protocol surface', () => {
         'judge.ask',
         'media.analyze',
         'media.import',
-        'media.search',
         'media.seek',
         'sounds.share',
         'sounds.unshare',
@@ -418,7 +411,6 @@ describe('protocol surface', () => {
     for (const name of [
       'timeline.get',
       'timeline.history',
-      'timeline.diff',
       'job.get',
       'media.get',
       'media.list',
@@ -530,11 +522,6 @@ describe('timelines', () => {
       timeline_id: added.timeline_id,
     });
     expect(history.entries.map((e) => e.tool)).toEqual(['track.add', 'timeline.create']);
-    const d = await ok<{ changed: unknown[] }>(client, 'timeline.diff', {
-      from: t0,
-      to: added.timeline_id,
-    });
-    expect(d.changed).toHaveLength(1);
     // The same edit on the same timeline gives the same id.
     const again = await ok<{ timeline_id: string }>(client, 'track.add', {
       timeline_id: t0,

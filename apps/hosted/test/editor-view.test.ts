@@ -282,9 +282,9 @@ describe.skipIf(!engines || !browserFound)('editor view', () => {
     const clips = tracks.flatMap((t) => t.clips);
     expect(await view.$$eval('#lanes .clip', (els) => els.length)).toBe(clips.length);
     expect(await view.$eval('#tlName', (el) => el.textContent)).toBe('Editor view test');
-    // It followed the job, then read the timeline, its last edit and what that changed.
+    // It followed the job, then read the timeline, its last edit and the version before it.
     expect((await host(page)).calls).toEqual(
-      expect.arrayContaining(['job.get', 'timeline.get', 'timeline.history', 'timeline.diff']),
+      expect.arrayContaining(['job.get', 'timeline.get', 'timeline.history']),
     );
     await view.waitForFunction(() => !document.getElementById('lastEdit')?.hidden);
     expect(await view.$eval('#lastEdit', (el) => el.textContent)).toContain('clip.trim');

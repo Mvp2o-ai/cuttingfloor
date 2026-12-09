@@ -151,18 +151,6 @@ export const ScoreEditArgs = {
     meter: ScoreMeter,
     at_bar: z.number().int().min(1).default(1).describe('The bar it starts at. Default 1'),
   }),
-  'score.set_markers': z.object({
-    markers: z
-      .array(
-        z.object({
-          name: z.string().min(1).max(200),
-          at_beats: atBeats.optional().describe('Beats from the start of the score'),
-          at_seconds: scoreSeconds('at_beats'),
-        }),
-      )
-      .max(SCORE_LIMITS.markers, capped(SCORE_LIMITS.markers, 'markers in a score'))
-      .describe('[{name, at_beats}] or [{name, at_seconds}]'),
-  }),
   'score.add_part': z.object({
     name: z.string().min(1).max(200).optional().describe('A label'),
     gain_db: Gain.default(0).describe('Level. Default 0'),
@@ -408,7 +396,6 @@ export const ScoreEditResults = {
     ...Bars,
   }),
   'score.set_meter': ScoreEditResult.extend(Bars),
-  'score.set_markers': ScoreEditResult.extend({ markers: z.array(ScoreMarkerView) }),
   'score.add_part': ScoreEditResult.extend({ part_id: z.string() }),
   'score.set_part': ScoreEditResult,
   'score.remove_part': ScoreEditResult,
@@ -745,12 +732,6 @@ export const ScoreHistoryResult = z.object({
   ),
   truncated: z.boolean(),
 });
-export const ScoreDiffInput = z.object({
-  from: ScoreId.describe('A score_id'),
-  to: ScoreId.describe('A score_id'),
-});
-export const ScoreDiffResult = z.object({ changed: z.array(ScoreChange) });
-
 type Shape = {
   type?: string | string[];
   enum?: unknown[];

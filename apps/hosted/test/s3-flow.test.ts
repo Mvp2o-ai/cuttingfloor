@@ -96,7 +96,6 @@ async function node(
     stop: async () => {
       server.closeAllConnections();
       await new Promise((r) => server.close(r));
-      await runtime.indexer.idle();
       await runtime.close();
       await rm(dir, { recursive: true, force: true });
     },
