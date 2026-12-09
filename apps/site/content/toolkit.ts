@@ -17,12 +17,12 @@ export const TOOLKIT_LINE = 'You bring the intelligence. We bring the tools.';
 export const DESKTOP_TOOLS: { does: string; tools: string[] }[] = [
   {
     does: 'Ripple, roll, slip and slide trims',
-    tools: ['clip.trim', 'clip.roll', 'clip.slip', 'clip.slide'],
+    tools: ['clip.trim', 'edit.batch'],
   },
-  { does: 'Speed ramps, reverse and freeze frames', tools: ['clip.set_speed', 'clip.freeze'] },
+  { does: 'Speed ramps, reverse and freeze frames', tools: ['clip.set_speed'] },
   {
     does: 'Keyframed position, scale, rotation and opacity',
-    tools: ['clip.set_transform', 'clip.set_animation'],
+    tools: ['clip.set_transform'],
   },
   { does: 'Masks and blend modes', tools: ['clip.set_mask', 'clip.set_blend'] },
   { does: 'Adjustment layers and nested sequences', tools: ['adjustment.add', 'clip.add'] },

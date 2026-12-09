@@ -1,5 +1,6 @@
 import {
   type Animatable,
+  type AnimationArgs,
   CfError,
   EASES,
   type Ease,
@@ -157,18 +158,12 @@ export function applyEdit<T extends EditTool>(
     'track.remove': trackRemove,
     'track.set': trackSet,
     'clip.add': clipAdd,
-    'clip.remove': clipRemove,
     'clip.move': clipMove,
     'clip.trim': clipTrim,
     'clip.split': clipSplit,
     'clip.link': clipLink,
     'clip.unlink': clipUnlink,
-    'clip.set_enabled': clipSetEnabled,
     'clip.set_speed': clipSetSpeed,
-    'clip.freeze': clipFreeze,
-    'clip.roll': clipRoll,
-    'clip.slip': clipSlip,
-    'clip.slide': clipSlide,
     'clip.replace': clipReplace,
     'range.lift': (d, a) => rangeRemove(d, a, false),
     'range.extract': (d, a) => rangeRemove(d, a, true),
@@ -177,19 +172,16 @@ export function applyEdit<T extends EditTool>(
     'text.set': textSet,
     'audio.set_gain': audioSetGain,
     'audio.set_pan': audioSetPan,
-    'audio.fade': audioFade,
     'audio.set_master': audioSetMaster,
     'filter.add': filterAdd,
     'filter.set': filterSet,
     'filter.remove': filterRemove,
     'adjustment.add': adjustmentAdd,
     'transition.add': transitionAdd,
-    'transition.set': transitionSet,
     'transition.remove': transitionRemove,
     'clip.set_transform': clipSetTransform,
     'clip.set_blend': clipSetBlend,
     'clip.set_mask': clipSetMask,
-    'clip.set_animation': clipSetAnimation,
   };
   const handler = handlers[tool] as (
     d: TimelineDoc,
@@ -819,24 +811,6 @@ function pastStreamEnd(
   });
 }
 
-function clipRemove(doc: TimelineDoc, a: EditArgsOf<'clip.remove'>): OpOutcome {
-  const members = group(doc, a.clip_id);
-  for (const m of members) assertUnlocked(m.track);
-  removeAndRipple(members, a.ripple);
-  const ref = members.find((m) => m.clip.id === a.clip_id) ?? members[0];
-  const warnings =
-    a.ripple && ref
-      ? rippleOthers(
-          doc,
-          members.map((m) => m.track),
-          ref.clip.start,
-          -ref.clip.duration,
-          a.other_tracks,
-        )
-      : [];
-  return ok(ref ? ref.clip.start : 0, { clip_ids: members.map((m) => m.clip.id), warnings });
-}
-
 function clipMove(doc: TimelineDoc, a: EditArgsOf<'clip.move'>): OpOutcome {
   const members = group(doc, a.clip_id);
   const ref = members.find((m) => m.clip.id === a.clip_id);
@@ -985,13 +959,6 @@ function clipUnlink(doc: TimelineDoc, a: EditArgsOf<'clip.unlink'>): OpOutcome {
   return ok(members[0]?.clip.start ?? 0, { clip_ids: members.map((m) => m.clip.id) });
 }
 
-function clipSetEnabled(doc: TimelineDoc, a: EditArgsOf<'clip.set_enabled'>): OpOutcome {
-  const { track, clip } = locate(doc, a.clip_id);
-  assertUnlocked(track);
-  clip.enabled = a.enabled;
-  return ok(clip.start, { clip_id: clip.id });
-}
-
 /** The clip a timing edit applies to, plus its linked clips, all unlocked. */
 function unlockedGroup(doc: TimelineDoc, clipId: string): { ref: Located; members: Located[] } {
   const members = group(doc, clipId);
@@ -1052,6 +1019,11 @@ function clipSetSpeed(
       hint: 'Change its length with clip.trim instead',
     });
   }
+  if (a.rate === 0 && members.some((m) => m.clip.kind === 'audio')) {
+    throw new CfError('bad_request', `Rate 0 holds a picture; clip ${a.clip_id} has sound`, {
+      hint: 'clip.unlink the sound first, or hold a video-only clip',
+    });
+  }
   const tpf = ticksPerFrame(doc.sequence.fps);
   const refEnd = end(ref.clip);
   for (const { track, clip } of members) {
@@ -1064,7 +1036,11 @@ function clipSetSpeed(
     const between = a.interpolate ?? old?.interpolate ?? 'none';
     let duration = clip.duration;
     let speed: StoredSpeed = {};
-    if (a.rate !== undefined || a.curve) {
+    if (a.rate === 0) {
+      // A hold: the clip's first frame for the length it has; it covers no source.
+      sourceSpan = 0;
+      speed = { rate: 0 };
+    } else if (a.rate !== undefined || a.curve) {
       // The clip keeps the same source span and gets as long as the new speed makes it.
       const mean = a.curve ? meanRate(a.curve) : (a.rate as number);
       // A freeze frame covers no span; played again it covers its one frame.
@@ -1144,55 +1120,6 @@ function repeatedFrames(doc: TimelineDoc, clip: StoredClip, facts: FactsResolver
   return `Clip ${clip.id} plays its ${r(source)} fps source at ${r(slowest)}x: ${r(shown)} new frames a second against the sequence's ${r(sequence)}, so each frame shows about ${r(sequence / shown)} times. clip.set_speed interpolate blend or motion makes the frames in between`;
 }
 
-function clipFreeze(doc: TimelineDoc, a: EditArgsOf<'clip.freeze'>): OpOutcome {
-  const { ref, members } = unlockedGroup(doc, a.clip_id);
-  const video = members.find((m) => m.clip.kind === 'video');
-  if (!video) {
-    throw new CfError('bad_request', `Clip ${a.clip_id} has no picture to freeze`);
-  }
-  assertRetimable(video.clip, 'clip.freeze');
-  const fps = doc.sequence.fps;
-  const hold = at(a.at_seconds, fps);
-  const v = video.clip;
-  if (hold < v.start || hold >= end(v)) {
-    throw new CfError('bad_request', `${a.at_seconds} s is not inside clip ${v.id}`, {
-      hint: `The clip covers ${shown(v.start)} s to ${shown(end(v))} s (end exclusive)`,
-    });
-  }
-  const tpf = ticksPerFrame(fps);
-  const held = Math.round(frameSource(v, tpf, Math.round((hold - v.start) / tpf)));
-  const duration = framesToTicks(lengthFrames(a.duration_seconds, fps, 'duration_seconds'), fps);
-  // Freezing the last frame holds it after the clip, rather than leaving that one frame (and a
-  // blip of its sound) to play again after the hold.
-  const holdAt = hold + tpf >= end(v) ? end(v) : hold;
-  const tracks = [...new Set(members.map((m) => m.track))];
-  const rights: StoredClip[] = [];
-  for (const track of tracks) {
-    const right = splitTrackAt(doc, track, holdAt);
-    if (right) rights.push(right);
-  }
-  const link = rights.length > 1 ? nextId(doc, 'l') : null;
-  for (const r of rights) r.link = link;
-  // Everything from the frame on moves later on the clip's tracks; its sound has a gap there.
-  for (const track of tracks) shiftFrom(track, holdAt, duration);
-  const warnings = rippleOthers(doc, tracks, holdAt, duration, a.other_tracks);
-  const { speed: _s, animation: _a, ...look } = v;
-  const frozen: StoredClip = {
-    ...look,
-    id: nextId(doc, 'c'),
-    start: holdAt,
-    in: held,
-    duration,
-    link: null,
-    speed: { rate: 0 },
-  };
-  renumberEffects(doc, frozen);
-  video.track.clips.push(frozen);
-  sortTrack(video.track);
-  tidyLinks(doc);
-  return ok(holdAt, { clip_id: frozen.id, temporal: true, warnings });
-}
-
 /** The clip on the same track that starts exactly where `clip` ends, and the one that ends where it starts. */
 function touching(
   track: StoredTrack,
@@ -1201,88 +1128,6 @@ function touching(
   const before = track.clips.find((c) => c !== clip && end(c) === clip.start);
   const after = track.clips.find((c) => c !== clip && c.start === end(clip));
   return { ...(before ? { before } : {}), ...(after ? { after } : {}) };
-}
-
-function clipRoll(doc: TimelineDoc, a: EditArgsOf<'clip.roll'>): OpOutcome {
-  const { ref, members } = unlockedGroup(doc, a.clip_id);
-  const to = at(a.to_seconds, doc.sequence.fps);
-  const delta = to - end(ref.clip);
-  if (!touching(ref.track, ref.clip).after) {
-    throw new CfError(
-      'bad_request',
-      `No clip starts where ${a.clip_id} ends, so there is no cut to roll`,
-      {
-        hint: 'Use clip.trim to move one edge on its own',
-      },
-    );
-  }
-  const changed: string[] = [];
-  for (const { track, clip } of members) {
-    const { after } = touching(track, clip);
-    if (after) {
-      assertUnlocked(track);
-      moveEdge(after, 'start', delta);
-      checkSourceRange(doc, after);
-      changed.push(after.id);
-    } else if (delta > 0 && end(clip) + delta > neighbours(track, clip).nextStart) {
-      throw new CfError(
-        'bad_request',
-        `Rolling would push linked clip ${clip.id} into the next clip`,
-      );
-    }
-    moveEdge(clip, 'end', delta);
-    checkSourceRange(doc, clip);
-    changed.push(clip.id);
-    sortTrack(track);
-  }
-  return ok(to, { clip_id: ref.clip.id, clip_ids: changed, temporal: true });
-}
-
-function clipSlip(doc: TimelineDoc, a: EditArgsOf<'clip.slip'>): OpOutcome {
-  const { ref, members } = unlockedGroup(doc, a.clip_id);
-  const by = at(a.by_seconds, doc.sequence.fps);
-  for (const { clip } of members) {
-    if (isStill(doc, clip)) continue;
-    clip.in += by;
-    checkSourceRange(doc, clip);
-  }
-  return ok(ref.clip.start, {
-    clip_id: ref.clip.id,
-    clip_ids: members.map((m) => m.clip.id),
-    temporal: true,
-  });
-}
-
-function clipSlide(doc: TimelineDoc, a: EditArgsOf<'clip.slide'>): OpOutcome {
-  const { ref, members } = unlockedGroup(doc, a.clip_id);
-  const delta = at(a.to_seconds, doc.sequence.fps) - ref.clip.start;
-  const changed: string[] = [];
-  for (const { track, clip } of members) {
-    const { before, after } = touching(track, clip);
-    const { prevEnd, nextStart } = neighbours(track, clip);
-    if (!before && clip.start + delta < prevEnd) {
-      throw new CfError('bad_request', `Sliding clip ${clip.id} would overlap the clip before it`);
-    }
-    if (!after && end(clip) + delta > nextStart) {
-      throw new CfError('bad_request', `Sliding clip ${clip.id} would overlap the clip after it`);
-    }
-    if (clip.start + delta < 0)
-      throw new CfError('bad_request', 'The slide would move the clip before 0 s');
-    if (before) {
-      moveEdge(before, 'end', delta);
-      checkSourceRange(doc, before);
-      changed.push(before.id);
-    }
-    if (after) {
-      moveEdge(after, 'start', delta);
-      checkSourceRange(doc, after);
-      changed.push(after.id);
-    }
-    clip.start += delta;
-    changed.push(clip.id);
-    sortTrack(track);
-  }
-  return ok(ref.clip.start, { clip_id: ref.clip.id, clip_ids: changed, temporal: true });
 }
 
 function clipReplace(
@@ -1707,7 +1552,7 @@ const audioOutcome = (clips: StoredClip[]): OpOutcome =>
 function audioSetGain(doc: TimelineDoc, a: EditArgsOf<'audio.set_gain'>): OpOutcome {
   const clips = audioMembers(doc, a.clip_id);
   const tpf = ticksPerFrame(doc.sequence.fps);
-  for (const clip of clips) setAnimatable(clip, 'gain', a.gain_db, 0, clip, tpf, [-60, 24]);
+  for (const clip of clips) setAnimatable(clip, 'gain', a.gain_db, 0, clip, tpf, [-100, 24]);
   return audioOutcome(clips);
 }
 
@@ -1716,25 +1561,6 @@ function audioSetPan(doc: TimelineDoc, a: EditArgsOf<'audio.set_pan'>): OpOutcom
   for (const clip of clips) {
     if (a.pan === null || a.pan === 0) delete clip.pan;
     else clip.pan = a.pan;
-  }
-  return audioOutcome(clips);
-}
-
-function audioFade(doc: TimelineDoc, a: EditArgsOf<'audio.fade'>): OpOutcome {
-  const clips = audioMembers(doc, a.clip_id);
-  const fps = doc.sequence.fps;
-  for (const clip of clips) {
-    const fade: { in?: number | undefined; out?: number | undefined } = { ...clip.fade };
-    for (const [part, seconds] of [
-      ['in', a.fade_in_seconds],
-      ['out', a.fade_out_seconds],
-    ] as const) {
-      if (seconds === null) delete fade[part];
-      else if (seconds !== undefined)
-        fade[part] = framesToTicks(lengthFrames(seconds, fps, `${part}_seconds`), fps);
-    }
-    if (Object.keys(fade).length) clip.fade = fade;
-    else delete clip.fade;
   }
   return audioOutcome(clips);
 }
@@ -2287,7 +2113,7 @@ function transitionAdd(doc: TimelineDoc, a: EditArgsOf<'transition.add'>): OpOut
       'bad_request',
       `No clip starts where ${a.clip_id} ends, so there is no cut for a transition`,
       {
-        hint: 'Move the clips so they touch; for a fade from or to black use clip.set_animation with fade',
+        hint: 'Move the clips so they touch; for a fade from or to black use clip.set_transform opacity keyframes',
       },
     );
   }
@@ -2396,24 +2222,6 @@ function transitionAdd(doc: TimelineDoc, a: EditArgsOf<'transition.add'>): OpOut
     ...(ids[0] ? { clip_id: ids[0] } : {}),
     ...(warnings.length ? { warnings } : {}),
   });
-}
-
-function transitionSet(doc: TimelineDoc, a: EditArgsOf<'transition.set'>): OpOutcome {
-  const { track, tr } = findTransition(doc, a.transition_id);
-  assertUnlocked(track);
-  const kind = a.kind ?? tr.kind;
-  checkKind(track, kind);
-  const duration =
-    a.duration_seconds !== undefined
-      ? framesToTicks(
-          lengthFrames(a.duration_seconds, doc.sequence.fps, 'duration_seconds', 2),
-          doc.sequence.fps,
-        )
-      : tr.duration;
-  const clipA = track.clips.find((c) => c.id === tr.a) as StoredClip;
-  const clipB = track.clips.find((c) => c.id === tr.b) as StoredClip;
-  putTransition(doc, { track, a: clipA, b: clipB }, kind, duration);
-  return ok(end(clipA), { clip_id: tr.id, temporal: true });
 }
 
 function transitionRemove(doc: TimelineDoc, a: EditArgsOf<'transition.remove'>): OpOutcome {
@@ -2686,8 +2494,9 @@ function storedPoints(
   };
 }
 
-function clipSetAnimation(doc: TimelineDoc, a: EditArgsOf<'clip.set_animation'>): OpOutcome {
-  const { clip } = videoClip(doc, a.clip_id, 'clip.set_animation');
+/** Animation presets an older timeline carries, set as timeline.load restores it; no tool sets them. */
+export function setAnimation(doc: TimelineDoc, a: AnimationArgs): OpOutcome {
+  const { clip } = videoClip(doc, a.clip_id, 'animation');
   const fps = doc.sequence.fps;
   const anim: StoredAnimation = { ...clip.animation };
   for (const part of ['in', 'out'] as const) {

@@ -328,31 +328,6 @@ describe('remove, move, trim, split', () => {
   }
   const id = (doc: TimelineDoc, track: number, i: number) => doc.tracks[track]?.clips[i]?.id ?? '';
 
-  it('removes a link group, with and without ripple', () => {
-    const doc = threeClips();
-    const gap = edit(doc, { tool: 'clip.remove', args: { clip_id: id(doc, 0, 1) } }).doc;
-    expect(layout(gap, 0)).toEqual([
-      [0, 50, 0],
-      [100, 150, 100],
-    ]);
-    expect(layout(gap, 1)).toEqual([
-      [0, 50, 0],
-      [100, 150, 100],
-    ]);
-    const rippled = edit(doc, {
-      tool: 'clip.remove',
-      args: { clip_id: id(doc, 0, 1), ripple: true },
-    }).doc;
-    expect(layout(rippled, 0)).toEqual([
-      [0, 50, 0],
-      [50, 100, 100],
-    ]);
-    expect(layout(rippled, 1)).toEqual([
-      [0, 50, 0],
-      [50, 100, 100],
-    ]);
-  });
-
   it('moves a link group together and overwrites at the destination', () => {
     const doc = threeClips();
     const moved = edit(doc, {
@@ -624,23 +599,6 @@ describe('cross-track ripple', () => {
     expect(spans(sync.doc, v2)?.at(-1)).toEqual([130, 150]);
   });
 
-  it('removes with ripple and the same span out of the other tracks', () => {
-    const { doc, v2, v1, mid } = cut();
-    const { doc: out, outcome } = edit(doc, {
-      tool: 'clip.remove',
-      args: { clip_id: v1[1] as string, ripple: true, other_tracks: 'sync' },
-    });
-    expect(outcome.warnings).toEqual([]);
-    expect(spans(out, v2)).toEqual([
-      [20, 40],
-      [45, 50],
-      [70, 90],
-    ]);
-    expect(out.tracks.flatMap((t) => t.clips.map((c) => c.id))).not.toContain(mid);
-    const [v, a] = av(out);
-    expect(a).toEqual(v);
-  });
-
   it('inserts with a gap opened on the other tracks, splitting what crosses the point', () => {
     const { doc, v2 } = cut();
     const add = (other_tracks: 'stay' | 'sync') =>
@@ -665,25 +623,6 @@ describe('cross-track ripple', () => {
       [70, 75],
       [80, 100],
       [140, 160],
-    ]);
-  });
-
-  it('freezes with the hold opened on the other tracks too', () => {
-    const { doc, v2, v1 } = cut();
-    const { doc: out } = edit(doc, {
-      tool: 'clip.freeze',
-      args: {
-        clip_id: v1[1] as string,
-        at_seconds: 2.4,
-        duration_seconds: 0.4,
-        other_tracks: 'sync',
-      },
-    });
-    expect(spans(out, v2)).toEqual([
-      [20, 40],
-      [45, 55],
-      [70, 90],
-      [130, 150],
     ]);
   });
 
@@ -789,7 +728,7 @@ describe('edit.batch', () => {
       edit(
         base,
         { tool: 'track.add', args: { kind: 'video' } },
-        { tool: 'clip.remove', args: { clip_id: 'c99' } },
+        { tool: 'clip.move', args: { clip_id: 'c99', to_seconds: 1 } },
       );
     } catch (e) {
       error = e;
@@ -803,7 +742,7 @@ describe('edit.batch', () => {
     expect(() =>
       edit(
         start(),
-        { tool: 'clip.remove', args: { clip_id: { $ref: 'ops[1].clip_id' } } },
+        { tool: 'clip.split', args: { clip_id: { $ref: 'ops[1].clip_id' }, at_seconds: 1 } },
         { tool: 'track.add', args: { kind: 'audio' } },
       ),
     ).toThrow(/has not run yet/);
@@ -900,66 +839,6 @@ describe('compositing', () => {
     expect(await timelineIdOf(strip(reset))).toBe(await timelineIdOf(strip(plain)));
   });
 
-  it('keeps an entrance on the left of a cut and an exit on the right', () => {
-    let doc = edit(base(), {
-      tool: 'clip.set_animation',
-      args: {
-        clip_id: 'c3',
-        in: { name: 'fade', duration_seconds: 0.2 },
-        out: { name: 'slide_left', duration_seconds: 0.2 },
-      },
-    }).doc;
-    expect(transformAt(clip(doc, 'c3'), tpf, 0, 40).opacity).toBe(0);
-    expect(transformAt(clip(doc, 'c3'), tpf, 39, 40).x).toBeLessThan(0);
-    doc = edit(doc, { tool: 'clip.split', args: { clip_id: 'c3', at_seconds: 0.8 } }).doc;
-    const [left, right] = doc.tracks[0]?.clips ?? [];
-    expect(Object.keys(left?.animation ?? {})).toEqual(['in']);
-    expect(Object.keys(right?.animation ?? {})).toEqual(['out']);
-  });
-
-  it('runs a loop over part of the clip, kept on its source moment through a split', () => {
-    let doc = edit(base(), {
-      tool: 'clip.set_animation',
-      args: {
-        clip_id: 'c3',
-        loop: { name: 'shake', start_seconds: 0.4, end_seconds: 0.8, strength: 2 },
-      },
-    }).doc;
-    const moved = (d: TimelineDoc, id: string, i: number) => {
-      const s = transformAt(clip(d, id), tpf, i, 40);
-      return s.x !== 0.5 || s.y !== 0.5;
-    };
-    expect([0, 9, 20, 39].map((i) => moved(doc, 'c3', i))).toEqual([false, false, false, false]);
-    expect(Array.from({ length: 10 }, (_, i) => moved(doc, 'c3', 10 + i)).some(Boolean)).toBe(true);
-    expect(toView('tl_x', doc).tracks[0]?.clips[0]?.animation?.loop).toMatchObject({
-      start_seconds: 0.4,
-      end_seconds: 0.8,
-    });
-    // Split at timeline frame 15 (clip frame 15): the right half shakes for its first 5 frames.
-    const start = Math.round(clip(doc, 'c3').start / tpf);
-    doc = edit(doc, {
-      tool: 'clip.split',
-      args: { clip_id: 'c3', at_seconds: sec(start + 15) },
-    }).doc;
-    const right = doc.tracks[0]?.clips[1];
-    expect(toView('tl_x', doc).tracks[0]?.clips[1]?.animation?.loop).toMatchObject({
-      start_seconds: -0.2,
-      end_seconds: 0.2,
-    });
-    expect(moved(doc, right?.id ?? '', 6)).toBe(false);
-    expect(() =>
-      edit(base(), {
-        tool: 'clip.set_animation',
-        args: { clip_id: 'c3', loop: { name: 'shake', start_seconds: 0.8, end_seconds: 0.4 } },
-      }),
-    ).toThrow(/is not a frame or more after start_seconds/);
-    const missed = edit(base(), {
-      tool: 'clip.set_animation',
-      args: { clip_id: 'c3', loop: { name: 'shake', start_seconds: 20 } },
-    });
-    expect(missed.outcome.warnings.join(' ')).toMatch(/never shows/);
-  });
-
   it('refuses compositing on audio clips and names the linked video clip', () => {
     const { doc } = edit(start(), {
       tool: 'clip.add',
@@ -1001,13 +880,6 @@ describe('compositing', () => {
         args: { clip_id: 'c3', mask: { shape: 'star', feather: 0.05, invert: true } },
       },
       {
-        tool: 'clip.set_animation',
-        args: {
-          clip_id: 'c3',
-          loop: { name: 'pulse', period_seconds: 1, start_seconds: 0.2, end_seconds: 1.2 },
-        },
-      },
-      {
         tool: 'title.add',
         args: {
           track_id: 't1',
@@ -1019,6 +891,19 @@ describe('compositing', () => {
       { tool: 'track.set', args: { track_id: 't1', locked: true } },
     );
     const view = toView('tl_x', doc);
+    // An older timeline's animation preset, which no tool sets any more, loads and stays.
+    const clip = view.tracks.flatMap((t) => t.clips).find((c) => c.id === 'c3');
+    if (clip) {
+      clip.animation = {
+        loop: {
+          name: 'pulse',
+          period_seconds: 1,
+          strength: 1,
+          start_seconds: 0.2,
+          end_seconds: 1.2,
+        },
+      };
+    }
     const back = fromView(view, resolve);
     expect(toView('tl_x', back)).toEqual({ ...view, parent: null });
     expect(back.tracks[0]?.locked).toBe(true);
@@ -1350,84 +1235,6 @@ describe('timing', () => {
     expect(layout(retimed(back, 0.6111), 0)[0]).toEqual([0, 163, 50]);
   });
 
-  it('freezes a frame, splitting the clip and opening a gap in its sound', () => {
-    const { doc, results } = edit(two(), {
-      tool: 'clip.freeze',
-      args: { clip_id: 'c4', at_seconds: 1.6, duration_seconds: 1 },
-    });
-    const frozen = results[0]?.clip_id ?? '';
-    expect(layout(doc, 0)).toEqual([
-      [0, 40, 50],
-      [40, 65, 90],
-      [65, 125, 90],
-      [125, 175, 0],
-    ]);
-    expect(layout(doc, 1)).toEqual([
-      [0, 40, 50],
-      [65, 125, 90],
-      [125, 175, 0],
-    ]);
-    expect(clipView(doc, frozen)).toMatchObject({ speed: { rate: 0 }, link: null });
-    expect([at(doc, frozen, 0), at(doc, frozen, 24)]).toEqual([90, 90]);
-  });
-
-  it('freezes the last frame after the clip, leaving no one-frame remainder', () => {
-    // c4 covers frames 0–99: frame 99 is its last.
-    const { doc, results } = edit(two(), {
-      tool: 'clip.freeze',
-      args: { clip_id: 'c4', at_seconds: 3.96, duration_seconds: 1 },
-    });
-    const frozen = results[0]?.clip_id ?? '';
-    expect(layout(doc, 0)).toEqual([
-      [0, 100, 50],
-      [100, 125, 149],
-      [125, 175, 0],
-    ]);
-    expect(layout(doc, 1)).toEqual([
-      [0, 100, 50],
-      [125, 175, 0],
-    ]);
-    expect(at(doc, frozen, 0)).toBe(149);
-  });
-
-  it('rolls, slips and slides', () => {
-    // The next clip starts at source 0, so the cut can only roll later.
-    const rolled = edit(two(), { tool: 'clip.roll', args: { clip_id: 'c4', to_seconds: 4.4 } }).doc;
-    expect(layout(rolled, 0)).toEqual([
-      [0, 110, 50],
-      [110, 150, 10],
-    ]);
-    expect(layout(rolled, 1)).toEqual([
-      [0, 110, 50],
-      [110, 150, 10],
-    ]);
-    expect(() =>
-      edit(two(), { tool: 'clip.roll', args: { clip_id: 'c4', to_seconds: 3.6 } }),
-    ).toThrow(/before the beginning of its media/);
-    const slipped = edit(two(), {
-      tool: 'clip.slip',
-      args: { clip_id: 'c4', by_seconds: -0.8 },
-    }).doc;
-    expect(layout(slipped, 0)[0]).toEqual([0, 100, 30]);
-    expect(layout(slipped, 1)[0]).toEqual([0, 100, 30]);
-    const three = edit(two(), { tool: 'clip.split', args: { clip_id: 'c4', at_seconds: 2 } }).doc;
-    const middle = three.tracks[0]?.clips[1]?.id ?? '';
-    const slid = edit(three, {
-      tool: 'clip.slide',
-      args: { clip_id: middle, to_seconds: 2.4 },
-    }).doc;
-    expect(layout(slid, 0)).toEqual([
-      [0, 60, 50],
-      [60, 110, 100],
-      [110, 150, 10],
-    ]);
-    expect(layout(slid, 1)).toEqual([
-      [0, 60, 50],
-      [60, 110, 100],
-      [110, 150, 10],
-    ]);
-  });
-
   it('replaces media in place', () => {
     const doc = edit(two(), {
       tool: 'clip.replace',
@@ -1496,10 +1303,36 @@ describe('timing', () => {
           preserve_pitch: false,
         },
       },
-      { tool: 'clip.freeze', args: { clip_id: 'c7', at_seconds: 3.6, duration_seconds: 0.4 } },
+      { tool: 'clip.unlink', args: { clip_id: 'c7' } },
+      { tool: 'clip.set_speed', args: { clip_id: 'c7', rate: 0 } },
     );
     const view = toView('tl_x', doc);
     expect(toView('tl_x', fromView(view, resolve))).toEqual({ ...view, parent: null });
+  });
+
+  it('holds a picture at rate 0 for its length, and clip.trim sets how long', () => {
+    expect(() => edit(two(), { tool: 'clip.set_speed', args: { clip_id: 'c7', rate: 0 } })).toThrow(
+      /has sound/,
+    );
+    const before = two();
+    const length = before.tracks[0]?.clips.find((c) => c.id === 'c7')?.duration;
+    const { doc } = edit(
+      before,
+      { tool: 'clip.unlink', args: { clip_id: 'c7' } },
+      { tool: 'clip.set_speed', args: { clip_id: 'c7', rate: 0 } },
+    );
+    const held = doc.tracks[0]?.clips.find((c) => c.id === 'c7');
+    expect(held?.speed).toEqual({ rate: 0 });
+    expect(held?.duration).toBe(length);
+    const end = clipView(doc, 'c7')?.end_seconds ?? 0;
+    const longer = edit(doc, {
+      tool: 'clip.trim',
+      args: { clip_id: 'c7', edge: 'end', to_seconds: end + 3 },
+    }).doc;
+    expect(clipView(longer, 'c7')?.end_seconds).toBeCloseTo(end + 3);
+    expect(clipView(longer, 'c7')?.source_out_seconds).toBe(
+      clipView(longer, 'c7')?.source_in_seconds,
+    );
   });
 });
 
@@ -1941,11 +1774,13 @@ describe('transitions', () => {
       `Transition ${id} was removed: its clips no longer touch`,
     );
     expect(toView('tl_x', moved.doc).tracks[0]?.transitions).toBeUndefined();
+    // transition.add at a cut that has one replaces it, keeping its id.
     const longer = edit(doc, {
-      tool: 'transition.set',
-      args: { transition_id: id, kind: 'push_up', duration_seconds: 0.64 },
+      tool: 'transition.add',
+      args: { clip_id: 'c4', kind: 'push_up', duration_seconds: 0.64, mode: 'handles' },
     }).doc;
     expect(toView('tl_x', longer).tracks[0]?.transitions?.[0]).toMatchObject({
+      id,
       kind: 'push_up',
       start_seconds: 3.48,
       end_seconds: 4.12,
@@ -2130,7 +1965,7 @@ describe('audio', () => {
       },
     }).doc;
 
-  it("sets gain on a video clip's linked sound, pans and fades", () => {
+  it("sets gain on a video clip's linked sound and pans", () => {
     const { doc, outcome } = edit(
       base(),
       { tool: 'audio.set_gain', args: { clip_id: 'c4', gain_db: -6 } },
@@ -2141,15 +1976,9 @@ describe('audio', () => {
           pan: 0.5,
         },
       },
-      { tool: 'audio.fade', args: { clip_id: 'c5', fade_in_seconds: 0.4, fade_out_seconds: 0.8 } },
     );
     const view = toView('tl_x', doc).tracks[1]?.clips[0];
-    expect(view).toMatchObject({
-      gain_db: -6,
-      pan: 0.5,
-      fade_in_seconds: 0.4,
-      fade_out_seconds: 0.8,
-    });
+    expect(view).toMatchObject({ gain_db: -6, pan: 0.5 });
     expect(toView('tl_x', doc).tracks[0]?.clips[0]).not.toHaveProperty('gain_db');
     expect(outcome.audio).toEqual({ start: 0, end: framesToTicks(100, fps) });
     const reset = edit(doc, { tool: 'audio.set_gain', args: { clip_id: 'c5', gain_db: null } }).doc;
@@ -2181,14 +2010,17 @@ describe('audio', () => {
           gain_db: {
             keyframes: [
               { at_seconds: 0, value: 0 },
-              { at_seconds: 3.96, value: -20 },
+              { at_seconds: 3.48, value: 0 },
+              { at_seconds: 3.96, value: -100 },
             ],
           },
         },
       },
-      { tool: 'audio.fade', args: { clip_id: 'c5', fade_out_seconds: 0.48 } },
     );
     const view = toView('tl_x', doc);
+    // An older timeline's fade, which no tool sets any more, loads and stays.
+    const sound = view.tracks[1]?.clips[0];
+    if (sound) sound.fade_out_seconds = 0.48;
     expect(view.master).toEqual({ gain_db: 4.5, limit_db: -1.5 });
     expect(toView('tl_x', fromView(view, resolve))).toEqual({ ...view, parent: null });
     const cleared = edit(doc, {
@@ -2619,8 +2451,8 @@ describe('time and views', () => {
     const back = fromView(view, resolve);
     expect(toView('tl_x', back).tracks).toEqual(view.tracks);
     const { doc: next } = edit(back, {
-      tool: 'clip.remove',
-      args: { clip_id: view.tracks[0]?.clips[1]?.id ?? '' },
+      tool: 'range.lift',
+      args: { start_seconds: 0.4, end_seconds: 2 },
     });
     const changed = diff(back, next);
     expect(changed.filter((c) => c.change === 'removed')).toHaveLength(2);

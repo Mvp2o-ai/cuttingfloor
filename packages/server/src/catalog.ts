@@ -8,8 +8,6 @@ import {
   EASES,
   EFFECTS,
   type HIGHLIGHTS,
-  type IN_OUT_ANIMATIONS,
-  type LOOP_ANIMATIONS,
   MASK_SHAPES,
   type MaskShape,
   SOUND_LABELS,
@@ -55,28 +53,6 @@ const MASKS: Record<MaskShape, string> = {
     'points: [[x, y], ...] corners in the fitted frame, or {keyframes: [{at_seconds, points}]}',
   matte:
     'media_id: a picture or video whose alpha (or brightness) is the selection, frame by frame, e.g. a create.cutout result',
-};
-
-const IN_OUT: Record<(typeof IN_OUT_ANIMATIONS)[number], string> = {
-  fade: 'Opacity from 0',
-  zoom_in: 'Grows into place while fading in; as an exit, grows while fading out',
-  zoom_out: 'Shrinks into place while fading in; as an exit, shrinks away',
-  slide_left: 'Moves left into place from the right; as an exit, leaves to the left',
-  slide_right: 'Moves right into place from the left; as an exit, leaves to the right',
-  slide_up: 'Rises into place from below; as an exit, leaves upwards',
-  slide_down: 'Drops into place from above; as an exit, leaves downwards',
-  pop: 'Scales up from nothing with an overshoot',
-  spin: 'Turns a full circle while growing',
-  drop: 'Falls in and bounces',
-};
-
-const LOOPS: Record<(typeof LOOP_ANIMATIONS)[number], string> = {
-  pulse: 'Breathes in size',
-  sway: 'Rocks side to side',
-  shake: 'Jitters in place (camera shake)',
-  float: 'Bobs up and down',
-  spin: 'Turns continuously; strength sets turns per period',
-  flicker: 'Dims at random',
 };
 
 const TRANSITIONS: Record<TransitionKind, string> = {
@@ -276,14 +252,6 @@ const CATALOGS: Record<string, { title: string; body: unknown | (() => Promise<u
           { ...s, url: `${SOUND_EFFECTS_URL}/${name}.wav` },
         ]),
       ),
-    },
-  },
-  animations: {
-    title: 'Animation presets',
-    body: {
-      note: 'Presets layer over the clip transform: in runs from the clip start, out ends at the clip end, loop repeats every period_seconds (default 1) at strength (default 1), over the whole clip or from start_seconds to end_seconds of it (seconds from the clip start).',
-      in_out: IN_OUT,
-      loop: LOOPS,
     },
   },
 };

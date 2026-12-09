@@ -46,12 +46,12 @@ ${INSTRUCTIONS_BODY}${credits}`;
 const INSTRUCTIONS_BODY = `Tools are primitives doing exactly what their arguments say; you compose them.
 1. create.* and media.import run long (a task, or a job_id; job.get can wait). Edits, previews and render.frames take a media_id once processing (imported) or complete (created); analysis, judge.ask and create.* need it ready; export waits for it.
 2. timeline.create {width, height, fps:{num,den}}, then clip.*, track.*, or edit.batch (many edits, one call). Each edit returns a NEW timeline_id: use the latest; older stay valid (undo).
- Timing: set_speed (ramp, reverse), freeze, roll, slip, slide, replace; range.lift / extract cut a span from all tracks. Nest a same-shape timeline (clip.add nested_timeline_id); else export and import its job.
+ Timing: clip.trim, split, move, set_speed (ramp, reverse, 0 holds a frame), replace; range.lift / extract cut a span from all tracks. Nest a same-shape timeline (clip.add nested_timeline_id); else export and import its job.
  transition.add at a cut: dissolve, wipe, push, zoom… (audio crossfades).
  Text on a video track: title.add, caption.add (segments, SRT, VTT; word timings highlight), text.set.
- Audio: set_gain (keyframes), set_pan, fade, set_master (gain, limiter); inline previews measure loudness.
+ Audio: set_gain (keyframes; -100 dB is silence), set_pan, set_master (gain, limiter); inline previews measure loudness.
  filter.add on a clip, track or timeline: picture and sound effects (colour, LUT, key, EQ…). adjustment.add covers all below for a stretch.
- Overlays: a higher video track, then set_transform, set_mask, set_blend, set_animation. Names: video://catalog/{name}.
+ Overlays: a higher video track, then set_transform (keyframes animate it), set_mask, set_blend. Names: video://catalog/{name}.
  Facts: media.analyze (transcript, beats, faces, track…) to cut by words (clip.add source_words) or beats, caption (caption.add in_clip), reframe, pin to a tracked object; judge.ask answers typed questions on text, JSON and pictures, look across sampled frames; media.seek finds a moment from plain words.
 3. Look: preview "inline", render.frames; for motion and sound, export a range with mp4_h264_fast.
 4. Before anything goes to the user to review, check it against their request with the QA skill (skills.get ${QA_SKILL}). Then export.video: a download url and a browser page_url for the user (MP4, ProRes, GIF, WAV, MP3; sequence size unless overridden). export.timeline: FCPXML, OTIO, EDL, SRT, VTT.
