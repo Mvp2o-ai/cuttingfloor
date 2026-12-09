@@ -28,6 +28,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ file
     fetch,
     {
       share: KAZI_LINKS['clean-copy'],
+      reason: 'clean-copy',
       ...(file.startsWith('j_') ? { arguments: { job_id: file } } : {}),
     },
   );

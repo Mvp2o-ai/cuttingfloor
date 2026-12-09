@@ -9,7 +9,11 @@ export async function kaziLink(
   env: { key?: string; server?: string },
   call: typeof fetch = fetch,
   /** Where Kazi opens: a share (the demos by default), and the arguments its hand-off call takes. */
-  to: { share?: string; arguments?: Record<string, unknown> } = {},
+  to: {
+    share?: string;
+    arguments?: Record<string, unknown>;
+    reason?: 'sign-up' | 'clean-copy';
+  } = {},
 ): Promise<string | null> {
   if (!env.key) return null;
   try {
@@ -21,6 +25,7 @@ export async function kaziLink(
         share_code: to.share ?? KAZI_LINKS.demos,
         ...(via && /^[a-z0-9-]{1,32}$/.test(via) ? { via } : {}),
         ...(to.arguments ? { arguments: to.arguments } : {}),
+        reason: to.reason ?? 'sign-up',
       }),
       cache: 'no-store',
       signal: AbortSignal.timeout(12_000),
