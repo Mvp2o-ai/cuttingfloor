@@ -169,10 +169,6 @@ try {
           mask: { shape: 'rectangle', width: 1, height: 1, corner_radius: 0.15 },
         },
       },
-      {
-        tool: 'clip.set_animation',
-        args: { clip_id: { $ref: 'ops[1].clip_id' }, in: { name: 'pop', duration_seconds: 0.5 } },
-      },
     ],
   });
   if ((edited.preview as { status: string }).status !== 'ready')

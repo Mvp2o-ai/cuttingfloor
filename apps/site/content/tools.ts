@@ -73,12 +73,6 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'never',
   },
   {
-    name: 'clip.remove',
-    title: 'Remove clip',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
     name: 'clip.move',
     title: 'Move clip',
     readOnly: false,
@@ -109,38 +103,8 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'never',
   },
   {
-    name: 'clip.set_enabled',
-    title: 'Enable/disable clip',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
     name: 'clip.set_speed',
     title: 'Set speed',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
-    name: 'clip.freeze',
-    title: 'Freeze frame',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
-    name: 'clip.roll',
-    title: 'Roll edit',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
-    name: 'clip.slip',
-    title: 'Slip edit',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
-    name: 'clip.slide',
-    title: 'Slide edit',
     readOnly: false,
     longRunning: 'never',
   },
@@ -193,12 +157,6 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'never',
   },
   {
-    name: 'audio.fade',
-    title: 'Fade audio',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
     name: 'audio.set_master',
     title: 'Set master',
     readOnly: false,
@@ -235,12 +193,6 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'never',
   },
   {
-    name: 'transition.set',
-    title: 'Set transition',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
     name: 'transition.remove',
     title: 'Remove transition',
     readOnly: false,
@@ -261,12 +213,6 @@ export const TOOLS: ToolEntry[] = [
   {
     name: 'clip.set_mask',
     title: 'Set mask',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
-    name: 'clip.set_animation',
-    title: 'Set animation',
     readOnly: false,
     longRunning: 'never',
   },
@@ -788,18 +734,5 @@ export const MASK_SHAPES = [
   'polygon',
   'matte',
 ];
-export const ANIMATIONS = [
-  'fade',
-  'zoom_in',
-  'zoom_out',
-  'slide_left',
-  'slide_right',
-  'slide_up',
-  'slide_down',
-  'pop',
-  'spin',
-  'drop',
-];
-export const LOOPS = ['pulse', 'sway', 'shake', 'float', 'spin', 'flicker'];
 export const TEXT_REVEALS = ['none', 'typewriter', 'word_fade', 'word_pop'];
 export const HIGHLIGHTS = ['none', 'fill', 'word', 'karaoke', 'pop'];

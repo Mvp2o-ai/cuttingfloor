@@ -1,4 +1,5 @@
 import {
+  AnimationSettings,
   CfError,
   type Change,
   type ClipView,
@@ -26,6 +27,7 @@ import {
   applyEdit,
   assertTransitions,
   nestedRef,
+  setAnimation,
   storeEffectParams,
   timelineEnd,
   transitionHalves,
@@ -634,9 +636,7 @@ function speedFromView(clipId: string, value: unknown, duration: number): Stored
 function replayProps(doc: TimelineDoc, tracks: TimelineInput['tracks'], media: MediaLookup): void {
   const locked = new Map(doc.tracks.map((t) => [t.id, t.locked]));
   for (const t of doc.tracks) t.locked = false;
-  const run = <
-    T extends 'clip.set_transform' | 'clip.set_blend' | 'clip.set_mask' | 'clip.set_animation',
-  >(
+  const run = <T extends 'clip.set_transform' | 'clip.set_blend' | 'clip.set_mask'>(
     tool: T,
     args: Record<string, unknown>,
   ) => {
@@ -667,7 +667,7 @@ function replayProps(doc: TimelineDoc, tracks: TimelineInput['tracks'], media: M
             : EditArgs['audio.set_pan'].safeParse({ clip_id: c.id, pan: c.pan });
         if ((g && !g.success) || (p && !p.success)) {
           throw new CfError('bad_request', `Clip ${c.id}: gain_db or pan is not valid`, {
-            hint: 'gain_db is -60 to 24, pan -1 to 1, each a number or {keyframes}',
+            hint: 'gain_db is -100 to 24, pan -1 to 1, each a number or {keyframes}',
           });
         }
         if (g?.success && g.data.gain_db !== undefined && g.data.gain_db !== null)
@@ -687,7 +687,16 @@ function replayProps(doc: TimelineDoc, tracks: TimelineInput['tracks'], media: M
       if (c.transform) run('clip.set_transform', { clip_id: c.id, ...c.transform });
       if (c.blend) run('clip.set_blend', { clip_id: c.id, mode: c.blend });
       if (c.mask) run('clip.set_mask', { clip_id: c.id, mask: c.mask });
-      if (c.animation) run('clip.set_animation', { clip_id: c.id, ...c.animation });
+      if (c.animation) {
+        const parsed = AnimationSettings.safeParse({ clip_id: c.id, ...c.animation });
+        if (!parsed.success) {
+          throw new CfError(
+            'bad_request',
+            `Clip ${c.id}: animation: ${parsed.error.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ')}`,
+          );
+        }
+        setAnimation(doc, parsed.data);
+      }
     }
   for (const t of doc.tracks) t.locked = locked.get(t.id) ?? false;
 }

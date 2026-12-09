@@ -205,27 +205,19 @@ describe('protocol surface', () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
-        'audio.fade',
         'audio.set_gain',
         'audio.set_master',
         'audio.set_pan',
         'caption.add',
         'adjustment.add',
         'clip.add',
-        'clip.freeze',
         'clip.link',
         'clip.move',
-        'clip.remove',
         'clip.replace',
-        'clip.roll',
-        'clip.set_animation',
         'clip.set_blend',
-        'clip.set_enabled',
         'clip.set_mask',
         'clip.set_speed',
         'clip.set_transform',
-        'clip.slide',
-        'clip.slip',
         'clip.split',
         'clip.trim',
         'clip.unlink',
@@ -313,7 +305,6 @@ describe('protocol surface', () => {
         'track.set',
         'transition.add',
         'transition.remove',
-        'transition.set',
       ].sort(),
     );
     for (const tool of tools) {
@@ -397,9 +388,7 @@ describe('protocol surface', () => {
   it('serves catalogues as resources', async () => {
     const client = await connect(env.runtime);
     const { resources } = await client.listResources();
-    expect(resources.map((r) => r.uri)).toEqual(
-      expect.arrayContaining(['video://catalog/eases', 'video://catalog/animations']),
-    );
+    expect(resources.map((r) => r.uri)).toEqual(expect.arrayContaining(['video://catalog/eases']));
     const res = await client.readResource({ uri: 'video://catalog/blend_modes' });
     const first = res.contents[0];
     expect(JSON.parse(first && 'text' in first ? first.text : '{}')).toHaveProperty('screen');
@@ -578,7 +567,11 @@ describe('timelines', () => {
       name: 'E',
       sequence: SEQ_720P25,
     });
-    const missing = await call(client, 'clip.remove', { timeline_id, clip_id: 'c42' });
+    const missing = await call(client, 'clip.split', {
+      timeline_id,
+      clip_id: 'c42',
+      at_seconds: 1,
+    });
     expect(missing.isError).toBe(true);
     expect(missing.structured).toMatchObject({
       code: 'not_found',

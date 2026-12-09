@@ -20,7 +20,7 @@ describe('contract key', () => {
   it('is required on every tool, one value for the whole list, the same on every connection', async () => {
     const { runtime } = await testRuntime();
     const { tools } = (await (await connect(runtime)).listTools()) as { tools: Listed[] };
-    expect(tools.length).toBeGreaterThan(100);
+    expect(tools.length).toBeGreaterThan(90);
     const keys = new Set(tools.map((t) => t.inputSchema.properties?.contract?.const));
     expect(keys.size).toBe(1);
     const [key] = keys;

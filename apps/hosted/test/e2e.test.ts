@@ -1207,9 +1207,14 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       expect(r).toBeLessThan(165);
       expect(g).toBeGreaterThan(90);
       expect(g).toBeLessThan(165);
-      const faded = await withEdit('clip.set_animation', {
+      const faded = await withEdit('clip.set_transform', {
         clip_id: 'c4',
-        in: { name: 'fade', duration_seconds: 0.4 },
+        opacity: {
+          keyframes: [
+            { at_seconds: 0, value: 0 },
+            { at_seconds: 0.4, value: 1 },
+          ],
+        },
       });
       expect(await look(faded, 0, [[640, 360]])).toEqual(['green']);
       expect(await look(faded, 20, [[640, 360]])).toEqual(['red']);
@@ -1609,7 +1614,7 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
         timeline_id: base,
         preview: 'none',
         ops: [
-          { tool: 'clip.remove', args: { clip_id: 'c4' } },
+          { tool: 'range.lift', args: { start_seconds: 0, end_seconds: 2, track_ids: ['t2'] } },
           {
             tool: 'clip.add',
             args: { track_id: 't2', nested_timeline_id: inner.timeline_id, at_seconds: 0 },
@@ -1897,11 +1902,13 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       expect(seen[5]).toBeGreaterThan(95);
     }, 120_000);
 
-    it('holds a freeze frame and carries on after it', async () => {
+    it('holds a frame at rate 0 for the rest of the clip', async () => {
       const frozen = await withClip([
-        { tool: 'clip.freeze', args: { clip_id: 'c4', at_seconds: 1.2, duration_seconds: 0.4 } },
+        { tool: 'clip.unlink', args: { clip_id: 'c4' } },
+        { tool: 'clip.split', args: { clip_id: 'c4', at_seconds: 1.2 } },
+        { tool: 'clip.set_speed', args: { clip_id: { $ref: 'ops[2].clip_id' }, rate: 0 } },
       ]);
-      expect(await sourceFrames(frozen, [29, 30, 39, 40, 41])).toEqual([29, 30, 30, 30, 31]);
+      expect(await sourceFrames(frozen, [29, 30, 39, 40])).toEqual([29, 30, 30, 30]);
     }, 60_000);
 
     it('keeps pitch when sped up unless told not to', async () => {
@@ -2944,9 +2951,22 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       expect(JSON.stringify(refused.structured)).toMatch(/media clip/);
     }, 300_000);
 
-    it('fades in', async () => {
+    it('fades in from silence with gain keyframes', async () => {
       const faded = await exportPcm(
-        await tone([{ tool: 'audio.fade', args: { clip_id: 'c6', fade_in_seconds: 1 } }]),
+        await tone([
+          {
+            tool: 'audio.set_gain',
+            args: {
+              clip_id: 'c6',
+              gain_db: {
+                keyframes: [
+                  { at_seconds: 0, value: -100 },
+                  { at_seconds: 1, value: 0 },
+                ],
+              },
+            },
+          },
+        ]),
       );
       expect(rms(faded.left, 0, 0.2)).toBeLessThan(rms(faded.left, 1.5, 2.5) * 0.35);
     }, 120_000);
@@ -5743,10 +5763,10 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       const clip = view.tracks[0]?.clips[i % 20];
       if (!clip) throw new Error('no clip');
       let started = Date.now();
-      const moved = await call(client, 'clip.set_enabled', {
+      const moved = await call(client, 'clip.set_transform', {
         timeline_id: t,
         clip_id: clip.id,
-        enabled: i % 2 === 0,
+        opacity: i % 2 === 0 ? 1 : 0.5,
         preview: 'inline',
       });
       stills.push(Date.now() - started);
@@ -5852,10 +5872,15 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
         JSON.stringify(moved.structured),
       ).toBe(true);
       started = Date.now();
-      const animated = await call(client, 'clip.set_animation', {
+      const animated = await call(client, 'clip.set_transform', {
         timeline_id: moved.structured.timeline_id,
         clip_id: clipId,
-        in: { name: 'pop', duration_seconds: 0.24 },
+        scale: {
+          keyframes: [
+            { at_seconds: 0, value: 0 },
+            { at_seconds: 0.24, value: 1, ease: 'back_out' },
+          ],
+        },
         preview: 'inline',
       });
       strips.push(Date.now() - started);

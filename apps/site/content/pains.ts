@@ -58,7 +58,7 @@ export const EDITING_PAINS: Pain[] = [
     pain: 'Zooms, punch-ins and motion graphics',
     answer:
       'Keyframed pushes, pans and punch-ins on any clip, and animated graphics drawn from HTML with transparency.',
-    tools: ['clip.set_animation', 'clip.set_transform', 'create.motion', 'transition.add'],
+    tools: ['clip.set_transform', 'create.motion', 'transition.add'],
   },
   {
     pain: 'Stitching AI-generated clips into a film',

@@ -987,7 +987,7 @@ export const GUIDES: Guide[] = [
       },
       {
         title: 'Map each button to one tool',
-        body: 'Split is clip.split, trim is clip.trim, a caption is caption.add, a fade is audio.fade, speed is clip.set_speed, and edit.batch applies many edits in one call. Each returns a new timeline_id: undo and redo move between ids, and timeline.history lists them.',
+        body: 'Split is clip.split, trim is clip.trim, a caption is caption.add, a fade is audio.set_gain keyframes, speed is clip.set_speed, and edit.batch applies many edits in one call. Each returns a new timeline_id: undo and redo move between ids, and timeline.history lists them.',
       },
       {
         title: 'Draw the timeline and the preview',
