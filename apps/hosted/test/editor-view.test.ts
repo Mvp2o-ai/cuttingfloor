@@ -364,6 +364,9 @@ describe.skipIf(!engines || !browserFound)('editor view', () => {
   it('in a narrow fixed panel shows the whole picture and the bar under it resizes it', async () => {
     const { page, view } = await open({ serverTools: {} }, { width: 575, height: 1000 }, portrait);
     await view.waitForSelector('#lanes .clip');
+    // The last edit's strip comes in once its version before loads, and takes room from the
+    // picture: measure once it is there, not while it may still arrive mid-drag.
+    await view.waitForFunction(() => !document.getElementById('lastEdit')?.hidden);
     const box = (sel: string) =>
       view.$eval(sel, (el) => {
         const r = el.getBoundingClientRect();
