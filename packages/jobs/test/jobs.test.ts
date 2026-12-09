@@ -161,7 +161,9 @@ describe('JobRunner', () => {
     // A job running on a: b starting up leaves it alone, and it carries a's name.
     const live = await store.create({ owner: 'o', tool: 't' });
     a.start(live, forever);
-    await new Promise((r) => setTimeout(r, 120));
+    // Once a has written its name on it (a busy machine can take longer than any fixed wait).
+    while ((await store.get(live.id, 'o'))?.node !== 'a')
+      await new Promise((r) => setTimeout(r, 10));
     expect(await b.recover()).toBe(0);
     expect(await store.get(live.id, 'o')).toMatchObject({ status: 'working', node: 'a' });
 
