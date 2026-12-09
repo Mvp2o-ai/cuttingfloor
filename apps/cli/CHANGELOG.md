@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.90.3
+
+### Patch Changes
+
+- d76d130: render.frames, render.spectrogram and render.notes are no longer marked read-only: each keeps its image for a download link.
+
 ## 0.90.2
 
 ### Patch Changes
