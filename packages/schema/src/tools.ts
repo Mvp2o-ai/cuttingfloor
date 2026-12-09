@@ -442,7 +442,7 @@ export const EditArgs = {
   'audio.set_gain': z.object({
     clip_id: z.string().describe('An audio clip, or a video clip whose linked audio to change'),
     gain_db: AnimatableValue.describe(
-      'dB, -100 (silence) to 24; 0 leaves it as it is. Keyframes make a ride: the first key holds backward to the clip start, so a ride that begins part-way down must also key its starting level at 0 s or the time before it is changed too. A key past the clip end is stored as given, with no clamp and no warning. Two keys on one frame are refused',
+      'dB, -100 (silence) to 24; 0 leaves it as it is. Keyframes make a ride, moving evenly in dB between keys (so a straight 0 to -100 ramp is near silent well before its end): the first key holds backward to the clip start, so a ride that begins part-way down must also key its starting level at 0 s or the time before it is changed too. A key past the clip end is stored as given, with no clamp and no warning. Two keys on one frame are refused',
     ),
   }),
   'audio.set_pan': z.object({
