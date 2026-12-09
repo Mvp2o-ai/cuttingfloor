@@ -104,8 +104,9 @@ const ANALYSIS = `Constant-Q: each semitone row measured with Blackman windows $
 
 export function registerRenderSoundTools(server: ToolHost, deps: ServerDeps): void {
   const rt = deps.runtime;
-  const readOnly = {
-    readOnlyHint: true,
+  // Not read-only: each image is kept under outputs/ for its signed link.
+  const keeps = {
+    readOnlyHint: false,
     destructiveHint: false,
     idempotentHint: true,
     openWorldHint: false,
@@ -149,7 +150,7 @@ export function registerRenderSoundTools(server: ToolHost, deps: ServerDeps): vo
 One row per semitone from C1 (32.7 Hz) to B9 (15.8 kHz), A4 = 440 Hz; brightness is the level in dBFS from ${FLOOR_DB} dB (black) to 0 (a full-scale sine), the same scale on every picture. Low rows trade time detail for pitch (a window of ${round(windowSeconds(36), 2)} s at C2, ${round(windowSeconds(60), 2)} s at C4, ${round(windowSeconds(96) * 1000)} ms at C7); the result gives each octave's window, the plot's pixel box, and where each bar line is. Drawn on the same axes as render.notes.`,
       inputSchema: RenderSpectrogramInput,
       outputSchema: RenderSpectrogramResult,
-      annotations: { ...readOnly, title: 'Render spectrogram' },
+      annotations: { ...keeps, title: 'Render spectrogram' },
     },
     guard(async (args, ctx) => {
       const owner = deps.owner();
@@ -297,7 +298,7 @@ One row per semitone from C1 (32.7 Hz) to B9 (15.8 kHz), A4 = 440 Hz; brightness
 Time runs in seconds by the score's tempo map, as the music plays; rows run C1 to B9, A4 = 440 Hz. A note's fill is as strong as its velocity, with a white line where it starts. The notes drawn are the ones the score plays: each notes region plays its source's notes that start inside it, a region that shares a source shows them too, and a note that starts outside its region is silent and not drawn. Audio regions are sound, not notes: render.spectrogram shows them. The result names each part's colour, the plot's pixel box and where each bar line is.`,
       inputSchema: RenderNotesInput,
       outputSchema: RenderNotesResult,
-      annotations: { ...readOnly, title: 'Render notes' },
+      annotations: { ...keeps, title: 'Render notes' },
     },
     guard(async (args) => {
       const owner = deps.owner();
