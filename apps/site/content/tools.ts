@@ -597,7 +597,7 @@ export const TOOLS: ToolEntry[] = [
   {
     name: 'render.frames',
     title: 'Render frames',
-    readOnly: true,
+    readOnly: false,
     longRunning: 'never',
   },
   {
@@ -633,13 +633,13 @@ export const TOOLS: ToolEntry[] = [
   {
     name: 'render.spectrogram',
     title: 'Render spectrogram',
-    readOnly: true,
+    readOnly: false,
     longRunning: 'never',
   },
   {
     name: 'render.notes',
     title: 'Render notes',
-    readOnly: true,
+    readOnly: false,
     longRunning: 'never',
   },
   {

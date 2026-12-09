@@ -327,9 +327,10 @@ describe('protocol surface', () => {
 
   it('marks exactly the tools that change nothing read-only, so clients run them without asking', async () => {
     // Claude Cowork and ChatGPT ask the user before every tool not marked read-only. Edits write
-    // a new timeline and create.* writes new media, so they are not read-only; a tool that only
-    // reads or measures is, even when it runs as a job or keeps a cached render. A new tool
-    // lands in one of these lists deliberately.
+    // a new timeline, create.* writes new media and render.* keeps each image for its link, so
+    // they are not read-only (ChatGPT's review rejected media.analyze for keeping its result); a
+    // tool that only reads or measures is, even when it runs as a job. A new tool lands in one of
+    // these lists deliberately.
     const client = await connect(env.runtime);
     const { tools } = await client.listTools();
     const where = (hint: 'readOnlyHint' | 'destructiveHint' | 'openWorldHint') =>
@@ -344,9 +345,6 @@ describe('protocol surface', () => {
         'judge.ask',
         'media.get',
         'media.list',
-        'render.frames',
-        'render.notes',
-        'render.spectrogram',
         'score.diff',
         'score.get',
         'score.history',
