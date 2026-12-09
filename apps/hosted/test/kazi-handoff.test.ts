@@ -9,7 +9,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AccessCheck } from '../src/access.ts';
 import { createHttpServer } from '../src/http.ts';
 import { Kazi } from '../src/kazi.ts';
-import { Lifecycle } from '../src/lifecycle.ts';
+import { KAZI_HANDOFFS, Lifecycle } from '../src/lifecycle.ts';
 import { testLedger } from './test-ledger.ts';
 
 // The site's sign-up goes on into Kazi: the server reads the email from WorkOS and asks Kazi for
@@ -149,9 +149,22 @@ describe('kazi handoff', () => {
     asked.length = 0;
     const args = { job_id: 'j_abcdefghijklmnopqrstuvwxyz' };
     expect(
-      (await handoff({ user: VERIFIED, share_code: 'PsFVYwBiOA', arguments: args })).status,
+      (
+        await handoff({
+          user: VERIFIED,
+          share_code: 'PsFVYwBiOA',
+          arguments: args,
+          reason: 'clean-copy',
+        })
+      ).status,
     ).toBe(200);
     expect(asked[0]?.body).toMatchObject({ arguments: args });
+    // Why the site sent them stays here, for the report: Kazi isn't told.
+    expect(asked[0]?.body).not.toHaveProperty('reason');
+    const kept = await runtime.ws.records.collection(KAZI_HANDOFFS, { owner: VERIFIED }).find();
+    expect(kept.map((r) => r.value).filter((v) => v.reason === 'clean-copy')).toEqual([
+      expect.objectContaining({ share_code: 'PsFVYwBiOA', job_id: args.job_id }),
+    ]);
     for (const bad of [['j_x'], 'j_x', { note: 'x'.repeat(2000) }])
       expect(
         (await handoff({ user: VERIFIED, share_code: 'PsFVYwBiOA', arguments: bad })).status,

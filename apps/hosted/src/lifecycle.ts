@@ -1,4 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineCollection, TIMELINES } from '@cuttingfloor/core';
 import type { Job } from '@cuttingfloor/jobs';
@@ -501,6 +501,7 @@ export class Lifecycle {
     const ws = this.#o.runtime.ws;
     for (const key of await ws.records.owners()) {
       await ws.records.collection(NOTICES, { owner: key }).expire(NOTICE_TTL_MS);
+      await ws.records.collection(KAZI_HANDOFFS, { owner: key }).expire(NOTICE_TTL_MS);
       await this.#tellMissed(key).catch((error: Error) =>
         process.stderr.write(`lifecycle: ${key}: spend: ${error.message}\n`),
       );
@@ -928,11 +929,19 @@ export class Lifecycle {
    */
   async #kaziHandoffRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!this.#fromSite(req)) return json(res, 401, { error: 'unauthorized' });
-    let body: { user?: unknown; share_code?: unknown; via?: unknown; arguments?: unknown };
+    let body: {
+      user?: unknown;
+      share_code?: unknown;
+      via?: unknown;
+      arguments?: unknown;
+      reason?: unknown;
+    };
     try {
       body = JSON.parse(await readBody(req, 16 * 1024));
     } catch {
-      return json(res, 400, { error: 'body must be JSON: {user, share_code, via?, arguments?}' });
+      return json(res, 400, {
+        error: 'body must be JSON: {user, share_code, via?, arguments?, reason?}',
+      });
     }
     const owner = typeof body.user === 'string' ? body.user : '';
     if (!isUser(owner)) return json(res, 400, { error: 'user must be a WorkOS user id' });
@@ -944,6 +953,9 @@ export class Lifecycle {
       typeof body.via === 'string' && /^[a-z0-9-]{1,32}$/.test(body.via) ? body.via : undefined;
     // What the share's hand-off call runs with (its job_id, say); the share decides which it takes.
     const args = handoffArguments(body.arguments);
+    // Why the site sent them (sign-up, clean-copy): kept here for the report, never sent to Kazi.
+    const reason =
+      typeof body.reason === 'string' && /^[a-z-]{1,32}$/.test(body.reason) ? body.reason : 'other';
     if (body.arguments !== undefined && !args)
       return json(res, 400, {
         error: 'arguments must be a JSON object of at most 2000 characters',
@@ -973,6 +985,19 @@ export class Lifecycle {
         ...(via ? { via } : {}),
         ...(args ? { arguments: args } : {}),
       });
+      const at = new Date().toISOString();
+      await this.#o.runtime.ws.records
+        .collection(KAZI_HANDOFFS, { owner })
+        .put(`${at.slice(0, 10)}-${randomUUID().slice(0, 8)}`, {
+          at,
+          reason,
+          share_code: share,
+          ...(typeof args?.job_id === 'string' ? { job_id: args.job_id } : {}),
+          ...(via ? { via } : {}),
+        })
+        .catch((error: Error) =>
+          process.stderr.write(`lifecycle: ${owner}: kazi handoff record: ${error.message}\n`),
+        );
       return json(res, 200, { url: link.url, expires_at: link.expires_at });
     } catch (error) {
       process.stderr.write(`lifecycle: ${owner}: kazi handoff: ${(error as Error).message}\n`);
@@ -1559,6 +1584,24 @@ export const NOTICES = defineCollection<{ at: string }>({
   name: 'notices',
   scope: 'owner',
   fs: { dir: 'notices' },
+  db: { ttlMs: NOTICE_TTL_MS },
+});
+
+/**
+ * Each one-time link into Kazi the site asked for, and why (sign-up, clean-copy): the two ways an
+ * account reaches Kazi from us, told apart in the report, and a clean copy's job_id to find its
+ * release (via kazi) by.
+ */
+export const KAZI_HANDOFFS = defineCollection<{
+  at: string;
+  reason: string;
+  share_code: string;
+  job_id?: string;
+  via?: string;
+}>({
+  name: 'kazi_handoffs',
+  scope: 'owner',
+  fs: { dir: 'kazi-handoffs' },
   db: { ttlMs: NOTICE_TTL_MS },
 });
 
