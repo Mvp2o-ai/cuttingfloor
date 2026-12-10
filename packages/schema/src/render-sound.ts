@@ -1,9 +1,8 @@
 import * as z from 'zod/v4';
 import { MediaId, ScoreId } from './ids.ts';
 
-// Pictures of sound: render.spectrogram (media or a score's sound on a pitch scale) and
-// render.notes (a score's notes as a piano roll), drawn on the same axes so the two compare row
-// for row. The only numbers here are limits that protect the server.
+// Pictures of sound: render.spectrogram (media or a score's sound on a pitch scale). The only
+// numbers here are limits that protect the server.
 
 export const SOUND_PICTURE_LIMITS = {
   /** Seconds of sound in one spectrogram. */
@@ -60,18 +59,6 @@ export const RenderSpectrogramInput = z
   })
   .refine((v) => v.end_seconds === undefined || v.end_seconds > v.start_seconds, {
     message: 'end_seconds must come after start_seconds',
-  });
-
-export const RenderNotesInput = z
-  .object({
-    score_id: ScoreId.describe('The score'),
-    start_beats: z.number().finite().default(0).describe('Start of the range. Default 0'),
-    end_beats: z.number().finite().optional().describe("End of the range. Default the score's end"),
-    parts: z.array(z.string()).min(1).optional().describe('part_ids to draw. Default all'),
-    long_edge: longEdge,
-  })
-  .refine((v) => v.end_beats === undefined || v.end_beats > v.start_beats, {
-    message: 'end_beats must come after start_beats',
   });
 
 export const SoundPictureImage = z.object({
@@ -132,31 +119,4 @@ export const RenderSpectrogramResult = z.object({
     .describe('Window length at each C: the time detail of that octave'),
   bars: z.array(SoundBarLine),
   beat_lines: z.number().describe('Beat lines drawn (none when closer than 4 pixels)'),
-});
-
-export const RenderNotesResult = z.object({
-  score_id: z.string(),
-  image: SoundPictureImage,
-  start_beats: z.number(),
-  end_beats: z.number(),
-  start_seconds: z.number(),
-  end_seconds: z.number(),
-  seconds_per_pixel: z.number(),
-  plot: SoundPlot,
-  pitch: SoundPitchRows,
-  parts: z.array(
-    z.object({
-      part_id: z.string(),
-      name: z.string(),
-      colour: z.string().describe('Hex colour of its notes'),
-      notes: z.number().describe('Notes drawn'),
-    }),
-  ),
-  notes: z.number().describe('Notes drawn in all'),
-  notes_outside_rows: z
-    .number()
-    .describe('Notes below the lowest row or above the highest, not drawn'),
-  audio_regions: z.number().describe('Audio regions in the range: sound, not notes, so not drawn'),
-  bars: z.array(SoundBarLine),
-  beat_lines: z.number(),
 });

@@ -6,12 +6,10 @@
 import { KEYS } from '../../content/facts.ts';
 import {
   ANALYSES,
-  ANIMATIONS,
   AUDIO_EFFECTS,
   BLEND_MODES,
   EXPORT_PRESETS,
   HIGHLIGHTS,
-  LOOPS,
   MASK_SHAPES,
   TEXT_REVEALS,
   TIMELINE_FORMATS,
@@ -53,22 +51,21 @@ export const GROUPS: Group[] = [
         tools: ['range.extract', 'range.lift'],
       },
       {
-        say: 'Place, move, trim, split and remove clips; trim only the sound for J and L cuts.',
-        tools: ['clip.add', 'clip.move', 'clip.trim', 'clip.split', 'clip.remove'],
+        say: 'Place, move, trim and split clips; trim only the sound for J and L cuts.',
+        tools: ['clip.add', 'clip.move', 'clip.trim', 'clip.split'],
       },
       {
         say: 'Choose between takes: compare their transcripts and frames, keep the best and swap footage in place without losing the timing or look.',
         tools: ['judge.ask', 'clip.replace'],
       },
       {
-        say: 'Roll, slip and slide edits: move a cut, show a different part of a clip, or move a clip between its neighbours.',
-        tools: ['clip.roll', 'clip.slip', 'clip.slide'],
+        say: 'Roll, slip and slide edits: move a cut, show a different part of a clip, or move a clip between its neighbours, each a pair of trims in one batch.',
+        tools: ['clip.trim', 'edit.batch'],
       },
       {
-        say: 'Speed: faster, slower, a speed ramp over the clip, or reverse, with the pitch kept.',
+        say: 'Speed: faster, slower, a speed ramp over the clip, reverse with the pitch kept, or a freeze frame held as long as you like.',
         tools: ['clip.set_speed'],
       },
-      { say: 'Freeze frames: hold any frame for as long as you like.', tools: ['clip.freeze'] },
       {
         say: 'Nesting: drop one edit into another of the same size and frame rate as a single clip.',
         tools: ['clip.add'],
@@ -137,8 +134,8 @@ export const GROUPS: Group[] = [
         tools: ['create.stems'],
       },
       {
-        say: 'Volume rides with keyframes, pan left to right, and fades in and out.',
-        tools: ['audio.set_gain', 'audio.set_pan', 'audio.fade'],
+        say: 'Volume rides with keyframes, fades in from and out to silence, and pan left to right.',
+        tools: ['audio.set_gain', 'audio.set_pan'],
       },
       {
         say: 'Duck the music under speech: speech spans from the voice-activity detector become gain keyframes on the music.',
@@ -195,12 +192,12 @@ export const GROUPS: Group[] = [
       },
       { say: `Blend modes: ${words(BLEND_MODES)}.`, tools: ['clip.set_blend'] },
       {
-        say: `Entrance and exit animations (${words(ANIMATIONS)}) and loops (${words(LOOPS)}).`,
-        tools: ['clip.set_animation'],
+        say: 'Entrances, exits and loops: pop, slide, shake, float or anything else, keyframed with easing.',
+        tools: ['clip.set_transform'],
       },
       {
         say: `Transitions at a cut: ${words(TRANSITIONS, ['crossfade'])}. Linked sound crossfades at the same cut, and a sound-only crossfade is there too.`,
-        tools: ['transition.add', 'transition.set', 'transition.remove'],
+        tools: ['transition.add', 'transition.remove'],
       },
       {
         say: 'Pin a title, sticker or mask to a moving subject from its tracked position; reframe wide shots to vertical around the faces.',
@@ -220,12 +217,8 @@ export const GROUPS: Group[] = [
         tools: ['create.motion'],
       },
       {
-        say: 'Stills from HTML as PNG, transparent where nothing is painted: title and end cards, thumbnails, overlays.',
+        say: 'Stills from HTML as PNG, transparent where nothing is painted: title and end cards, thumbnails, overlays, solid and gradient backgrounds.',
         tools: ['create.still'],
-      },
-      {
-        say: 'Mattes: solid colours and gradients for backgrounds and colour washes.',
-        tools: ['create.matte'],
       },
       { say: 'Voiceover with timed words.', tools: ['create.voiceover'] },
       {
@@ -252,7 +245,7 @@ export const GROUPS: Group[] = [
       },
       {
         say: 'Music fitted to the picture: the beat on the cuts, a hit on the moment, the last note on the last frame. Tempo changes and levels that move over time.',
-        tools: ['score.set_tempo', 'score.set_markers', 'score.set_automation'],
+        tools: ['score.set_tempo', 'score.set_automation'],
       },
       {
         say: 'Hum or whistle a tune and hear it on any instrument. The finished music comes out as sound to lay under the video.',
@@ -309,8 +302,8 @@ export const GROUPS: Group[] = [
         tools: ['media.analyze'],
       },
       {
-        say: 'What changed between two versions, and the full history of edits to step back through.',
-        tools: ['timeline.diff', 'timeline.history'],
+        say: 'The full history of edits to step back through, every version kept.',
+        tools: ['timeline.history'],
       },
     ],
   },

@@ -89,7 +89,8 @@ export function registerRenderTools(server: ToolHost, deps: ServerDeps): void {
         'Look at a timeline (or a media file): up to 16 frames as one contact-sheet image (layout grid) or one image each (single). Times are timeline seconds, or media seconds for a media, each showing the nearest frame (the result gives its time); a picture that can be see-through (alpha or a palette) is shown over a light checkerboard, so transparency shows as checks and a background baked into the file as itself. size full: up to 4 frames at the sequence (or media) size from the original media, for thumbnails and stills to keep. format webp (default), png or jpeg, with quality for webp and jpeg. Each image comes inline and with a signed download url.',
       inputSchema: RenderFramesInput,
       outputSchema: RenderFramesResult,
-      annotations: { ...readOnly, title: 'Render frames' },
+      // Not read-only: each image is kept under outputs/ for its signed link.
+      annotations: { ...readOnly, readOnlyHint: false, title: 'Render frames' },
     },
     guard(async (args, ctx) => {
       const owner = deps.owner();

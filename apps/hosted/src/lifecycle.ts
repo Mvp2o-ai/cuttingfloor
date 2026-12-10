@@ -1,4 +1,4 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomUUID, timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import { defineCollection, TIMELINES } from '@cuttingfloor/core';
 import type { Job } from '@cuttingfloor/jobs';
@@ -15,7 +15,6 @@ import {
   startUpload,
 } from '@cuttingfloor/server';
 import type { Access, AccessCheck, Balance } from './access.ts';
-import { type AppleCredits, AppleRejected } from './apple.ts';
 import type { Mailer } from './email.ts';
 import { dueFiles, expiryMessage, exportOf, type Going } from './expiry-notices.ts';
 import type { Kazi } from './kazi.ts';
@@ -55,8 +54,8 @@ import {
 //   (`POST /account/notifications`, kept as `expiry_emails: off` in its WorkOS metadata).
 // - Stripe's webhook (`POST /stripe/webhook`) credits cuttingfloor's packs and takes back refunds
 //   (stripe-credits.ts), and the site does the same as checkout returns (`POST /account/payments`),
-//   whichever is first. App Store purchases and refunds come through apple.ts
-//   (`POST /apple/notifications` here, the app's own posts on /v1).
+//   whichever is first. (App Store packs of the old CuttingfloorAI app are in the ledger's
+//   history only: purchases there go through Kazi now.)
 // - Lifetime is not given for using a client, or for being a Kazi member: only the `plan` tag gives
 //   it (access.ts).
 // - A partner whose users never sign in here (the CuttingfloorAI app, through one-mcp) gets a
@@ -88,8 +87,6 @@ export interface LifecycleOptions {
   ledger: Ledger;
   /** Kazi's partner API, for the hand-off into Kazi after a sign-up on our site. */
   kazi?: Kazi;
-  /** App Store purchases and refunds (`POST /apple/notifications`). */
-  apple?: AppleCredits;
   workosKey: string;
   stripeKey: string;
   accountUrl: string;
@@ -504,6 +501,7 @@ export class Lifecycle {
     const ws = this.#o.runtime.ws;
     for (const key of await ws.records.owners()) {
       await ws.records.collection(NOTICES, { owner: key }).expire(NOTICE_TTL_MS);
+      await ws.records.collection(KAZI_HANDOFFS, { owner: key }).expire(NOTICE_TTL_MS);
       await this.#tellMissed(key).catch((error: Error) =>
         process.stderr.write(`lifecycle: ${key}: spend: ${error.message}\n`),
       );
@@ -662,8 +660,8 @@ export class Lifecycle {
   }
 
   /**
-   * The routes the site, Stripe and Apple call: `POST /stripe/webhook`,
-   * `POST /apple/notifications`, `POST /account/payments`, `GET /account/usage`,
+   * The routes the site and Stripe call: `POST /stripe/webhook`,
+   * `POST /account/payments`, `GET /account/usage`,
    * `POST /account/top-up`, `GET /account/media`, `POST /account/uploads`, and `GET`/`POST /account/keys` and
    * `POST /account/keys/revoke`, `POST /account/kazi-handoff`, and partners' `POST /partner/keys`
    * and `DELETE /partner/users`. Returns false for any other path.
@@ -674,7 +672,6 @@ export class Lifecycle {
       this.#o.standby &&
       ((url.pathname === '/partner/users' && req.method === 'DELETE') ||
         url.pathname === '/stripe/webhook' ||
-        url.pathname === '/apple/notifications' ||
         url.pathname === '/account/payments' ||
         url.pathname === '/account/top-up')
     ) {
@@ -699,10 +696,6 @@ export class Lifecycle {
     }
     if (url.pathname === '/stripe/webhook' && req.method === 'POST') {
       await this.#webhook(req, res);
-      return true;
-    }
-    if (url.pathname === '/apple/notifications' && req.method === 'POST') {
-      await this.#appleRoute(req, res);
       return true;
     }
     if (url.pathname === '/account/payments' && req.method === 'POST') {
@@ -936,11 +929,19 @@ export class Lifecycle {
    */
   async #kaziHandoffRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!this.#fromSite(req)) return json(res, 401, { error: 'unauthorized' });
-    let body: { user?: unknown; share_code?: unknown; via?: unknown };
+    let body: {
+      user?: unknown;
+      share_code?: unknown;
+      via?: unknown;
+      arguments?: unknown;
+      reason?: unknown;
+    };
     try {
       body = JSON.parse(await readBody(req, 16 * 1024));
     } catch {
-      return json(res, 400, { error: 'body must be JSON: {user, share_code, via?}' });
+      return json(res, 400, {
+        error: 'body must be JSON: {user, share_code, via?, arguments?, reason?}',
+      });
     }
     const owner = typeof body.user === 'string' ? body.user : '';
     if (!isUser(owner)) return json(res, 400, { error: 'user must be a WorkOS user id' });
@@ -950,6 +951,15 @@ export class Lifecycle {
     // The AI app they came from (chatgpt, claude): a hint for Kazi, so a bad one is left out.
     const via =
       typeof body.via === 'string' && /^[a-z0-9-]{1,32}$/.test(body.via) ? body.via : undefined;
+    // What the share's hand-off call runs with (its job_id, say); the share decides which it takes.
+    const args = handoffArguments(body.arguments);
+    // Why the site sent them (sign-up, clean-copy): kept here for the report, never sent to Kazi.
+    const reason =
+      typeof body.reason === 'string' && /^[a-z-]{1,32}$/.test(body.reason) ? body.reason : 'other';
+    if (body.arguments !== undefined && !args)
+      return json(res, 400, {
+        error: 'arguments must be a JSON object of at most 2000 characters',
+      });
     let user: { email?: string; email_verified?: boolean; first_name?: string; last_name?: string };
     try {
       user = (await this.#workos(`/user_management/users/${encodeURIComponent(owner)}`)) as {
@@ -973,7 +983,21 @@ export class Lifecycle {
         share_code: share,
         ...(name ? { name } : {}),
         ...(via ? { via } : {}),
+        ...(args ? { arguments: args } : {}),
       });
+      const at = new Date().toISOString();
+      await this.#o.runtime.ws.records
+        .collection(KAZI_HANDOFFS, { owner })
+        .put(`${at.slice(0, 10)}-${randomUUID().slice(0, 8)}`, {
+          at,
+          reason,
+          share_code: share,
+          ...(typeof args?.job_id === 'string' ? { job_id: args.job_id } : {}),
+          ...(via ? { via } : {}),
+        })
+        .catch((error: Error) =>
+          process.stderr.write(`lifecycle: ${owner}: kazi handoff record: ${error.message}\n`),
+        );
       return json(res, 200, { url: link.url, expires_at: link.expires_at });
     } catch (error) {
       process.stderr.write(`lifecycle: ${owner}: kazi handoff: ${(error as Error).message}\n`);
@@ -1476,32 +1500,6 @@ export class Lifecycle {
     }
   }
 
-  /** App Store Server Notifications V2: {signedPayload}. */
-  async #appleRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
-    const apple = this.#o.apple;
-    let body: { signedPayload?: unknown };
-    try {
-      body = JSON.parse(await readBody(req, 256 * 1024));
-    } catch {
-      return json(res, 400, { error: 'body must be JSON: {signedPayload}' });
-    }
-    if (!apple) return json(res, 503, { error: 'App Store purchases are off on this server' });
-    const signed = typeof body.signedPayload === 'string' ? body.signedPayload : '';
-    if (!signed) return json(res, 400, { error: 'signedPayload is required' });
-    try {
-      process.stderr.write(`apple notifications: ${await apple.notification(signed)}\n`);
-      return json(res, 200, { received: true });
-    } catch (error) {
-      if (error instanceof AppleRejected) {
-        process.stderr.write(`apple notifications: rejected: ${error.message}\n`);
-        return json(res, 400, { error: error.message });
-      }
-      process.stderr.write(`apple notifications: ${(error as Error).message}\n`);
-      // Apple sends it again later.
-      return json(res, 500, { error: 'not handled' });
-    }
-  }
-
   async #workos(path: string, init: { method?: string; body?: unknown } = {}) {
     const res = await this.#workosCall(path, init.method, init.body);
     if (!res.ok) throw new Error(`WorkOS ${path.split('?')[0]}: ${res.status}`);
@@ -1589,6 +1587,24 @@ export const NOTICES = defineCollection<{ at: string }>({
   db: { ttlMs: NOTICE_TTL_MS },
 });
 
+/**
+ * Each one-time link into Kazi the site asked for, and why (sign-up, clean-copy): the two ways an
+ * account reaches Kazi from us, told apart in the report, and a clean copy's job_id to find its
+ * release (via kazi) by.
+ */
+export const KAZI_HANDOFFS = defineCollection<{
+  at: string;
+  reason: string;
+  share_code: string;
+  job_id?: string;
+  via?: string;
+}>({
+  name: 'kazi_handoffs',
+  scope: 'owner',
+  fs: { dir: 'kazi-handoffs' },
+  db: { ttlMs: NOTICE_TTL_MS },
+});
+
 /** A partner's user and the account its key is for, by the user id's SHA-256, per partner. */
 export const PARTNER_LINKS = defineCollection<{ email?: string; owner?: string }>({
   name: 'partners',
@@ -1623,6 +1639,12 @@ async function partnerUser(
     return { error: 'email must be an email address' };
   if (!sub || sub.length > 200) return { error: 'sub must be the user id' };
   return { email, sub };
+}
+
+/** A hand-off's arguments for the share's call: a JSON object, at most 2000 characters (Kazi's cap). */
+function handoffArguments(value: unknown): Record<string, unknown> | undefined {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return undefined;
+  return JSON.stringify(value).length <= 2000 ? (value as Record<string, unknown>) : undefined;
 }
 
 const sha256 = (value: string) => createHash('sha256').update(value).digest('hex');

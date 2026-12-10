@@ -58,7 +58,7 @@ export const EDITING_PAINS: Pain[] = [
     pain: 'Zooms, punch-ins and motion graphics',
     answer:
       'Keyframed pushes, pans and punch-ins on any clip, and animated graphics drawn from HTML with transparency.',
-    tools: ['clip.set_animation', 'clip.set_transform', 'create.motion', 'transition.add'],
+    tools: ['clip.set_transform', 'create.motion', 'transition.add'],
   },
   {
     pain: 'Stitching AI-generated clips into a film',
@@ -90,7 +90,7 @@ export const AGENT_PAINS: Pain[] = [
     pain: 'Made-up timecodes and durations',
     answer:
       'Every edit says exactly where each changed clip now sits, so the agent reads positions instead of guessing them.',
-    tools: ['timeline.get', 'timeline.diff'],
+    tools: ['timeline.get'],
   },
   {
     pain: 'A black box you can’t adjust',

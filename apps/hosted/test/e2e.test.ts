@@ -1207,9 +1207,14 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       expect(r).toBeLessThan(165);
       expect(g).toBeGreaterThan(90);
       expect(g).toBeLessThan(165);
-      const faded = await withEdit('clip.set_animation', {
+      const faded = await withEdit('clip.set_transform', {
         clip_id: 'c4',
-        in: { name: 'fade', duration_seconds: 0.4 },
+        opacity: {
+          keyframes: [
+            { at_seconds: 0, value: 0 },
+            { at_seconds: 0.4, value: 1 },
+          ],
+        },
       });
       expect(await look(faded, 0, [[640, 360]])).toEqual(['green']);
       expect(await look(faded, 20, [[640, 360]])).toEqual(['red']);
@@ -1609,7 +1614,7 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
         timeline_id: base,
         preview: 'none',
         ops: [
-          { tool: 'clip.remove', args: { clip_id: 'c4' } },
+          { tool: 'range.lift', args: { start_seconds: 0, end_seconds: 2, track_ids: ['t2'] } },
           {
             tool: 'clip.add',
             args: { track_id: 't2', nested_timeline_id: inner.timeline_id, at_seconds: 0 },
@@ -1897,11 +1902,13 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       expect(seen[5]).toBeGreaterThan(95);
     }, 120_000);
 
-    it('holds a freeze frame and carries on after it', async () => {
+    it('holds a frame at rate 0 for the rest of the clip', async () => {
       const frozen = await withClip([
-        { tool: 'clip.freeze', args: { clip_id: 'c4', at_seconds: 1.2, duration_seconds: 0.4 } },
+        { tool: 'clip.unlink', args: { clip_id: 'c4' } },
+        { tool: 'clip.split', args: { clip_id: 'c4', at_seconds: 1.2 } },
+        { tool: 'clip.set_speed', args: { clip_id: { $ref: 'ops[2].clip_id' }, rate: 0 } },
       ]);
-      expect(await sourceFrames(frozen, [29, 30, 39, 40, 41])).toEqual([29, 30, 30, 30, 31]);
+      expect(await sourceFrames(frozen, [29, 30, 39, 40])).toEqual([29, 30, 30, 30]);
     }, 60_000);
 
     it('keeps pitch when sped up unless told not to', async () => {
@@ -2944,9 +2951,22 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       expect(JSON.stringify(refused.structured)).toMatch(/media clip/);
     }, 300_000);
 
-    it('fades in', async () => {
+    it('fades in from silence with gain keyframes', async () => {
       const faded = await exportPcm(
-        await tone([{ tool: 'audio.fade', args: { clip_id: 'c6', fade_in_seconds: 1 } }]),
+        await tone([
+          {
+            tool: 'audio.set_gain',
+            args: {
+              clip_id: 'c6',
+              gain_db: {
+                keyframes: [
+                  { at_seconds: 0, value: -100 },
+                  { at_seconds: 1, value: 0 },
+                ],
+              },
+            },
+          },
+        ]),
       );
       expect(rms(faded.left, 0, 0.2)).toBeLessThan(rms(faded.left, 1.5, 2.5) * 0.35);
     }, 120_000);
@@ -3332,40 +3352,39 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       ids.green = (await importMedia({ path: join(m, 'green.png') })).media_id;
     }, 120_000);
 
-    it('makes solid and gradient mattes, once per recipe', async () => {
+    it('makes a picture from HTML once per recipe, usable once its job completes', async () => {
+      const page = (background: string, width: number, height: number) => ({
+        html: `<body style="margin:0"><div style="width:${width}px;height:${height}px;background:${background}"></div></body>`,
+        width,
+        height,
+      });
       // Made media works in edits once its job completes, not while it processes, as an import's does.
-      const fresh = await made('create.matte', { color: '#123456', width: 64, height: 64 });
+      const fresh = await made('create.still', page('#123456', 64, 64));
       const hint = String((fresh.started as { hint?: string }).hint);
       expect(hint).not.toContain('reports processing');
-      const gradient = { from: '#000000', to: '#ffffff', angle: 90 };
-      const first = await create('create.matte', { gradient, width: 1280, height: 720 });
+      const gradient = page('linear-gradient(90deg, #000000, #ffffff)', 1280, 720);
+      const first = await create('create.still', gradient);
       expect(first).toMatchObject({ kind: 'image', width: 1280, height: 720, status: 'ready' });
-      expect(first.origin).toMatchObject({ from: 'created', tool: 'create.matte' });
+      expect(first.origin).toMatchObject({ from: 'created', tool: 'create.still' });
       expect((first.origin as { recipe: string }).recipe).toMatch(/^[0-9a-f]{40}$/);
-      expect((first.origin as { media_ids?: string[] }).media_ids).toBeUndefined();
       // Left to right: black at the left edge, white at the right.
       const frame = await over(first.media_id, 0);
       const [left, right] = await Promise.all([pixel(frame, 4, 360), pixel(frame, 1275, 360)]);
       expect(left[0]).toBeLessThan(20);
       expect(right[0]).toBeGreaterThan(235);
-      const mid = await pixel(frame, 640, 360);
-      expect(mid[0]).toBeGreaterThan(100);
-      expect(mid[0]).toBeLessThan(156);
 
-      const again = await made('create.matte', { gradient, width: 1280, height: 720 });
+      const again = await made('create.still', gradient);
       expect(again.started.media_id).toBe(first.media_id);
       expect(again.done.status).toBe('completed');
-
-      const half = await create('create.matte', { color: '#0000ff80', width: 320, height: 180 });
-      expect(half).toMatchObject({ kind: 'image', width: 320, height: 180 });
-      const bad = await call(client, 'create.matte', { width: 320, height: 180 });
-      expect(bad.isError).toBe(true);
-      // Four jobs and a rendered frame: 2.2 s and 3.2 s in the image's earlier runs, then 5.0 s.
     }, 60_000);
 
     it('deletes a media for good: its room comes back and timelines using it stop rendering', async () => {
-      const spec = { color: '#ff00ff', width: 640, height: 360 };
-      const matte = await create('create.matte', spec);
+      const spec = {
+        html: '<body style="margin:0;background:#ff00ff"></body>',
+        width: 640,
+        height: 360,
+      };
+      const matte = await create('create.still', spec);
       const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {
         name: 'delete',
         sequence: { width: 1280, height: 720, fps: { num: 25, den: 1 } },
@@ -3387,8 +3406,6 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
           'media.list',
           {},
         );
-      // Search indexes are built in the background and count as storage: measure once they're in.
-      await env.runtime.indexer.idle();
       const before = await listed();
       expect(before.media.map((m) => m.media_id)).toContain(matte.media_id);
 
@@ -3441,7 +3458,7 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       expect(exported.structured.code).toBe('media_offline');
 
       // The same recipe makes a new media, and swapping it in renders again.
-      const remade = await create('create.matte', spec);
+      const remade = await create('create.still', spec);
       expect(remade.media_id).not.toBe(matte.media_id);
       const swapped = await ok<{ timeline_id: string }>(client, 'clip.replace', {
         timeline_id: placed.timeline_id,
@@ -5469,63 +5486,6 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
         }
       }
     }, 300_000);
-
-    it('media.search indexes media as it imports and judges only the keyframes', async () => {
-      // Twelve seconds of test pattern, three of black, twelve of test pattern.
-      await ff([
-        '-f',
-        'lavfi',
-        '-i',
-        'testsrc2=size=640x360:rate=25:duration=12',
-        '-f',
-        'lavfi',
-        '-i',
-        'color=c=black:size=640x360:rate=25:duration=3',
-        '-f',
-        'lavfi',
-        '-i',
-        'testsrc2=size=640x360:rate=25:duration=12',
-        '-filter_complex',
-        '[0:v][1:v][2:v]concat=n=3:v=1:a=0',
-        '-pix_fmt',
-        'yuv420p',
-        join(env.mediaDir, 'search.mp4'),
-      ]);
-      const media = await importMedia({ path: join(env.mediaDir, 'search.mp4') });
-      const c = await keyed(KEY);
-      type Found = {
-        searched: boolean;
-        estimate: { judgments: number };
-        matches: Record<
-          string,
-          Array<{ media_id: string; start_seconds: number; end_seconds: number }>
-        >;
-        judged: string[];
-        skipped: Array<{ media_id: string; reason: string }>;
-      };
-      const search = async () => {
-        const started = await ok<{ job_id: string; result?: Found }>(c, 'media.search', {
-          looks: { black: 'the picture is black' },
-          media_ids: [media.media_id],
-        });
-        if (started.result) return started.result;
-        return ((await waitJob(started.job_id)) as { result: Found }).result;
-      };
-      // The index is built after the import, in the background: until then the media is skipped.
-      let found = await search();
-      for (let i = 0; i < 120 && found.skipped.some((s) => s.reason === 'indexing'); i++) {
-        await new Promise((r) => setTimeout(r, 500));
-        found = await search();
-      }
-      expect(found.skipped).toEqual([]);
-      expect(found.judged).toEqual([media.media_id]);
-      // Keyframes where the picture changes and at least every 10 s: far fewer than 27 frames.
-      expect(found.estimate.judgments).toBeGreaterThanOrEqual(4);
-      expect(found.estimate.judgments).toBeLessThan(14);
-      expect(found.matches.black).toEqual([
-        expect.objectContaining({ media_id: media.media_id, start_seconds: 12, end_seconds: 15 }),
-      ]);
-    }, 180_000);
   });
 
   it('refuses crafted media', async () => {
@@ -5743,10 +5703,10 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       const clip = view.tracks[0]?.clips[i % 20];
       if (!clip) throw new Error('no clip');
       let started = Date.now();
-      const moved = await call(client, 'clip.set_enabled', {
+      const moved = await call(client, 'clip.set_transform', {
         timeline_id: t,
         clip_id: clip.id,
-        enabled: i % 2 === 0,
+        opacity: i % 2 === 0 ? 1 : 0.5,
         preview: 'inline',
       });
       stills.push(Date.now() - started);
@@ -5852,10 +5812,15 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
         JSON.stringify(moved.structured),
       ).toBe(true);
       started = Date.now();
-      const animated = await call(client, 'clip.set_animation', {
+      const animated = await call(client, 'clip.set_transform', {
         timeline_id: moved.structured.timeline_id,
         clip_id: clipId,
-        in: { name: 'pop', duration_seconds: 0.24 },
+        scale: {
+          keyframes: [
+            { at_seconds: 0, value: 0 },
+            { at_seconds: 0.24, value: 1, ease: 'back_out' },
+          ],
+        },
         preview: 'inline',
       });
       strips.push(Date.now() - started);

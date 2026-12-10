@@ -23,7 +23,6 @@ export const LINES: Record<string, Line> = {
     group: 'cut',
     say: 'Put a video, sound, picture or a run of spoken words on the timeline.',
   },
-  'clip.remove': { group: 'cut', say: 'Take a clip out, closing the gap or leaving it.' },
   'clip.move': { group: 'cut', say: 'Move a clip to another time or track.' },
   'clip.trim': {
     group: 'cut',
@@ -35,20 +34,9 @@ export const LINES: Record<string, Line> = {
     say: 'Make clips move, trim and split together, like picture and its sound.',
   },
   'clip.unlink': { group: 'cut', say: 'Let linked clips move on their own again.' },
-  'clip.set_enabled': { group: 'cut', say: 'Turn a clip off without removing it.' },
   'clip.set_speed': {
     group: 'cut',
-    say: 'Speed up, slow down, ramp or reverse a clip, keeping the pitch.',
-  },
-  'clip.freeze': { group: 'cut', say: 'Hold one frame as a freeze frame.' },
-  'clip.roll': { group: 'cut', say: 'Move the cut between two clips (a roll edit).' },
-  'clip.slip': {
-    group: 'cut',
-    say: 'Show an earlier or later part of a clip in the same spot (a slip edit).',
-  },
-  'clip.slide': {
-    group: 'cut',
-    say: 'Move a clip between its neighbours, which give and take the time (a slide edit).',
+    say: 'Speed up, slow down, ramp, reverse or freeze a clip, keeping the pitch.',
   },
   'clip.replace': {
     group: 'cut',
@@ -86,7 +74,6 @@ export const LINES: Record<string, Line> = {
     say: 'Set a clip’s volume, or ride it up and down with keyframes.',
   },
   'audio.set_pan': { group: 'audio', say: 'Place a sound left or right.' },
-  'audio.fade': { group: 'audio', say: 'Fade a sound in or out.' },
   'audio.set_master': { group: 'audio', say: 'Set the gain and peak limiter on the whole mix.' },
   'create.voiceover': {
     group: 'audio',
@@ -135,7 +122,6 @@ export const LINES: Record<string, Line> = {
     group: 'look',
     say: 'Add a dissolve, dip, wipe, slide, push, zoom, iris or spin at a cut.',
   },
-  'transition.set': { group: 'look', say: 'Change a transition’s kind or length.' },
   'transition.remove': { group: 'look', say: 'Turn a transition back into a hard cut.' },
   'clip.set_transform': {
     group: 'look',
@@ -149,10 +135,6 @@ export const LINES: Record<string, Line> = {
     group: 'look',
     say: 'Show only part of a clip through a shape, soft-edged or inverted.',
   },
-  'clip.set_animation': {
-    group: 'look',
-    say: 'Add an entrance, exit or looping animation such as pop or float.',
-  },
   // Create from nothing
   'create.motion': {
     group: 'create',
@@ -162,7 +144,6 @@ export const LINES: Record<string, Line> = {
     group: 'create',
     say: 'Turn an HTML page into a PNG: a title card, thumbnail or overlay.',
   },
-  'create.matte': { group: 'create', say: 'Make a solid colour or gradient background.' },
   'create.cutout': {
     group: 'create',
     say: 'Remove the background from a person, product or object.',
@@ -176,10 +157,6 @@ export const LINES: Record<string, Line> = {
   'media.analyze': {
     group: 'analyze',
     say: 'Read footage as data: transcript, beats, faces, tracking, silences, scenes, speech, loudness, sounds, a song’s key, the notes of a hummed tune, the moment each hit lands.',
-  },
-  'media.search': {
-    group: 'analyze',
-    say: 'Find moments across all your videos, photos and transcripts from plain words.',
   },
   'media.seek': {
     group: 'analyze',
@@ -199,7 +176,6 @@ export const LINES: Record<string, Line> = {
     say: 'Read the whole piece: its layers, instruments, notes and changes.',
   },
   'score.load': { group: 'music', say: 'Bring back a saved piece of music.' },
-  'score.diff': { group: 'music', say: 'Show what changed between two versions of a piece.' },
   'score.history': {
     group: 'music',
     say: 'List the edits that made this version of a piece, to step back to any of them.',
@@ -211,10 +187,6 @@ export const LINES: Record<string, Line> = {
   'score.set_meter': {
     group: 'music',
     say: 'Set the beats in a bar (4/4, 3/4, 6/8), from any bar on.',
-  },
-  'score.set_markers': {
-    group: 'music',
-    say: 'Mark moments in the music, such as where the picture cuts, by beat or by time.',
   },
   'score.add_part': {
     group: 'music',
@@ -286,15 +258,10 @@ export const LINES: Record<string, Line> = {
     group: 'review',
     say: 'See frames of the edit or a file, as a contact sheet or full-size stills.',
   },
-  'render.notes': {
-    group: 'review',
-    say: 'See the music’s notes as a picture, one colour per layer, with bars and beats.',
-  },
   'render.spectrogram': {
     group: 'review',
     say: 'See sound as a picture: notes by pitch, hits and hiss, with bar lines.',
   },
-  'timeline.diff': { group: 'review', say: 'Show what changed between two versions of the edit.' },
   'timeline.history': {
     group: 'review',
     say: 'List the edits that made this version, to step back to any of them.',

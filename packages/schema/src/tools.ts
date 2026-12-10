@@ -262,11 +262,6 @@ export const EditArgs = {
     mode: Mode,
     other_tracks: OtherTracks,
   }),
-  'clip.remove': z.object({
-    clip_id: z.string(),
-    ripple: z.boolean().default(false).describe('Close the gap by pulling later clips left'),
-    other_tracks: OtherTracks,
-  }),
   'clip.move': z.object({
     clip_id: z.string(),
     to_seconds: seconds.describe('New timeline start'),
@@ -295,10 +290,16 @@ export const EditArgs = {
   }),
   'clip.link': z.object({ clip_ids: z.array(z.string()).min(2) }),
   'clip.unlink': z.object({ clip_id: z.string() }),
-  'clip.set_enabled': z.object({ clip_id: z.string(), enabled: z.boolean() }),
   'clip.set_speed': z.object({
     clip_id: z.string(),
-    rate: z.number().min(0.05).max(100).optional().describe('Constant speed: 2 = twice as fast'),
+    rate: z
+      .number()
+      .min(0)
+      .max(100)
+      .optional()
+      .describe(
+        "Constant speed: 2 = twice as fast; 0 holds the clip's first frame for its length, silent (clip.trim sets how long)",
+      ),
     curve: z
       .array(
         z.object({
@@ -325,28 +326,6 @@ export const EditArgs = {
       .default(true)
       .describe('Move later clips as the clip gets longer or shorter'),
     other_tracks: OtherTracks,
-  }),
-  'clip.freeze': z.object({
-    clip_id: z.string(),
-    at_seconds: seconds.describe('Timeline seconds of the picture to hold'),
-    duration_seconds: length(36_000).describe('How long the hold lasts'),
-    other_tracks: OtherTracks,
-  }),
-  'clip.roll': z.object({
-    clip_id: z.string().describe('The clip before the cut'),
-    to_seconds: seconds.describe('New position of the cut'),
-  }),
-  'clip.slip': z.object({
-    clip_id: z.string(),
-    by_seconds: z
-      .number()
-      .min(-360_000)
-      .max(360_000)
-      .describe('Media seconds; positive shows later source'),
-  }),
-  'clip.slide': z.object({
-    clip_id: z.string(),
-    to_seconds: seconds.describe('Timeline seconds of its new start'),
   }),
   'clip.replace': z.object({
     clip_id: z.string(),
@@ -463,23 +442,12 @@ export const EditArgs = {
   'audio.set_gain': z.object({
     clip_id: z.string().describe('An audio clip, or a video clip whose linked audio to change'),
     gain_db: AnimatableValue.describe(
-      'dB, -60 to 24; 0 leaves it as it is. Keyframes make a ride: the first key holds backward to the clip start, so a ride that begins part-way down must also key its starting level at 0 s or the time before it is changed too. A key past the clip end is stored as given, with no clamp and no warning. Two keys on one frame are refused',
+      'dB, -100 (silence) to 24; 0 leaves it as it is. Keyframes make a ride, moving evenly in dB between keys (so a straight 0 to -100 ramp is near silent well before its end): the first key holds backward to the clip start, so a ride that begins part-way down must also key its starting level at 0 s or the time before it is changed too. A key past the clip end is stored as given, with no clamp and no warning. Two keys on one frame are refused',
     ),
   }),
   'audio.set_pan': z.object({
     clip_id: z.string(),
     pan: z.number().min(-1).max(1).nullable().describe('-1 left, 0 centre, 1 right; null resets'),
-  }),
-  'audio.fade': z.object({
-    clip_id: z.string(),
-    fade_in_seconds: length(36_000)
-      .nullable()
-      .optional()
-      .describe('Length of the fade from silence at the clip start; null removes it'),
-    fade_out_seconds: length(36_000)
-      .nullable()
-      .optional()
-      .describe('Length of the fade to silence at the clip end; null removes it'),
   }),
   'audio.set_master': z.object({
     gain_db: z.number().min(-60).max(40).nullable().optional(),
@@ -520,7 +488,9 @@ export const EditArgs = {
   }),
   'transition.add': z.object({
     clip_id: z.string().describe('The clip before the cut; the clip after it must touch it'),
-    kind: TransitionKind.describe('video://catalog/transitions; crossfade on audio tracks'),
+    kind: TransitionKind.describe(
+      'video://catalog/transitions: dissolve crosses the picture (and its linked sound); crossfade is sound only',
+    ),
     duration_seconds: length(600).describe('At least two frames'),
     mode: z
       .enum(['overlap', 'handles'])
@@ -535,11 +505,6 @@ export const EditArgs = {
         "overlap only: what the other tracks do. stay: they don't move, so what sits after the cut there plays later against the picture (the result warns which clips); extract: the same span comes out of them too, like range.extract, so everything stays in sync",
       ),
   }),
-  'transition.set': z.object({
-    transition_id: z.string(),
-    kind: TransitionKind.optional(),
-    duration_seconds: length(600).optional().describe('At least two frames'),
-  }),
   'transition.remove': z.object({ transition_id: z.string() }),
   'clip.set_transform': TransformArgs.extend({ clip_id: z.string() }),
   'clip.set_blend': z.object({ clip_id: z.string(), mode: BlendMode }),
@@ -547,32 +512,36 @@ export const EditArgs = {
     clip_id: z.string(),
     mask: MaskArgs.nullable().describe('null removes the mask'),
   }),
-  'clip.set_animation': z.object({
-    clip_id: z.string(),
-    in: InOut.nullable().optional().describe('Entrance, from the clip start'),
-    out: InOut.nullable().optional().describe('Exit, ending at the clip end'),
-    loop: z
-      .object({
-        name: LoopAnimation,
-        period_seconds: length(3_600).optional().describe('Seconds one repeat takes'),
-        strength: z.number().min(0).max(5).default(1),
-        start_seconds: clipSeconds
-          .optional()
-          .describe(
-            'Seconds from the clip start where it begins, its first repeat starting there; like keyframes it stays on that moment of the source through trims and splits. Default the clip start',
-          ),
-        end_seconds: clipSeconds
-          .optional()
-          .describe(
-            'Seconds from the clip start it stops before, back at rest. Default the clip end',
-          ),
-      })
-      .nullable()
-      .optional()
-      .describe('Repeats over the clip, or over start_seconds to end_seconds of it'),
-  }),
 } as const;
 export type EditTool = keyof typeof EditArgs;
+
+/** Entrance, exit and loop presets older timelines carry; timeline.load keeps them, no tool sets them. */
+export const AnimationSettings = z.object({
+  clip_id: z.string(),
+  in: InOut.nullable().optional().describe('Entrance, from the clip start'),
+  out: InOut.nullable().optional().describe('Exit, ending at the clip end'),
+  loop: z
+    .object({
+      name: LoopAnimation,
+      period_seconds: length(3_600).optional().describe('Seconds one repeat takes'),
+      strength: z.number().min(0).max(5).default(1),
+      start_seconds: clipSeconds
+        .optional()
+        .describe(
+          'Seconds from the clip start where it begins, its first repeat starting there; like keyframes it stays on that moment of the source through trims and splits. Default the clip start',
+        ),
+      end_seconds: clipSeconds
+        .optional()
+        .describe(
+          'Seconds from the clip start it stops before, back at rest. Default the clip end',
+        ),
+    })
+    .nullable()
+    .optional()
+    .describe('Repeats over the clip, or over start_seconds to end_seconds of it'),
+});
+export type AnimationArgs = z.infer<typeof AnimationSettings>;
+
 export const EDIT_TOOLS = Object.keys(EditArgs) as EditTool[];
 export type EditArgsOf<T extends EditTool> = z.infer<(typeof EditArgs)[T]>;
 
@@ -616,7 +585,7 @@ export const EditResult = z.object({
 });
 export type EditResult = z.infer<typeof EditResult>;
 
-/** clip.set_transform, set_mask and set_animation (and edit.batch): with where clips now show. */
+/** clip.set_transform and set_mask (and edit.batch): with where clips now show. */
 export const PlacingEditResult = EditResult.extend({
   placements: z
     .array(ClipPlacementSchema)
@@ -692,8 +661,6 @@ export const TimelineHistoryResult = z.object({
   ),
   truncated: z.boolean(),
 });
-export const TimelineDiffInput = z.object({ from: TimelineId, to: TimelineId });
-export const TimelineDiffResult = z.object({ changed: z.array(Change) });
 
 // Media
 /** Limits that protect the server. */
@@ -1445,15 +1412,6 @@ export const MediaInfo = z.object({
     .optional()
     .describe('The extension its format takes (.png, .mp4), from the file itself, not its name'),
   mime_type: z.string().optional().describe('Its MIME type, likewise'),
-  probe: z
-    .object({
-      format: z.record(z.string(), z.unknown()),
-      streams: z.array(z.record(z.string(), z.unknown())),
-    })
-    .optional()
-    .describe(
-      'media.get: everything FFprobe read from the file, as it gives it: the format and every stream (codec, pix_fmt, color_space, color_primaries, color_transfer, color_range, bit depth, sample rate, channel layout, tags, side data). Not for fonts and LUTs',
-    ),
   font_family: z
     .string()
     .optional()
@@ -1520,6 +1478,28 @@ export const MediaInfo = z.object({
     .describe(
       'Summaries of media.analyze results (counts, not data); include puts each in full at the top level',
     ),
+  warnings: z
+    .array(z.string())
+    .optional()
+    .describe(
+      'create.motion and create.still: what went wrong in the page as it rendered (uncaught errors, console errors, files blocked or not found, tags never closed). It rendered anyway',
+    ),
+  error: ToolError.optional(),
+});
+export type MediaInfo = z.infer<typeof MediaInfo>;
+
+/** media.get: the media, with everything the probe read and the analyses include asks for in full. */
+export const MediaGetResult = MediaInfo.extend({
+  ...MarkNoteFields,
+  probe: z
+    .object({
+      format: z.record(z.string(), z.unknown()),
+      streams: z.array(z.record(z.string(), z.unknown())),
+    })
+    .optional()
+    .describe(
+      'media.get: everything FFprobe read from the file, as it gives it: the format and every stream (codec, pix_fmt, color_space, color_primaries, color_transfer, color_range, bit depth, sample rate, channel layout, tags, side data). Not for fonts and LUTs',
+    ),
   transcript: Transcript.optional().describe(
     'With include ["transcript"]: every word as {text, start_seconds, end_seconds, confidence}',
   ),
@@ -1538,12 +1518,6 @@ export const MediaInfo = z.object({
   sounds: SoundsAnalysis.optional().describe(
     'With include ["sounds"]: the latest media.analyze sounds run, every probability included',
   ),
-  warnings: z
-    .array(z.string())
-    .optional()
-    .describe(
-      'create.motion and create.still: what went wrong in the page as it rendered (uncaught errors, console errors, files blocked or not found, tags never closed). It rendered anyway',
-    ),
   job: z
     .object({
       job_id: JobId,
@@ -1556,13 +1530,7 @@ export const MediaInfo = z.object({
     })
     .optional()
     .describe('media.get, while importing or being made: the job doing it'),
-  error: ToolError.optional(),
-});
-export type MediaInfo = z.infer<typeof MediaInfo>;
 
-/** media.get: the media, with the measured analyses include asks for in full. */
-export const MediaGetResult = MediaInfo.extend({
-  ...MarkNoteFields,
   speakers: SpeakersAnalysis.optional(),
   voice: VoiceAnalysis.optional(),
   colour: ColourAnalysis.optional(),
@@ -2242,25 +2210,6 @@ export const CreateStemsResult = z.object({
     .record(z.string(), MediaInfo)
     .describe('Per stem asked for: the new audio media (32-bit float WAV, 44.1 kHz stereo)'),
 });
-
-export const CreateMatteInput = z
-  .object({
-    color: Colour.optional().describe('A solid colour'),
-    gradient: z
-      .object({
-        from: Colour,
-        to: Colour,
-        angle: z.number().min(0).max(360).default(180).describe('Degrees; 180 runs top to bottom'),
-        kind: z.enum(['linear', 'radial']).default('linear'),
-      })
-      .optional(),
-    width: size(1920),
-    height: size(1080),
-    ...createCommon,
-  })
-  .refine((m) => Boolean(m.color) !== Boolean(m.gradient), {
-    message: 'Give either color or gradient',
-  });
 
 // Jobs
 export const JobStatus = z.enum(['working', 'completed', 'failed', 'cancelled']);

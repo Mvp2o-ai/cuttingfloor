@@ -37,12 +37,6 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'never',
   },
   {
-    name: 'timeline.diff',
-    title: 'Diff timelines',
-    readOnly: true,
-    longRunning: 'never',
-  },
-  {
     name: 'timeline.set_sequence',
     title: 'Set sequence',
     readOnly: false,
@@ -69,12 +63,6 @@ export const TOOLS: ToolEntry[] = [
   {
     name: 'clip.add',
     title: 'Add clip',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
-    name: 'clip.remove',
-    title: 'Remove clip',
     readOnly: false,
     longRunning: 'never',
   },
@@ -109,38 +97,8 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'never',
   },
   {
-    name: 'clip.set_enabled',
-    title: 'Enable/disable clip',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
     name: 'clip.set_speed',
     title: 'Set speed',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
-    name: 'clip.freeze',
-    title: 'Freeze frame',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
-    name: 'clip.roll',
-    title: 'Roll edit',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
-    name: 'clip.slip',
-    title: 'Slip edit',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
-    name: 'clip.slide',
-    title: 'Slide edit',
     readOnly: false,
     longRunning: 'never',
   },
@@ -193,12 +151,6 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'never',
   },
   {
-    name: 'audio.fade',
-    title: 'Fade audio',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
     name: 'audio.set_master',
     title: 'Set master',
     readOnly: false,
@@ -235,12 +187,6 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'never',
   },
   {
-    name: 'transition.set',
-    title: 'Set transition',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
     name: 'transition.remove',
     title: 'Remove transition',
     readOnly: false,
@@ -261,12 +207,6 @@ export const TOOLS: ToolEntry[] = [
   {
     name: 'clip.set_mask',
     title: 'Set mask',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
-    name: 'clip.set_animation',
-    title: 'Set animation',
     readOnly: false,
     longRunning: 'never',
   },
@@ -301,12 +241,6 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'never',
   },
   {
-    name: 'score.diff',
-    title: 'Diff scores',
-    readOnly: true,
-    longRunning: 'never',
-  },
-  {
     name: 'score.set_tempo',
     title: 'Set score tempo',
     readOnly: false,
@@ -315,12 +249,6 @@ export const TOOLS: ToolEntry[] = [
   {
     name: 'score.set_meter',
     title: 'Set score meter',
-    readOnly: false,
-    longRunning: 'never',
-  },
-  {
-    name: 'score.set_markers',
-    title: 'Set score markers',
     readOnly: false,
     longRunning: 'never',
   },
@@ -505,12 +433,6 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'always',
   },
   {
-    name: 'media.search',
-    title: 'Search media by natural language',
-    readOnly: false,
-    longRunning: 'always',
-  },
-  {
     name: 'media.listen',
     title: 'Find sounds in media by description',
     readOnly: false,
@@ -553,12 +475,6 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'always',
   },
   {
-    name: 'create.matte',
-    title: 'Create a matte',
-    readOnly: false,
-    longRunning: 'always',
-  },
-  {
     name: 'create.voiceover',
     title: 'Create a voiceover',
     readOnly: false,
@@ -597,7 +513,7 @@ export const TOOLS: ToolEntry[] = [
   {
     name: 'render.frames',
     title: 'Render frames',
-    readOnly: true,
+    readOnly: false,
     longRunning: 'never',
   },
   {
@@ -633,13 +549,7 @@ export const TOOLS: ToolEntry[] = [
   {
     name: 'render.spectrogram',
     title: 'Render spectrogram',
-    readOnly: true,
-    longRunning: 'never',
-  },
-  {
-    name: 'render.notes',
-    title: 'Render notes',
-    readOnly: true,
+    readOnly: false,
     longRunning: 'never',
   },
   {
@@ -788,18 +698,5 @@ export const MASK_SHAPES = [
   'polygon',
   'matte',
 ];
-export const ANIMATIONS = [
-  'fade',
-  'zoom_in',
-  'zoom_out',
-  'slide_left',
-  'slide_right',
-  'slide_up',
-  'slide_down',
-  'pop',
-  'spin',
-  'drop',
-];
-export const LOOPS = ['pulse', 'sway', 'shake', 'float', 'spin', 'flicker'];
 export const TEXT_REVEALS = ['none', 'typewriter', 'word_fade', 'word_pop'];
 export const HIGHLIGHTS = ['none', 'fill', 'word', 'karaoke', 'pop'];

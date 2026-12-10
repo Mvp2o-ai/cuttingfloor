@@ -80,12 +80,12 @@ export interface MediaRecord {
   analysis: MediaInfo['analysis'];
   /** media.analyze results, kept with the media. */
   analyses?: {
-    transcript?: NonNullable<MediaInfo['transcript']>;
-    beats?: NonNullable<MediaInfo['beats']>;
-    faces?: NonNullable<MediaInfo['faces']>;
-    look?: NonNullable<MediaInfo['look']>;
-    speech?: NonNullable<MediaInfo['speech']>;
-    sounds?: NonNullable<MediaInfo['sounds']>;
+    transcript?: NonNullable<MediaGetResult['transcript']>;
+    beats?: NonNullable<MediaGetResult['beats']>;
+    faces?: NonNullable<MediaGetResult['faces']>;
+    look?: NonNullable<MediaGetResult['look']>;
+    speech?: NonNullable<MediaGetResult['speech']>;
+    sounds?: NonNullable<MediaGetResult['sounds']>;
     speakers?: NonNullable<MediaGetResult['speakers']>;
     voice?: NonNullable<MediaGetResult['voice']>;
     colour?: NonNullable<MediaGetResult['colour']>;
@@ -100,7 +100,7 @@ export interface MediaRecord {
   updated_at: string;
 }
 
-type LookRun = NonNullable<MediaInfo['look']>['runs'][number];
+type LookRun = NonNullable<MediaGetResult['look']>['runs'][number];
 
 /** The analyses kept with a media, one file each (look: one per run). */
 export type StoredAnalysis = (typeof ANALYSES)[number];
@@ -118,8 +118,6 @@ export interface MediaConfig {
   hostFolders?: Record<string, string>;
   /** Hosted: the account page's file drop, named in hints for the user's own files. */
   uploadPage?: string;
-  /** Told of each media as it becomes ready (imported, created or shared), never awaited. */
-  onReady?: (owner: string, record: MediaRecord) => void;
   /**
    * Ready media another account holds that an import of these bytes may share (files and
    * analyses), when the owner has none of its own. The caller decides which bytes qualify.
@@ -334,14 +332,6 @@ export class MediaLibrary {
 
   async deleteDerived(owner: string, id: string, ...name: string[]): Promise<void> {
     await this.#ws.blobs.delete(this.#ws.blobs.keys.derived(owner, this.#id(id), ...name));
-  }
-
-  /**
-   * Where media.search's index of the media's picture is kept on the filesystem store (tests
-   * read it); the server takes it from `derivedDir(owner, id, 'search')`.
-   */
-  searchDir(owner: string, id: string): string {
-    return join(this.dir(owner, id), 'search');
   }
 
   /**
@@ -843,7 +833,6 @@ export class MediaLibrary {
       record.status = 'ready';
       await this.save(owner, record);
       progress(1, 'ready');
-      this.config.onReady?.(owner, record);
       return record;
     } catch (error) {
       await this.fail(owner, record, error);
@@ -916,18 +905,10 @@ export class MediaLibrary {
         // One analysis that can't be read is left behind; the rest come along.
       }
     }
-    // Its search index too, when known has one: the same picture indexes the same.
-    const search = `${blobs.keys.derived(from, known.media_id, 'search')}/`;
-    for (const { key } of await blobs.list(search)) {
-      const name = key.slice(search.length);
-      if (name.endsWith('.part') || name.includes('/')) continue;
-      await blobs.share(key, blobs.keys.derived(owner, record.media_id, 'search', name));
-    }
     record.status = 'ready';
     await this.save(owner, record);
     await this.#index(owner).put(record.fingerprint as string, { media_id: record.media_id });
     progress(1, 'ready');
-    this.config.onReady?.(owner, record);
     return record;
   }
 
@@ -1277,9 +1258,9 @@ function streamSeconds(p: Probe, type: 'video' | 'audio'): number | null {
 
 /** A transcript whose words carry the speaker whose turns overlap each most. */
 function withSpeakers(
-  transcript: NonNullable<MediaInfo['transcript']>,
+  transcript: NonNullable<MediaGetResult['transcript']>,
   speakers: NonNullable<MediaGetResult['speakers']>,
-): NonNullable<MediaInfo['transcript']> {
+): NonNullable<MediaGetResult['transcript']> {
   const who = wordSpeakers(transcript.words, speakers.turns);
   return {
     ...transcript,

@@ -1,5 +1,59 @@
 # cuttingfloor
 
+## 0.92.2
+
+### Patch Changes
+
+- 82982ab: A piano-roll skill draws a score's notes from score.get with create.still. edit.batch says each op takes its tool's own args, and transition.add says dissolve crosses the picture while crossfade is sound only.
+
+## 0.92.1
+
+### Patch Changes
+
+- bdf125d: The QA skill no longer names clip.roll, and audio.set_gain says its keyframes move evenly in dB, so a straight ramp to -100 is near silent well before its end.
+
+## 0.92.0
+
+### Minor Changes
+
+- 20ba242: A smaller tool list. Long-running tools' results (media.import, create.\*, score.render) no longer promise the probe, transcript, beats, faces, look, speech and sounds that only media.get include returns; the results themselves are unchanged. create.matte (create.still paints a solid or gradient background), media.search, timeline.diff, score.diff, score.set_markers and render.notes are gone; the editor view works out the last edit's changes itself. Scores that carry markers keep them.
+
+## 0.91.0
+
+### Minor Changes
+
+- 7081dd0: Fewer editing tools, each one granular. clip.remove, clip.roll, clip.slip, clip.slide, clip.freeze, clip.set_enabled, clip.set_animation, audio.fade and transition.set are gone: range.lift/extract, clip.trim, clip.set_speed, clip.set_transform keyframes, audio.set_gain keyframes and transition.add do the same. clip.set_speed takes rate 0 to hold a frame, and audio.set_gain goes down to -100 dB (silence). Timelines that already carry fades, animation presets, disabled clips or freeze frames load and render as before.
+
+## 0.90.3
+
+### Patch Changes
+
+- d76d130: render.frames, render.spectrogram and render.notes are no longer marked read-only: each keeps its image for a download link.
+
+## 0.90.2
+
+### Patch Changes
+
+- 448c7e1: "Or get it with Kazi" opens Kazi on the video itself (its clean-copy share), and says Kazi accounts start with 25 free credits.
+
+## 0.90.1
+
+### Patch Changes
+
+- 87f45d9: The "Or get it with Kazi" link signs a signed-out visitor in first instead of failing.
+
+## 0.90.0
+
+### Minor Changes
+
+- 51d5a54: A watermarked file's pages (its watch page, the "more credits needed" page and the release page) offer a second way to the clean copy: Kazi, signed in with the same email, where the videos already are and the clean copy uses Kazi credits. The link goes through the site's sign-in, so a shared link opens Kazi for nobody but the owner.
+
+## 0.89.0
+
+### Minor Changes
+
+- 11f5cbe: Removes the old Cutting Floor AI app's credit routes (`POST /v1/credits.get`, `/v1/credits.apple`) and App Store Server Notifications (`/apple/notifications`): the app now buys and spends credits through Kazi. Earlier App Store entries stay in the ledger as history.
+
 ## 0.88.2
 
 ### Patch Changes

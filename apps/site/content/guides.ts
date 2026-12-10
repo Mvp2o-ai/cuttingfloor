@@ -987,7 +987,7 @@ export const GUIDES: Guide[] = [
       },
       {
         title: 'Map each button to one tool',
-        body: 'Split is clip.split, trim is clip.trim, a caption is caption.add, a fade is audio.fade, speed is clip.set_speed, and edit.batch applies many edits in one call. Each returns a new timeline_id: undo and redo move between ids, and timeline.history lists them.',
+        body: 'Split is clip.split, trim is clip.trim, a caption is caption.add, a fade is audio.set_gain keyframes, speed is clip.set_speed, and edit.batch applies many edits in one call. Each returns a new timeline_id: undo and redo move between ids, and timeline.history lists them.',
       },
       {
         title: 'Draw the timeline and the preview',
@@ -1007,7 +1007,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: 'How does undo work?',
-        a: 'Timelines never change: every edit returns a new timeline_id and the old ones stay valid, so undo is showing the previous id and redo is the next. timeline.history lists the versions and timeline.diff says what changed between two.',
+        a: 'Timelines never change: every edit returns a new timeline_id and the old ones stay valid, so undo is showing the previous id and redo is the next. timeline.history lists the versions, and timeline.get of any two shows what changed between them.',
       },
       {
         q: 'Can an AI assistant in my editor make edits too?',

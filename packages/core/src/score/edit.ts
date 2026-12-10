@@ -91,7 +91,6 @@ export function applyScoreEdit<T extends ScoreEditTool>(
   } = {
     'score.set_tempo': setTempo,
     'score.set_meter': setMeter,
-    'score.set_markers': setMarkers,
     'score.add_part': addPart,
     'score.set_part': setPart,
     'score.remove_part': removePart,
@@ -530,19 +529,6 @@ function setMeter(doc: ScoreDoc, a: ScoreEditArgsOf<'score.set_meter'>): ScoreOu
   if (same >= 0) doc.meter[same] = change;
   else doc.meter.push(change);
   doc.meter.sort((x, y) => x.bar - y.bar);
-  return done();
-}
-
-function setMarkers(doc: ScoreDoc, a: ScoreEditArgsOf<'score.set_markers'>): ScoreOutcome {
-  doc.markers = a.markers.map((m, i) => {
-    if ((m.at_beats === undefined) === (m.at_seconds === undefined)) {
-      throw new CfError('bad_request', `markers[${i}]: give one of at_beats or at_seconds`);
-    }
-    const id = nextId(doc, 'k');
-    return m.at_beats !== undefined
-      ? { id, name: m.name, at_beats: m.at_beats }
-      : { id, name: m.name, at_seconds: m.at_seconds as number };
-  });
   return done();
 }
 

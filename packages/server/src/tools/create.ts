@@ -13,7 +13,6 @@ import {
   mediaInfo,
   notReady,
   type Probe,
-  renderMatte,
   SOUND_MODELS,
   speak,
   splitStems,
@@ -27,7 +26,6 @@ import {
   CfError,
   CreateCutoutInput,
   CreateLipsyncInput,
-  CreateMatteInput,
   CreateMotionInput,
   CreateStabilizedInput,
   CreateStemsInput,
@@ -119,7 +117,7 @@ export function mediaCreator(deps: ServerDeps) {
   const rt = deps.runtime;
   /** Shared flow: idempotency, the recipe cache, then a job that makes the file and imports it. */
   return async function create(
-    ctx: unknown,
+    _ctx: unknown,
     tool: string,
     args: { name?: string | undefined; idempotency_key?: string | undefined },
     recipe: unknown,
@@ -379,40 +377,6 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
         'sandbox',
         args.assets.map((a) => a.media_id),
       );
-    }),
-  );
-
-  server.registerTool(
-    'create.matte',
-    {
-      title: 'Create a matte',
-      description:
-        'A solid or gradient picture (PNG, any length on a timeline): backgrounds, slugs, colour washes with clip.set_blend. Gradients work like CSS: angle 180 runs top to bottom; radial reaches the corners; colours may carry alpha (#RRGGBBAA). Long-running like every create.* tool, but quick.',
-      inputSchema: CreateMatteInput,
-      outputSchema: withJob(MediaInfo),
-      annotations: annotations('Create a matte'),
-    },
-    guard(async (args, ctx) => {
-      const spec = {
-        width: args.width,
-        height: args.height,
-        ...(args.color ? { color: args.color.toLowerCase() } : {}),
-        ...(args.gradient
-          ? {
-              gradient: {
-                ...args.gradient,
-                from: args.gradient.from.toLowerCase(),
-                to: args.gradient.to.toLowerCase(),
-              },
-            }
-          : {}),
-      };
-      return create(ctx, 'create.matte', args, spec, async (dir, progress, signal) => {
-        progress(0.2, 'drawing');
-        const dest = join(dir, 'source.png');
-        await renderMatte(dest, spec, signal);
-        return dest;
-      });
     }),
   );
 
@@ -703,7 +667,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
       outputSchema: withJob(CreateStemsResult),
       annotations: annotations('Separate voice and music'),
     },
-    guard(async (args, ctx) => {
+    guard(async (args, _ctx) => {
       const owner = deps.owner();
       const store = rt.jobs.store;
       const source = await rt.media.get(owner, args.media_id);

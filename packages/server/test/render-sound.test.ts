@@ -1,6 +1,5 @@
-// render.spectrogram and render.notes through the SDK client: media end to end where the host
-// has FFmpeg, scores against stand-ins for the score store and the score's sound, the 60 s
-// limit, and bad arguments.
+// render.spectrogram through the SDK client: media end to end where the host has FFmpeg, scores
+// against stand-ins for the score store and the score's sound, the 60 s limit, and bad arguments.
 import { execFile } from 'node:child_process';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
@@ -129,7 +128,7 @@ function where(p: Picture, pitch: number, t: number): [number, number] {
   ];
 }
 
-describe('render.spectrogram and render.notes: arguments and limits', () => {
+describe('render.spectrogram: arguments and limits', () => {
   let env: TestEnv;
   let c: Client;
   beforeAll(async () => {
@@ -169,97 +168,13 @@ describe('render.spectrogram and render.notes: arguments and limits', () => {
     expect(String(bars.structured.message)).toContain('tempo');
     const tempo = await bad('render.spectrogram', { score_id: SCORE, tempo: 120 });
     expect(String(tempo.structured.message)).toContain('own tempo');
-    await bad('render.notes', { score_id: 'nope' });
-    await bad('render.notes', { score_id: SCORE, start_beats: 4, end_beats: 2 });
     const missing = await bad('render.spectrogram', { media_id: `m_${'b'.repeat(26)}` });
     expect(missing.structured.code).toBe('not_found');
   });
 
   it("reads a score from the server's own store: one it never had is not found", async () => {
-    const notes = await call(c, 'render.notes', { score_id: SCORE });
-    expect(notes.structured.code).toBe('not_found');
     const sound = await call(c, 'render.spectrogram', { score_id: SCORE });
     expect(sound.structured.code).toBe('not_found');
-  });
-});
-
-describe('render.notes against a stand-in score store', () => {
-  let env: TestEnv;
-  let c: Client;
-  const asked: string[] = [];
-  beforeAll(async () => {
-    env = await testRuntime();
-    c = await client(env, {
-      loadScore: async (owner, id) => {
-        asked.push(`${owner} ${id}`);
-        return scoreDoc();
-      },
-    });
-  });
-
-  it('draws the notes the score plays and says what the picture covers', async () => {
-    const res = await call(c, 'render.notes', { score_id: SCORE });
-    expect(res.isError, JSON.stringify(res.structured)).toBe(false);
-    expect(asked).toContain(`local ${SCORE}`);
-    const r = res.structured as unknown as Picture & {
-      parts: Array<{ part_id: string; name: string; colour: string; notes: number }>;
-      notes: number;
-      audio_regions: number;
-      end_beats: number;
-    };
-    expect(r.end_beats).toBe(16);
-    expect(r.start_seconds).toBe(0);
-    expect(r.end_seconds).toBe(8);
-    expect(r.pitch.lowest).toBe('C1');
-    expect(r.pitch.highest).toBe('B9');
-    // The loop at beats 0 and 8 (its note at beat 6 is outside the region), and the lead.
-    expect(r.parts.map((p) => [p.part_id, p.notes])).toEqual([
-      ['p_bass', 2],
-      ['p_lead', 1],
-    ]);
-    expect(r.parts[0]?.colour).not.toBe(r.parts[1]?.colour);
-    expect(r.audio_regions).toBe(1);
-    expect(r.bars.map((b) => [b.bar, b.at_beats, b.at_seconds])).toEqual([
-      [1, 0, 0],
-      [2, 4, 2],
-      [3, 8, 4],
-      [4, 12, 6],
-    ]);
-    expect(r.image.url).toContain('/outputs/');
-    const png = image(res);
-    expect(png.subarray(1, 4).toString()).toBe('PNG');
-    expect(r.image.bytes).toBe(png.length);
-  });
-
-  it('draws only the parts asked for, and refuses one the score lacks', async () => {
-    const res = await ok<{ parts: Array<{ part_id: string }>; notes: number }>(c, 'render.notes', {
-      score_id: SCORE,
-      parts: ['p_lead'],
-      start_beats: 0,
-      end_beats: 8,
-    });
-    expect(res.parts.map((p) => p.part_id)).toEqual(['p_lead']);
-    expect(res.notes).toBe(1);
-    const none = await call(c, 'render.notes', { score_id: SCORE, parts: ['p_drums'] });
-    expect(none.structured.code).toBe('not_found');
-    expect(String(none.structured.hint)).toContain('p_bass (Bass)');
-  });
-
-  it.skipIf(!engines)('puts notes on the rows and columns they play', async () => {
-    const res = await call(c, 'render.notes', { score_id: SCORE });
-    const r = res.structured as unknown as Picture;
-    const png = image(res);
-    const bg = await pixel(env, png, ...where(r, 36, 7.75));
-    const sum = (p: Rgb) => p[0] + p[1] + p[2];
-    // The bass at C2 in both loops (beats 0–2 and 8–10), the lead at A4 from beat 1.
-    for (const [pitch, t] of [
-      [36, 0.5],
-      [36, 4.5],
-      [69, 1],
-    ] as const) {
-      expect(sum(await pixel(env, png, ...where(r, pitch, t)))).toBeGreaterThan(sum(bg) + 150);
-    }
-    expect(sum(await pixel(env, png, ...where(r, 43, 3.25)))).toBeLessThan(sum(bg) + 20);
   });
 });
 

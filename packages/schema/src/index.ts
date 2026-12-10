@@ -18,7 +18,6 @@ export * from './score.ts';
 export * from './score-record.ts';
 export * from './score-render.ts';
 export * from './score-tools.ts';
-export * from './search.ts';
 export * from './sequence.ts';
 export * from './skills.ts';
 export * from './sound-library.ts';

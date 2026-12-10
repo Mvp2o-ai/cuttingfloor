@@ -1578,27 +1578,45 @@ __FINAL_COPY__
   async function loadLastEdit() {
     const view = S.view;
     if (!view?.parent) return;
-    const F = (s) => Math.round(s * S.fps);
     try {
-      const [hist, diff, parent] = await Promise.all([
+      const [hist, parent] = await Promise.all([
         callTool('timeline.history', { timeline_id: view.timeline_id, limit: 1 }),
-        callTool('timeline.diff', { from: view.parent, to: view.timeline_id }),
         callTool('timeline.get', { timeline_id: view.parent }).then(framed).catch(() => null),
       ]);
       S.last = hist?.entries?.[0] || null;
-      const before = new Map((parent?.tracks || []).flatMap((t) => t.clips.map((c) => [c.id, { ...c, track: t.id }])));
+      const all = parent ? diffViews(parent, view) : [];
       changed = new Map();
-      for (const ch of diff?.changed || []) {
+      for (const ch of all) {
         if (ch.type !== 'clip') continue;
-        const was = before.get(ch.id);
-        const moved = was && (was.start !== F(ch.start_seconds) || was.end !== F(ch.end_seconds) || was.track !== ch.track_id);
-        changed.set(ch.id, { change: ch.change, was: was && (ch.change === 'removed' || moved) ? { start: was.start, end: was.end, track: was.track } : null });
+        const moved = ch.was && ch.now && (ch.was.start !== ch.now.start || ch.was.end !== ch.now.end || ch.was.track !== ch.now.track);
+        changed.set(ch.id, { change: ch.change, was: ch.was && (ch.change === 'removed' || moved) ? ch.was : null });
       }
-      paintLastEdit(diff?.changed || []);
+      paintLastEdit(all);
       renderLanes();
     } catch {
       // The strip is a convenience; the timeline already shows.
     }
+  }
+  // What differs between two framed views: each clip added, removed or modified, and each other
+  // part (a track's settings or transitions, the sequence, the effects, the master) that changed.
+  function diffViews(a, b) {
+    const plain = (v) => JSON.stringify(v, (k, x) => (k.startsWith('_') ? undefined : x));
+    const clips = (v) => new Map(v.tracks.flatMap((t) => t.clips.map((c) => [c.id, { c, track: t.id }])));
+    const [before, after] = [clips(a), clips(b)];
+    const at = (x) => ({ start: x.c.start, end: x.c.end, track: x.track });
+    const out = [];
+    for (const [id, now] of after) {
+      const was = before.get(id);
+      if (!was) out.push({ type: 'clip', id, change: 'added', now: at(now) });
+      else if (was.track !== now.track || plain(was.c) !== plain(now.c)) out.push({ type: 'clip', id, change: 'modified', was: at(was), now: at(now) });
+    }
+    for (const [id, was] of before) if (!after.has(id)) out.push({ type: 'clip', id, change: 'removed', was: at(was) });
+    const rest = (t) => plain({ ...t, clips: undefined });
+    const tracksA = new Map(a.tracks.map((t) => [t.id, rest(t)]));
+    const tracksB = new Map(b.tracks.map((t) => [t.id, rest(t)]));
+    for (const id of new Set([...tracksA.keys(), ...tracksB.keys()])) if (tracksA.get(id) !== tracksB.get(id)) out.push({ type: 'track', id });
+    for (const k of ['sequence', 'effects', 'master']) if (plain(a[k]) !== plain(b[k])) out.push({ type: k, id: k });
+    return out;
   }
   function paintLastEdit(all) {
     const box = $('#lastEdit');

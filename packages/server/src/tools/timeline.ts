@@ -9,7 +9,7 @@ import {
   ticksPerFrame,
   toView,
 } from '@cuttingfloor/core';
-import { lengthFrames, measureMix } from '@cuttingfloor/engine';
+import { lengthFrames } from '@cuttingfloor/engine';
 import {
   BatchInput,
   BatchResult,
@@ -23,8 +23,6 @@ import {
   span,
   TimelineCreateInput,
   TimelineCreateResult,
-  TimelineDiffInput,
-  TimelineDiffResult,
   type TimelineDoc,
   TimelineGetResult,
   TimelineHistoryInput,
@@ -32,12 +30,10 @@ import {
   TimelineIdResult,
   TimelineLoadInput,
   TimelineRef,
-  withJob,
 } from '@cuttingfloor/schema';
 import { PLACING_TOOLS, placementsFor } from '../placements.ts';
 import {
   assertFonts,
-  assertOnline,
   factsResolver,
   fontsIn,
   framesUri,
@@ -45,13 +41,12 @@ import {
   mediaResolver,
   nestedIdsIn,
   previewFrames,
-  sourcesFor,
   timelineImage,
   timelineResolver,
   timelineWaveform,
   waveformUri,
 } from '../render.ts';
-import { guard, jobReply, ok, type ToolResult } from '../result.ts';
+import { guard, ok, type ToolResult } from '../result.ts';
 import type { ServerDeps, ToolHost } from '../tool-set.ts';
 
 const EDIT_DESCRIPTIONS: Record<EditTool, { title: string; description: string }> = {
@@ -74,10 +69,6 @@ const EDIT_DESCRIPTIONS: Record<EditTool, { title: string; description: string }
     description:
       'Place media on the timeline. A/V media lands as a linked pair on a video and an audio track. Default: the whole media, after the last clip, overwriting. A picture is scaled to fit the frame (a small logo fills it edge to edge); clip.set_transform {fit: "none"} keeps its own pixel size.',
   },
-  'clip.remove': {
-    title: 'Remove clip',
-    description: 'Remove a clip and the clips linked to it; ripple closes the gap.',
-  },
   'clip.move': {
     title: 'Move clip',
     description: 'Move a clip (and its linked clips) to a time and optionally another track.',
@@ -94,33 +85,10 @@ const EDIT_DESCRIPTIONS: Record<EditTool, { title: string; description: string }
   },
   'clip.link': { title: 'Link clips', description: 'Make clips move, trim and split together.' },
   'clip.unlink': { title: 'Unlink clip', description: 'Break the link group a clip belongs to.' },
-  'clip.set_enabled': {
-    title: 'Enable/disable clip',
-    description: 'A disabled clip stays on the timeline but renders as a gap.',
-  },
   'clip.set_speed': {
     title: 'Set speed',
     description:
-      'Speed up, slow down, ramp or reverse a clip and its linked clips. rate is constant; curve is a speed ramp over the clip. The clip keeps its source and its length changes; ripple (default) moves later clips. Pitch is kept unless preserve_pitch is false.',
-  },
-  'clip.freeze': {
-    title: 'Freeze frame',
-    description:
-      "Hold the frame showing at at_seconds for duration_seconds: the clip splits there, a freeze frame goes in, and later clips on its tracks move later. Freezing a clip's last frame holds it after the clip, with silence under the hold.",
-  },
-  'clip.roll': {
-    title: 'Roll edit',
-    description:
-      'Move the cut between a clip and the clip right after it: one gets longer, the other shorter, nothing else moves.',
-  },
-  'clip.slip': {
-    title: 'Slip edit',
-    description: 'Show earlier or later source in a clip without moving or resizing it.',
-  },
-  'clip.slide': {
-    title: 'Slide edit',
-    description:
-      'Move a clip between its neighbours: the clip before it and the clip after it change length so nothing else moves.',
+      "Speed up, slow down, ramp, reverse or hold a clip and its linked clips. rate is constant; curve is a speed ramp over the clip. The clip keeps its source and its length changes; ripple (default) moves later clips. rate 0 holds the first frame of a picture with no sound, at the clip's length. Pitch is kept unless preserve_pitch is false.",
   },
   'clip.replace': {
     title: 'Replace media',
@@ -140,7 +108,7 @@ const EDIT_DESCRIPTIONS: Record<EditTool, { title: string; description: string }
   'title.add': {
     title: 'Add title',
     description:
-      'Text on a video track, over the tracks below: styled with font, size, colour, outline, shadow and box, placed by x/y, revealed with a typewriter or word animation. A style field you leave out takes the published default (video://catalog/text: bold white Inter at 9% of the frame height, centred, with a soft shadow); timeline.get shows the full style. spans style part of the text (words first_word to last_word, from 0: one word in yellow or bold). It is a clip, so transforms, masks, animations and transitions apply.',
+      'Text on a video track, over the tracks below: styled with font, size, colour, outline, shadow and box, placed by x/y, revealed with a typewriter or word animation. A style field you leave out takes the published default (video://catalog/text: bold white Inter at 9% of the frame height, centred, with a soft shadow); timeline.get shows the full style. spans style part of the text (words first_word to last_word, from 0: one word in yellow or bold). It is a clip, so transforms, masks and transitions apply.',
   },
   'caption.add': {
     title: 'Add captions',
@@ -160,10 +128,6 @@ const EDIT_DESCRIPTIONS: Record<EditTool, { title: string; description: string }
   'audio.set_pan': {
     title: 'Set pan',
     description: "Place a clip's sound left (-1) to right (1).",
-  },
-  'audio.fade': {
-    title: 'Fade audio',
-    description: "Fade a clip's sound in from its start and out to its end. null removes a fade.",
   },
   'audio.set_master': {
     title: 'Set master',
@@ -190,10 +154,6 @@ const EDIT_DESCRIPTIONS: Record<EditTool, { title: string; description: string }
     description:
       'Transition at the cut after a clip, into the clip that touches it (video://catalog/transitions). Linked audio gets a crossfade at the same cut. kind crossfade is sound only: on a video clip it crossfades the linked audio and the picture cuts hard (use mode handles for that). mode overlap (default) overlaps the clips and moves later clips earlier; handles uses source past the cut and moves nothing. changed lists each transition added, with its track and kind.',
   },
-  'transition.set': {
-    title: 'Set transition',
-    description: "Change a transition's kind or duration.",
-  },
   'transition.remove': {
     title: 'Remove transition',
     description: 'Remove a transition; the cut becomes a hard cut.',
@@ -212,11 +172,6 @@ const EDIT_DESCRIPTIONS: Record<EditTool, { title: string; description: string }
     title: 'Set mask',
     description:
       "Select part of a video clip, then show, hide or fill it: rectangle (rounded), ellipse, linear, mirror, heart, star, polygon or matte (a media's alpha, e.g. a create.cutout), with feather and invert. Several shapes: add. A fill paints the selection from the picture around it and from earlier frames where that area showed, so something that never moves against its background leaves a smudge: nothing ever shows what is behind it. It is a job of its own (job.list shows its progress); a render that needs it names the job until it is done, and an export waits for it. Position, size and rotation animate like transform values. Coordinates are fractions of the clip's fitted frame: a sequence-shaped box with the picture fitted inside (bars where the shapes differ), before the clip's scale and position. A narrower picture fills k = (its aspect / the sequence's) of the box width, centred, so a picture-fraction box maps to x = 0.5 + (x - 0.5) * k, width * k (a wider picture: the same on y and height, with k = the sequence aspect / its). null removes the mask.",
-  },
-  'clip.set_animation': {
-    title: 'Set animation',
-    description:
-      'Entrance, exit and loop presets layered over the clip transform (video://catalog/animations): e.g. in {name: "pop", duration_seconds: 0.4}, loop {name: "float"}; a loop runs the whole clip, or only from_seconds to to_seconds of it (loop {name: "shake", from_seconds: 1, to_seconds: 1.5} for a jolt). null removes one.',
   },
 };
 
@@ -331,25 +286,6 @@ export function registerTimelineTools(server: ToolHost, deps: ServerDeps): void 
     }),
   );
 
-  server.registerTool(
-    'timeline.diff',
-    {
-      title: 'Diff timelines',
-      description: 'Which clips, tracks and settings differ between two timelines.',
-      inputSchema: TimelineDiffInput,
-      outputSchema: TimelineDiffResult,
-      annotations: { ...readOnly, title: 'Diff timelines' },
-    },
-    guard(async (args) => {
-      const owner = deps.owner();
-      const [a, b] = await Promise.all([
-        rt.timelines.get(owner, args.from),
-        rt.timelines.get(owner, args.to),
-      ]);
-      return ok({ changed: diff(a, b) });
-    }),
-  );
-
   for (const tool of EDIT_TOOLS) {
     const meta = EDIT_DESCRIPTIONS[tool];
     server.registerTool(
@@ -383,7 +319,7 @@ export function registerTimelineTools(server: ToolHost, deps: ServerDeps): void 
     {
       title: 'Batch edit',
       description:
-        'A pipeline of edits in one call: each op runs on the result of the one before, and a later op takes an id an earlier op made with {"$ref":"ops[N].clip_id"} (or track_id, clip_ids[M]). Unrelated edits go in one pipeline too; order matters only when one edit uses the result of another. One new timeline_id and one preview at the end; all apply or none do. Separate edit calls each start from the timeline_id they are given, so they run one after another. Returns the edit result plus results: [{tool, clip_id?, clip_ids?, track_id?}] per op.',
+        'A pipeline of edits in one call: each op is an edit tool by name with that tool\'s own args (less timeline_id and preview), and runs on the result of the one before, and a later op takes an id an earlier op made with {"$ref":"ops[N].clip_id"} (or track_id, clip_ids[M]). Unrelated edits go in one pipeline too; order matters only when one edit uses the result of another. One new timeline_id and one preview at the end; all apply or none do. Separate edit calls each start from the timeline_id they are given, so they run one after another. Returns the edit result plus results: [{tool, clip_id?, clip_ids?, track_id?}] per op.',
       inputSchema: BatchInput,
       outputSchema: BatchResult,
       annotations: { ...annotations, title: 'Batch edit' },

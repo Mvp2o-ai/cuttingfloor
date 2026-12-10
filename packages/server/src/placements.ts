@@ -7,7 +7,7 @@ import type { Runtime } from './runtime.ts';
 // now shows in the frame, in sequence pixels, worked out as the compositor places it.
 
 /** Edits whose result carries placements. */
-export const PLACING_TOOLS = new Set(['clip.set_transform', 'clip.set_mask', 'clip.set_animation']);
+export const PLACING_TOOLS = new Set(['clip.set_transform', 'clip.set_mask']);
 
 const look = (c: StoredClip) =>
   JSON.stringify([c.transform ?? null, c.mask ?? null, c.animation ?? null]);

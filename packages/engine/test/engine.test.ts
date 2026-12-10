@@ -406,10 +406,12 @@ describe('MLT compiler', () => {
     expect(back).toContain('<property name="time_map">0=1.16;24=0.2</property>');
     const held = compile(
       edit([
-        { tool: 'clip.freeze', args: { clip_id: 'c4', at_seconds: 0.8, duration_seconds: 0.2 } },
+        { tool: 'clip.unlink', args: { clip_id: 'c4' } },
+        { tool: 'clip.set_speed', args: { clip_id: 'c4', rate: 0 } },
       ]),
     );
-    expect(held).toContain('<property name="time_map">0=0.6</property>');
+    // Rate 0 holds the clip's first frame, source 0.2 s, the whole clip long.
+    expect(held).toContain('<property name="time_map">0=0.2</property>');
   });
 
   it('compiles a nested timeline as a tractor over transparency, one per kind of use', () => {
@@ -614,15 +616,16 @@ describe('MLT compiler', () => {
   });
 
   it('folds gain, fades and pan into each audio clip, and the master onto the mix', () => {
-    const xml = compile(
-      edit([
-        { tool: 'track.set', args: { track_id: 't2', muted: false } },
-        { tool: 'audio.set_gain', args: { clip_id: 'c5', gain_db: -6 } },
-        { tool: 'audio.fade', args: { clip_id: 'c5', fade_in_seconds: 0.16 } },
-        { tool: 'audio.set_pan', args: { clip_id: 'c5', pan: 1 } },
-        { tool: 'audio.set_master', args: { gain_db: 3, limit_db: -1.5 } },
-      ]),
-    );
+    const faded = edit([
+      { tool: 'track.set', args: { track_id: 't2', muted: false } },
+      { tool: 'audio.set_gain', args: { clip_id: 'c5', gain_db: -6 } },
+      { tool: 'audio.set_pan', args: { clip_id: 'c5', pan: 1 } },
+      { tool: 'audio.set_master', args: { gain_db: 3, limit_db: -1.5 } },
+    ]);
+    // A fade an older timeline carries (no tool sets one any more) still renders.
+    const sound = faded.tracks[1]?.clips.find((c) => c.id === 'c5');
+    if (sound) sound.fade = { in: framesToTicks(4, faded.sequence.fps) };
+    const xml = compile(faded);
     // Source frames 5–29: a 4-frame fade into -6 dB, then flat.
     expect(xml).toMatch(
       /<property name="level">5=-24\.06;6=-14\.52;7=-10\.08;8=-7\.16;9=-6;29=-6<\/property>/,

@@ -239,11 +239,14 @@ export const ClipView = z.object({
     'Media seconds it stops before; more or less than the clip length when its speed is changed',
   ),
   link: z.string().nullable().describe('Link group: linked clips move, trim and split together'),
-  enabled: z.boolean(),
+  enabled: z.boolean().describe('false renders as a gap (from an older timeline)'),
   speed: settings('clip.set_speed').optional(),
   gain_db: z.unknown().optional().describe('As audio.set_gain takes it'),
   pan: z.number().optional().describe('-1 left to 1 right'),
-  fade_in_seconds: z.number().optional().describe('Sound fade in, as audio.fade takes it'),
+  fade_in_seconds: z
+    .number()
+    .optional()
+    .describe('Sound fade in from silence, from an older timeline; timeline.load keeps it'),
   fade_out_seconds: z.number().optional().describe('Sound fade out'),
   effects: z
     .array(z.record(z.string(), z.unknown()))
@@ -252,7 +255,10 @@ export const ClipView = z.object({
   transform: settings('clip.set_transform').optional(),
   blend: BlendMode.optional(),
   mask: settings('clip.set_mask mask').optional(),
-  animation: settings('clip.set_animation').optional(),
+  animation: z
+    .record(z.string(), z.unknown())
+    .optional()
+    .describe('Entrance, exit and loop presets from an older timeline; timeline.load keeps them'),
 });
 export type ClipView = z.infer<typeof ClipView>;
 

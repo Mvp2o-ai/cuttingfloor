@@ -45,9 +45,11 @@ const anyResult = z.object({}).passthrough();
  * score.render among them; 675 327 measured before it), 690 000, and to 700 000 for sharing
  * sounds (sounds.share, each sound answered as the library lists it, and sounds.unshare) and a
  * .zip sent as its files (691 301 measured), and to 720 000 for the contract key every tool
- * takes and times in seconds with the unit in each key (702 899 measured).
+ * takes and times in seconds with the unit in each key (702 899 measured). Down to 560 000 when job
+ * results stopped promising what only media.get include returns and eight conveniences went, the
+ * OpenAI plugin scan having failed on the list's size (540 979 measured).
  */
-const BUDGET_BYTES = 720_000;
+const BUDGET_BYTES = 560_000;
 let env: TestEnv;
 
 beforeAll(async () => {
@@ -205,33 +207,24 @@ describe('protocol surface', () => {
     const { tools } = await client.listTools();
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
-        'audio.fade',
         'audio.set_gain',
         'audio.set_master',
         'audio.set_pan',
         'caption.add',
         'adjustment.add',
         'clip.add',
-        'clip.freeze',
         'clip.link',
         'clip.move',
-        'clip.remove',
         'clip.replace',
-        'clip.roll',
-        'clip.set_animation',
         'clip.set_blend',
-        'clip.set_enabled',
         'clip.set_mask',
         'clip.set_speed',
         'clip.set_transform',
-        'clip.slide',
-        'clip.slip',
         'clip.split',
         'clip.trim',
         'clip.unlink',
         'create.cutout',
         'create.lipsync',
-        'create.matte',
         'create.motion',
         'create.stabilized',
         'create.stems',
@@ -256,22 +249,18 @@ describe('protocol surface', () => {
         'media.import',
         'media.list',
         'media.listen',
-        'media.search',
         'media.seek',
         'media.upload',
         'range.extract',
         'range.lift',
         'render.frames',
-        'render.notes',
         'render.spectrogram',
         'score.create',
         'score.get',
         'score.load',
-        'score.diff',
         'score.history',
         'score.set_tempo',
         'score.set_meter',
-        'score.set_markers',
         'score.add_part',
         'score.set_part',
         'score.remove_part',
@@ -302,7 +291,6 @@ describe('protocol surface', () => {
         'sounds.unshare',
         'text.set',
         'timeline.create',
-        'timeline.diff',
         'timeline.get',
         'timeline.history',
         'timeline.load',
@@ -313,7 +301,6 @@ describe('protocol surface', () => {
         'track.set',
         'transition.add',
         'transition.remove',
-        'transition.set',
       ].sort(),
     );
     for (const tool of tools) {
@@ -327,9 +314,10 @@ describe('protocol surface', () => {
 
   it('marks exactly the tools that change nothing read-only, so clients run them without asking', async () => {
     // Claude Cowork and ChatGPT ask the user before every tool not marked read-only. Edits write
-    // a new timeline and create.* writes new media, so they are not read-only; a tool that only
-    // reads or measures is, even when it runs as a job or keeps a cached render. A new tool
-    // lands in one of these lists deliberately.
+    // a new timeline, create.* writes new media and render.* keeps each image for its link, so
+    // they are not read-only (ChatGPT's review rejected media.analyze for keeping its result); a
+    // tool that only reads or measures is, even when it runs as a job. A new tool lands in one of
+    // these lists deliberately.
     const client = await connect(env.runtime);
     const { tools } = await client.listTools();
     const where = (hint: 'readOnlyHint' | 'destructiveHint' | 'openWorldHint') =>
@@ -344,16 +332,11 @@ describe('protocol surface', () => {
         'judge.ask',
         'media.get',
         'media.list',
-        'render.frames',
-        'render.notes',
-        'render.spectrogram',
-        'score.diff',
         'score.get',
         'score.history',
         'skills.get',
         'skills.search',
         'sounds.list',
-        'timeline.diff',
         'timeline.get',
         'timeline.history',
       ].sort(),
@@ -377,7 +360,6 @@ describe('protocol surface', () => {
         'judge.ask',
         'media.analyze',
         'media.import',
-        'media.search',
         'media.seek',
         'sounds.share',
         'sounds.unshare',
@@ -399,9 +381,7 @@ describe('protocol surface', () => {
   it('serves catalogues as resources', async () => {
     const client = await connect(env.runtime);
     const { resources } = await client.listResources();
-    expect(resources.map((r) => r.uri)).toEqual(
-      expect.arrayContaining(['video://catalog/eases', 'video://catalog/animations']),
-    );
+    expect(resources.map((r) => r.uri)).toEqual(expect.arrayContaining(['video://catalog/eases']));
     const res = await client.readResource({ uri: 'video://catalog/blend_modes' });
     const first = res.contents[0];
     expect(JSON.parse(first && 'text' in first ? first.text : '{}')).toHaveProperty('screen');
@@ -431,7 +411,6 @@ describe('protocol surface', () => {
     for (const name of [
       'timeline.get',
       'timeline.history',
-      'timeline.diff',
       'job.get',
       'media.get',
       'media.list',
@@ -543,11 +522,6 @@ describe('timelines', () => {
       timeline_id: added.timeline_id,
     });
     expect(history.entries.map((e) => e.tool)).toEqual(['track.add', 'timeline.create']);
-    const d = await ok<{ changed: unknown[] }>(client, 'timeline.diff', {
-      from: t0,
-      to: added.timeline_id,
-    });
-    expect(d.changed).toHaveLength(1);
     // The same edit on the same timeline gives the same id.
     const again = await ok<{ timeline_id: string }>(client, 'track.add', {
       timeline_id: t0,
@@ -580,7 +554,11 @@ describe('timelines', () => {
       name: 'E',
       sequence: SEQ_720P25,
     });
-    const missing = await call(client, 'clip.remove', { timeline_id, clip_id: 'c42' });
+    const missing = await call(client, 'clip.split', {
+      timeline_id,
+      clip_id: 'c42',
+      at_seconds: 1,
+    });
     expect(missing.isError).toBe(true);
     expect(missing.structured).toMatchObject({
       code: 'not_found',

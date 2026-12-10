@@ -2,7 +2,6 @@ import {
   barsOf,
   flatPosition,
   fromScoreView,
-  markerView,
   newScore,
   positionAt,
   regionPlace,
@@ -22,8 +21,6 @@ import {
   ScoreBatchInput,
   ScoreBatchResult,
   ScoreCreateInput,
-  ScoreDiffInput,
-  ScoreDiffResult,
   type ScoreDoc,
   ScoreEditResults,
   type ScoreEditTool,
@@ -56,11 +53,6 @@ const EDIT_DESCRIPTIONS: Record<ScoreEditTool, { title: string; description: str
     title: 'Set score meter',
     description:
       'Beats in a bar and the note that is one beat, from a bar on. Notes keep their beats; the bar lines move. Returns the new score_id (edit that one next) and where each bar starts.',
-  },
-  'score.set_markers': {
-    title: 'Set score markers',
-    description:
-      'Name points in a score: where the picture cuts, a moment the music should hit, a section’s start. Each marker is given at a beat or at a time in seconds, and comes back with both, and its frame: the way to learn which beat a moment of the picture falls on. When the tempo changes, a marker given in seconds keeps its time and one given in beats keeps its beat. Markers change no sound. Replaces the list. Returns the new score_id (edit that one next) and the markers.',
   },
   'score.add_part': {
     title: 'Add part',
@@ -185,8 +177,6 @@ function extraFor(tool: ScoreEditTool, doc: ScoreDoc, o: ScoreOutcome): Record<s
       return { ...flatPosition('end', positionAt(doc, scoreEnd(doc))), ...barsOf(doc) };
     case 'score.set_meter':
       return barsOf(doc);
-    case 'score.set_markers':
-      return { markers: doc.markers.map((m) => markerView(doc, m)) };
     case 'score.add_part':
       return { part_id: o.part_id };
     case 'score.add_device':
@@ -341,25 +331,6 @@ export function registerScoreTools(server: ToolHost, deps: ServerDeps): void {
         id = doc.parent;
       }
       return ok({ entries, truncated: Boolean(id) && entries.length >= args.limit });
-    }),
-  );
-
-  server.registerTool(
-    'score.diff',
-    {
-      title: 'Diff scores',
-      description: 'Which parts, devices, regions, notes and settings differ between two scores.',
-      inputSchema: ScoreDiffInput,
-      outputSchema: ScoreDiffResult,
-      annotations: { ...readOnly, title: 'Diff scores' },
-    },
-    guard(async (args) => {
-      const owner = deps.owner();
-      const [a, b] = await Promise.all([
-        rt.scores.get(owner, args.from),
-        rt.scores.get(owner, args.to),
-      ]);
-      return ok({ changed: scoreDiff(a, b) });
     }),
   );
 
