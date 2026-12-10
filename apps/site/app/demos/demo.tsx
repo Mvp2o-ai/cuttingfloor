@@ -40,7 +40,7 @@ function plan(demo: Demo): { beats: Beat[]; length: number } {
 }
 
 /** The agents the demo is shown in, one per loop, starting from the demo's own. */
-const AGENTS = ['Claude', 'ChatGPT', 'Kazi'] as const;
+const AGENTS = ['Kazi', 'Claude', 'ChatGPT'] as const;
 
 const slice = (text: string, since: number, cps: number) =>
   since <= 0 ? '' : text.slice(0, Math.floor(since * cps));
@@ -196,7 +196,7 @@ export function AgentDemo({ demo }: { demo: Demo }) {
         </div>
       </section>
       <p className="demo-note">
-        Shown in your agent: Claude, ChatGPT or Kazi. cuttingfloor does the editing and hands back
+        Shown in your agent: Kazi, Claude or ChatGPT. cuttingfloor does the editing and hands back
         the file; your agent shows it to you.
       </p>
     </div>

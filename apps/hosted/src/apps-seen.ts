@@ -1,7 +1,7 @@
 import { defineCollection, type Workspace } from '@cuttingfloor/core';
 import { clientName } from './lifecycle.ts';
 
-// The apps an account's requests came from (ChatGPT, Claude, Kazi, a script…), each with when it
+// The apps an account's requests came from (Kazi, ChatGPT, Claude, a script…), each with when it
 // was first and last seen, in `owners/{owner}/apps.json`. Written at most once a day per account
 // and app on each server, so a busy account costs a write a day, not one a request.
 

@@ -43,7 +43,7 @@ export const LOCAL_CONNECT = [
 export const LOCAL_NOTES = [
   `Apps on your computer connect the same way as to hosted: follow your app’s steps on the Connect page, with ${LOCAL_ADDRESS} in place of the hosted address.`,
   `There is no sign-in: the server only answers on your own computer, at ${LOCAL_ADDRESS}.`,
-  'Apps that run in the cloud, like claude.ai, ChatGPT and Kazi, can’t reach a server on your computer. Use them with the hosted address instead.',
+  'Apps that run in the cloud, like Kazi, claude.ai and ChatGPT, can’t reach a server on your computer. Use them with the hosted address instead.',
   'Your agent reads footage from your Movies folder (~/Movies, read-only) and writes finished videos to ~/cuttingfloor/exports. Change either in a .env file next to compose.yaml (see .env.example).',
   'The command-only setup forwards to the running container, so a long export keeps going after your app closes.',
   'To try it with nothing of your own, the image includes a 10-second test clip and a picture: /samples/sample.mp4 and /samples/card.png.',

@@ -30,14 +30,14 @@ export const ROUTES: Route[] = [
   },
   {
     path: '/mcp',
-    title: 'What is MCP? How ChatGPT and Claude connect to a video editor',
+    title: 'What is MCP? How Kazi, ChatGPT and Claude connect to a video editor',
     updated: '2026-11-07',
   },
   { path: '/features', title: 'Features', updated: '2026-11-01' },
   { path: '/pricing', title: 'Pricing', updated: '2026-11-01' },
   {
     path: '/connect',
-    title: 'Connect cuttingfloor to Claude, ChatGPT, Codex, Cursor and more',
+    title: 'Connect cuttingfloor to Kazi, Claude, ChatGPT, Codex, Cursor and more',
     updated: '2026-11-01',
   },
   { path: '/how-to-connect', title: WAYS_TITLE, updated: WAYS_UPDATED },

@@ -22,9 +22,9 @@ export default function Terms() {
     >
       <Part title="What cuttingfloor is">
         <P>
-          cuttingfloor is a video editing server for AI agents. You connect your agent (Claude,
-          Cursor, ChatGPT, Kazi or any MCP client) to api.cuttingfloor.ai, and it uses our tools to
-          import, cut, caption, mix and export video. We run the servers; your agent decides the
+          cuttingfloor is a video editing server for AI agents. You connect your agent (Kazi,
+          Claude, Cursor, ChatGPT or any MCP client) to api.cuttingfloor.ai, and it uses our tools
+          to import, cut, caption, mix and export video. We run the servers; your agent decides the
           edit.
         </P>
         <P>

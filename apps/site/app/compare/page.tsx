@@ -69,7 +69,7 @@ export default function Compare() {
             Editing tools for your agent, not an editor with an agent inside.
           </h1>
           <p className="lede wt-answer">
-            You stay in Claude, ChatGPT, Codex, Cursor or Kazi and connect one open-source MCP
+            You stay in Kazi, Claude, ChatGPT, Codex or Cursor and connect one open-source MCP
             server, hosted or on your own machine. Your agent gets real editing verbs and sees the
             result after every edit. Here is how that compares with everything else an agent can
             edit video with, cell by cell.

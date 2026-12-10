@@ -522,7 +522,7 @@ export class Lifecycle {
           to: user.email,
           subject: 'Welcome to cuttingfloor',
           lines: [
-            'Your agent can edit video now. Add cuttingfloor to it once: the welcome page has the step for Claude, Claude Code, Cursor, Codex, ChatGPT and Kazi.',
+            'Your agent can edit video now. Add cuttingfloor to it once: the welcome page has the step for Kazi, Claude, Claude Code, Cursor, Codex and ChatGPT.',
             `The address is ${welcome.serverUrl}/mcp. Your agent opens a sign-in the first time; use this same account.`,
             `Then ask it for an edit, for example: "Import my video and cut out the pauses and ums." Making is free: edits, exports, motion graphics, voiceovers. Exports download with a cuttingfloor watermark, and removing the watermark costs credits, priced by the video's length; your account gets ${FREE_CREDITS} credits when your agent activates it. No card, no time limit.`,
           ],

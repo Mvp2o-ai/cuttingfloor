@@ -63,7 +63,7 @@ h1 { margin: 0; font-weight: 800; font-size: 92px; line-height: 1; letter-spacin
 <div class="lockup">${LOGO}</div>
 <h1>AI video editing, solved.</h1>
 <div class="url">cuttingfloor.ai</div>
-<div class="apps">MCP api.cuttingfloor.ai/mcp &nbsp;·&nbsp; Works in ChatGPT · Claude · Kazi</div>
+<div class="apps">MCP api.cuttingfloor.ai/mcp &nbsp;·&nbsp; Works in Kazi · ChatGPT · Claude</div>
 </div>`,
 );
 execFileSync(values.chrome, [

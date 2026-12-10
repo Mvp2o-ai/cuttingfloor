@@ -5,8 +5,8 @@ import { NOT_FROM_AGENT } from '../from.tsx';
 import { McpAddress } from '../mcp-address.tsx';
 
 // Right under a demo's hero: how to do the same edit in the visitor's own app, with the steps on
-// the page instead of a link away. ChatGPT and Claude take a few clicks on a computer; Kazi is
-// last, where asking is the whole setup. A visitor who came from ChatGPT or Claude sees that app
+// the page instead of a link away. Kazi leads, where asking is the whole setup; ChatGPT and Claude
+// take a few clicks on a computer. A visitor who came from ChatGPT or Claude sees that app
 // first (globals.css, "From"). Each app's last step is how the video gets in: ChatGPT takes a file
 // attached in the chat; the others give an upload link (media.upload). Button names are the apps' own, checked against their docs on
 // 2026-11-08; the full steps and plan notes stay on /connect.
@@ -18,6 +18,14 @@ type Way = {
 };
 
 const WAYS: Way[] = [
+  {
+    slug: 'kazi',
+    steps: [
+      `Ask Kazi: “Connect the cuttingfloor MCP server at ${MCP_URL}”. It works on your phone too.`,
+      'Ask for the edit. Kazi gives you a link to send your video from your phone or computer.',
+    ],
+    open: { href: 'https://app.apifunnel.ai', label: 'Open Kazi' },
+  },
   {
     slug: 'chatgpt',
     steps: [
@@ -39,14 +47,6 @@ const WAYS: Way[] = [
       'Claude gives you a link to send your video from your phone or computer.',
     ],
     open: { href: 'https://claude.ai/plugins', label: 'Open Claude plugins' },
-  },
-  {
-    slug: 'kazi',
-    steps: [
-      `Ask Kazi: “Connect the cuttingfloor MCP server at ${MCP_URL}”. It works on your phone too.`,
-      'Ask for the edit. Kazi gives you a link to send your video from your phone or computer.',
-    ],
-    open: { href: 'https://app.apifunnel.ai', label: 'Open Kazi' },
   },
 ];
 

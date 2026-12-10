@@ -8,8 +8,8 @@ import { Items, LegalPage, P, Part } from '../legal.tsx';
 // changes. Short on purpose; the steps per app live on /connect.
 
 export const metadata: Metadata = {
-  title: 'What is MCP? How ChatGPT and Claude connect to a video editor | cuttingfloor',
-  description: `MCP (Model Context Protocol) is how AI apps like ChatGPT and Claude plug into outside tools. cuttingfloor is a video editing MCP server: paste one address and your AI gets ${TOOL_COUNT} editing tools. Try it live first, free.`,
+  title: 'What is MCP? How Kazi, ChatGPT and Claude connect to a video editor | cuttingfloor',
+  description: `MCP (Model Context Protocol) is how AI apps like Kazi, ChatGPT and Claude plug into outside tools. cuttingfloor is a video editing MCP server: paste one address and your AI gets ${TOOL_COUNT} editing tools. Try it live first, free.`,
   alternates: { canonical: '/mcp', types: { 'text/markdown': '/mcp.md' } },
 };
 
@@ -21,7 +21,7 @@ export default function Mcp() {
       label="What is MCP"
       href="/mcp"
       title="What is MCP?"
-      lede="MCP (Model Context Protocol) is how an AI app like ChatGPT or Claude plugs into outside tools. cuttingfloor is an MCP server for video: plug it in once, and your AI can edit."
+      lede="MCP (Model Context Protocol) is how an AI app like Kazi, ChatGPT or Claude plugs into outside tools. cuttingfloor is an MCP server for video: plug it in once, and your AI can edit."
       dated={false}
     >
       <Part title="In plain words">

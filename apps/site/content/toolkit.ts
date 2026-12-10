@@ -9,7 +9,7 @@ import { TOOL_COUNT } from './tools.ts';
 export const TOOLKIT_HEADLINE =
   'The most complete video and motion graphics toolkit for your agent.';
 
-export const TOOLKIT_LEDE = `CapCut, Premiere and After Effects can make almost any edit, if a professional editor drives them. Now you have one: ChatGPT, Claude or Kazi. The other hosted video editing MCPs are editor apps with their own AI inside. cuttingfloor is just the tools, ${TOOL_COUNT} of them, granular enough to combine in endless ways, so the agent you already use can make virtually any edit a desktop editor can.`;
+export const TOOLKIT_LEDE = `CapCut, Premiere and After Effects can make almost any edit, if a professional editor drives them. Now you have one: Kazi, ChatGPT or Claude. The other hosted video editing MCPs are editor apps with their own AI inside. cuttingfloor is just the tools, ${TOOL_COUNT} of them, granular enough to combine in endless ways, so the agent you already use can make virtually any edit a desktop editor can.`;
 
 export const TOOLKIT_LINE = 'You bring the intelligence. We bring the tools.';
 

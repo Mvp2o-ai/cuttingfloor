@@ -77,7 +77,7 @@ export function Nav({ cta = 'Start free', strip = true }: { cta?: string; strip?
             </b>
             <small>
               Kazi gives Big Buck Bunny a happier ending. Free, no sign-up. Then add it to your
-              ChatGPT, Claude or Kazi.
+              Kazi, ChatGPT or Claude.
             </small>
           </a>
           <a
