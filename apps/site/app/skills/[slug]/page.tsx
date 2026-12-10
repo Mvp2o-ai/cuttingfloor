@@ -85,7 +85,10 @@ export default async function SkillPage({ params }: Props) {
             <ul className="sk-add">
               {ADD.map((a) => (
                 <li key={a.agent}>
-                  <strong>{a.agent}</strong> {a.how}
+                  <strong translate="no" className={a.agent === 'Kazi' ? 'kazi-word' : undefined}>
+                    {a.agent}
+                  </strong>{' '}
+                  {a.how}
                 </li>
               ))}
               <li>

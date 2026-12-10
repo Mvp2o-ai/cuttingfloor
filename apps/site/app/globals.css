@@ -2514,6 +2514,14 @@ button.link-big {
   font-weight: 400;
   color: var(--key);
 }
+/* 8ch of the pixel font, so Kazi's line starts where the others do. */
+.sk-add strong.kazi-word {
+  min-width: 3.5em;
+  font-family: var(--font-kazi), sans-serif;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--kazi);
+}
 
 .sk-body h2 {
   margin: clamp(36px, 5vw, 56px) 0 14px;
