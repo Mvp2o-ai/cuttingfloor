@@ -10,7 +10,7 @@ import {
   excerptSound,
   KOKORO,
   type MediaRecord,
-  mediaInfo,
+  mediaMade,
   notReady,
   type Probe,
   SOUND_MODELS,
@@ -34,7 +34,7 @@ import {
   CreateUpscaledInput,
   CreateVoiceoverInput,
   LIPSYNC_LIMITS,
-  MediaInfo,
+  MediaMade,
   MOTION_LIMITS,
   MotionRequest,
   SOUNDS_LIMITS,
@@ -143,7 +143,7 @@ export function mediaCreator(deps: ServerDeps) {
     /** Seconds of media it reads, when known (short work, and its stall limit). */
     work?: number,
     /** The result for a made media, when it is more than the media's info (score.render). */
-    shape: (record: MediaRecord) => unknown | Promise<unknown> = (record) => mediaInfo(record),
+    shape: (record: MediaRecord) => unknown | Promise<unknown> = (record) => mediaMade(record),
   ) {
     const owner = deps.owner();
     const store = rt.jobs.store;
@@ -298,7 +298,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
         'Long-running: returns a task, or {job_id, status, media_id} for job.get. The same recipe returns the same media, already completed with its result in result.',
       ].join(' '),
       inputSchema: CreateMotionInput,
-      outputSchema: withJob(MediaInfo),
+      outputSchema: withJob(MediaMade),
       annotations: annotations('Create a motion graphic'),
     },
     guard(async (args, ctx) => {
@@ -348,7 +348,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
         'Long-running: returns a task, or {job_id, status, media_id} for job.get. The same recipe returns the same media, already completed with its result in result.',
       ].join(' '),
       inputSchema: CreateStillInput,
-      outputSchema: withJob(MediaInfo),
+      outputSchema: withJob(MediaMade),
       annotations: annotations('Create a still'),
     },
     guard(async (args, ctx) => {
@@ -387,7 +387,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
       description:
         'English text spoken by a natural voice (Kokoro, local; the model downloads once) as WAV media. words (default) times each word into the media transcript (media.get include transcript). Long-running: a task, or {job_id, media_id} for job.get.',
       inputSchema: CreateVoiceoverInput,
-      outputSchema: withJob(MediaInfo),
+      outputSchema: withJob(MediaMade),
       annotations: annotations('Create a voiceover'),
     },
     guard(async (args, ctx) => {
@@ -439,7 +439,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
       description:
         'A subject without its background, local: ProRes 4444 with alpha and the sound, or a PNG, to lay over a new background. subject any (BiRefNet) cuts out products, animals or objects; people (MODNet) is fast enough for long video. region: one item by its bounds, followed; also a clip.set_mask matte. Long-running: a task, or {job_id, media_id} for job.get.',
       inputSchema: CreateCutoutInput,
-      outputSchema: withJob(MediaInfo),
+      outputSchema: withJob(MediaMade),
       annotations: annotations('Cut out a subject'),
     },
     guard(async (args, ctx) => {
@@ -510,7 +510,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
       description:
         'A steadied copy of shaky video, local (vid.stab): one pass measures the camera shake over the whole media, a second moves each frame against a smoothed camera path. New media, ProRes with the sound, to put on the timeline in place of the shaky clip (clip.replace keeps its place and timing). Long-running: a task, or {job_id, media_id} for job.get.',
       inputSchema: CreateStabilizedInput,
-      outputSchema: withJob(MediaInfo),
+      outputSchema: withJob(MediaMade),
       annotations: annotations('Steady shaky video'),
     },
     guard(async (args, ctx) => {
@@ -568,7 +568,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
       title: 'Add resolution',
       description: `A larger copy of low-resolution video or an image with detail drawn in, local: Real-ESRGAN (realesr-general-x4v3, on the CPU) makes each frame four times the size, then it is resized to scale. Slow: on 8 cores about 1 s a frame for 320x180, 2.5 s for 640x360. Sources up to 1280x720, results up to ${UPSCALE_LIMITS.longEdge} px on the long edge. New media (ProRes with the sound, or a PNG) to put in place of the original (clip.replace keeps its place and timing). Long-running: a task, or {job_id, media_id} for job.get.`,
       inputSchema: CreateUpscaledInput,
-      outputSchema: withJob(MediaInfo),
+      outputSchema: withJob(MediaMade),
       annotations: annotations('Add resolution'),
     },
     guard(async (args, ctx) => {
@@ -715,7 +715,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
           media_id: args.media_id,
           model: SOUND_MODELS.stems,
           stems: Object.fromEntries(
-            stems.map((s) => [s, mediaInfo(records.get(s) as MediaRecord)]),
+            stems.map((s) => [s, mediaMade(records.get(s) as MediaRecord)]),
           ),
         }) as never;
       const key = args.idempotency_key ? { idempotencyKey: args.idempotency_key } : {};
@@ -850,7 +850,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
         "Takes minutes. Long-running: a task, or {job_id, media_id} for job.get. The same recipe returns the same media. Provider limits (plan length, credits, file size) come back as limit_exceeded with the provider's error_code.",
       ].join(' '),
       inputSchema: CreateLipsyncInput,
-      outputSchema: withJob(MediaInfo),
+      outputSchema: withJob(MediaMade),
       annotations: { ...annotations('Lip-sync a video to new speech'), openWorldHint: true },
     },
     guard(async (args, ctx) => {

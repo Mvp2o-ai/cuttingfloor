@@ -23,6 +23,7 @@ import {
   KEEP_THEN,
   type MediaGetResult,
   type MediaInfo,
+  type MediaMade,
   type MediaOrigin,
   type MediaRef,
   mediaNotReady,
@@ -1229,6 +1230,26 @@ export function mediaInfo(
       : {}),
     ...(record.warnings?.length ? { warnings: record.warnings } : {}),
     ...(record.error ? { error: record.error } : {}),
+  };
+}
+
+/** A media in brief, as a tool that imports or makes it answers: media.get gives the rest. */
+export function mediaMade(record: MediaRecord): MediaMade {
+  const info = mediaInfo(record);
+  return {
+    media_id: info.media_id,
+    name: info.name,
+    status: info.status,
+    kind: info.kind,
+    duration_seconds: info.duration_seconds,
+    fps: info.fps,
+    width: info.width,
+    height: info.height,
+    has_video: info.has_video,
+    has_audio: info.has_audio,
+    analysis: info.analysis,
+    ...(info.warnings ? { warnings: info.warnings } : {}),
+    details: `media.get ${info.media_id}: the full record (links, origin, analyses, the probe)`,
   };
 }
 
