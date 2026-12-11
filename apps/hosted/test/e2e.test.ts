@@ -258,7 +258,17 @@ async function importMedia(
   const done = await waitJob(started.job_id);
   if (done.status !== 'completed' || done.error)
     throw new Error(`import failed: ${JSON.stringify(done.error)}`);
-  return done.result as Record<string, unknown> & { media_id: string };
+  return fullRecord(done.result as Record<string, unknown>);
+}
+
+/** An import or create answers with the media in brief, naming media.get for the full record. */
+async function fullRecord(
+  brief: Record<string, unknown> | undefined,
+): Promise<Record<string, unknown> & { media_id: string }> {
+  expect(brief?.details).toMatch(/^media\.get /);
+  return ok<Record<string, unknown> & { media_id: string }>(client, 'media.get', {
+    media_id: brief?.media_id,
+  });
 }
 
 const media: Record<string, string> = {};
@@ -755,7 +765,7 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       },
     });
     const done = await waitJob(started.job_id);
-    expect(done.result).toMatchObject({
+    expect(await fullRecord(done.result as Record<string, unknown>)).toMatchObject({
       status: 'ready',
       name: 'from the chat.mp4',
       origin: { from: 'url', url: `${fileBase}/portrait.mp4`, attached: true },
@@ -3283,7 +3293,7 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
     async function create(tool: string, args: Record<string, unknown>) {
       const { done } = await made(tool, args);
       if (!done.result) throw new Error(`${tool} failed: ${JSON.stringify(done.error)}`);
-      return done.result;
+      return fullRecord(done.result as Record<string, unknown>);
     }
 
     /** Red video on V1 and the created media over it on V2, as a 1280×720 frame. */
