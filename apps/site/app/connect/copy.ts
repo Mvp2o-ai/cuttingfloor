@@ -4,9 +4,10 @@ import { KEEP_FILES } from '../pricing.ts';
 // The words on /connect that aren't one app's steps, shared by the page, its FAQPage data and
 // its Markdown twin so the three never disagree.
 
-export const CONNECT_TITLE = 'Connect cuttingfloor to Claude, ChatGPT, Codex, Cursor and more';
+export const CONNECT_TITLE =
+  'Connect cuttingfloor to Kazi, Claude, ChatGPT, Codex, Cursor and more';
 export const CONNECT_DESCRIPTION =
-  'cuttingfloor gives the AI agent you already use real video editing tools. Stay in Claude, ChatGPT, Codex, Cursor, Kazi or any MCP app, add one server address and sign in. Steps for each app.';
+  'cuttingfloor gives the AI agent you already use real video editing tools. Stay in Kazi, Claude, ChatGPT, Codex, Cursor or any MCP app, add one server address and sign in. Steps for each app.';
 export const CONNECT_LEAD =
   'cuttingfloor isn’t another editor with AI inside. It gives the agent you already use the tools to edit video. Stay where you are, add one server address and sign in.';
 

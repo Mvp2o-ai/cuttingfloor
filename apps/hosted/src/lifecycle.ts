@@ -54,11 +54,11 @@ import {
 //   (`POST /account/notifications`, kept as `expiry_emails: off` in its WorkOS metadata).
 // - Stripe's webhook (`POST /stripe/webhook`) credits cuttingfloor's packs and takes back refunds
 //   (stripe-credits.ts), and the site does the same as checkout returns (`POST /account/payments`),
-//   whichever is first. (App Store packs of the old Cutting Floor AI app are in the ledger's
+//   whichever is first. (App Store packs of the old CuttingfloorAI app are in the ledger's
 //   history only: purchases there go through Kazi now.)
 // - Lifetime is not given for using a client, or for being a Kazi member: only the `plan` tag gives
 //   it (access.ts).
-// - A partner whose users never sign in here (the Cutting Floor AI app, through one-mcp) gets a
+// - A partner whose users never sign in here (the CuttingfloorAI app, through one-mcp) gets a
 //   script key for each of them (`POST /partner/keys`). The account is the one with that email,
 //   made when there is none; one the partner made (`plan_reason: made by <partner>`, with no plan)
 //   gets no welcome email from us. The partner's
@@ -522,7 +522,7 @@ export class Lifecycle {
           to: user.email,
           subject: 'Welcome to cuttingfloor',
           lines: [
-            'Your agent can edit video now. Add cuttingfloor to it once: the welcome page has the step for Claude, Claude Code, Cursor, Codex, ChatGPT and Kazi.',
+            'Your agent can edit video now. Add cuttingfloor to it once: the welcome page has the step for Kazi, Claude, Claude Code, Cursor, Codex and ChatGPT.',
             `The address is ${welcome.serverUrl}/mcp. Your agent opens a sign-in the first time; use this same account.`,
             `Then ask it for an edit, for example: "Import my video and cut out the pauses and ums." Making is free: edits, exports, motion graphics, voiceovers. Exports download with a cuttingfloor watermark, and removing the watermark costs credits, priced by the video's length; your account gets ${FREE_CREDITS} credits when your agent activates it. No card, no time limit.`,
           ],

@@ -2,9 +2,9 @@ import type { Metadata } from 'next';
 import { Items, LegalPage, P, Part, Steps } from '../legal.tsx';
 
 export const metadata: Metadata = {
-  title: 'Delete your account — Cutting Floor AI',
+  title: 'Delete your account — CuttingfloorAI',
   description:
-    'How to delete your Cutting Floor AI account, in the app or by email, which data is deleted, and which is kept and for how long.',
+    'How to delete your CuttingfloorAI account, in the app or by email, which data is deleted, and which is kept and for how long.',
   alternates: {
     canonical: '/delete-account',
     types: { 'text/markdown': '/delete-account.md' },
@@ -16,7 +16,7 @@ const privacy = (
 );
 
 // The account deletion page app stores ask for (Google Play): it names the app and its developer,
-// gives the steps, and says what is deleted and what is kept, for how long. The Cutting Floor AI
+// gives the steps, and says what is deleted and what is kept, for how long. The CuttingfloorAI
 // app signs in to the same account as Kazi, so the lists follow kazi.apifunnel.ai/delete-account.
 export default function DeleteAccount() {
   return (
@@ -25,12 +25,12 @@ export default function DeleteAccount() {
       href="/delete-account"
       effective="December 1, 2026"
       title="Delete your account."
-      lede="Cutting Floor AI is an app from MVP2o, LLC. This page explains how to delete your Cutting Floor AI account, which data is deleted, and which is kept. You can ask at any time."
+      lede="CuttingfloorAI is an app from MVP2o, LLC. This page explains how to delete your CuttingfloorAI account, which data is deleted, and which is kept. You can ask at any time."
     >
       <Part title="Delete it in the app">
         <Steps
           items={[
-            'Open Cutting Floor AI and sign in.',
+            'Open CuttingfloorAI and sign in.',
             'Tap the Settings button (the gear) at the top of the screen.',
             <>
               Under Account, tap <strong>Delete account</strong>.
@@ -51,7 +51,7 @@ export default function DeleteAccount() {
         <Steps
           items={[
             <>Write an email to {privacy}.</>,
-            'Send it from the email address your Cutting Floor AI account uses.',
+            'Send it from the email address your CuttingfloorAI account uses.',
             <>
               Use the subject <strong>Delete my account</strong>.
             </>,
@@ -70,12 +70,12 @@ export default function DeleteAccount() {
             'My Files and everything the assistant saved for you.',
             'Your conversations with the assistant, voice and chat, and what it remembers about you.',
             'Your connected apps and accounts, and the access they gave the app.',
-            'Any Cutting Floor credits left on your account, and the record of the credits you bought and spent.',
+            'Any CuttingfloorAI credits left on your account, and the record of the credits you bought and spent.',
             'Your customer record and saved card at Stripe, our payment processor, if you paid by card.',
           ]}
         />
         <P>
-          Cutting Floor AI signs in with the same account as Kazi, our sister app. Deleting your
+          CuttingfloorAI signs in with the same account as Kazi, our sister app. Deleting your
           account deletes it for Kazi too.
         </P>
       </Part>

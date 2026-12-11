@@ -47,7 +47,7 @@ export function ReferralLanding() {
             <div>
               <h2 className="display">Real clips, edited by asking.</h2>
               <p className="compare-lede">
-                A creator’s own ChatGPT, Claude or Kazi, with cuttingfloor connected. Tap one to see
+                A creator’s own Kazi, ChatGPT or Claude, with cuttingfloor connected. Tap one to see
                 what they asked for and every step.
               </p>
             </div>

@@ -29,8 +29,8 @@ function agentDemo(source: AgentSource): Demo | undefined {
 }
 
 const OTHERS: Record<AgentSource, string> = {
-  chatgpt: 'Claude, Codex, Cursor and Kazi',
-  claude: 'ChatGPT, Codex, Cursor and Kazi',
+  chatgpt: 'Kazi, Claude, Codex and Cursor',
+  claude: 'Kazi, ChatGPT, Codex and Cursor',
 };
 
 /**

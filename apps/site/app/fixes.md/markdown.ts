@@ -11,7 +11,7 @@ export function markdown(): string {
     path: '/fixes',
     title: 'Common video editing problems, and how to fix them with AI',
     summary:
-      'Connect cuttingfloor to the AI you already use (ChatGPT, Claude or Kazi), give it the video and say what is wrong. The problems people search for most; each has its own page with what the agent does about it and what to type.',
+      'Connect cuttingfloor to the AI you already use (Kazi, ChatGPT or Claude), give it the video and say what is wrong. The problems people search for most; each has its own page with what the agent does about it and what to type.',
     updated: FIXES_UPDATED,
     body: list(FIXES.map((f) => `${pageLink(f.problem, fixPath(f))}: ${fixLead(f)}`)),
   });

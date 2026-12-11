@@ -11,7 +11,7 @@ import { Breadcrumbs, Footer, JsonLd, Nav, SIGN_UP } from '../shell.tsx';
 
 const TITLE = 'AI video editor your agent runs: a CapCut, Descript and VEED alternative';
 const DESCRIPTION =
-  'You bring the taste, your agent brings the skill of a professional editor. Connect Claude, ChatGPT or Cursor to cuttingfloor, say what you want, and get the finished video back. An alternative to CapCut, Descript, VEED and Kapwing.';
+  'You bring the taste, your agent brings the skill of a professional editor. Connect Kazi, Claude, ChatGPT or Cursor to cuttingfloor, say what you want, and get the finished video back. An alternative to CapCut, Descript, VEED and Kapwing.';
 
 export const metadata: Metadata = {
   title: `${TITLE} | cuttingfloor`,
@@ -71,7 +71,7 @@ const SHOWN = [
 const FAQS = [
   {
     q: 'Is there an AI that edits videos for you?',
-    a: 'Yes. Connect cuttingfloor to Claude, ChatGPT, Codex, Cursor or Kazi and describe the video you want. Your agent does the editing and sends back a finished MP4.',
+    a: 'Yes. Connect cuttingfloor to Kazi, Claude, ChatGPT, Codex or Cursor and describe the video you want. Your agent does the editing and sends back a finished MP4.',
   },
   {
     q: 'Do I need to know how to edit?',
@@ -230,7 +230,7 @@ export default function Alternatives() {
               <span className="n">03</span>
               <h3>It lives where you already work.</h3>
               <p>
-                Claude, ChatGPT, Codex, Cursor or Kazi. The same chat you have open now becomes your
+                Kazi, Claude, ChatGPT, Codex or Cursor. The same chat you have open now becomes your
                 editing room.
               </p>
             </li>

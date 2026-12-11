@@ -496,7 +496,7 @@
             "description": "ISO 8601 UTC"
           },
           "made_by": {
-            "description": "The partner that made the account for its own user (e.g. the Cutting Floor AI app); null when the person signed up here",
+            "description": "The partner that made the account for its own user (e.g. the CuttingfloorAI app); null when the person signed up here",
             "type": ["string", "null"]
           },
           "referral": {

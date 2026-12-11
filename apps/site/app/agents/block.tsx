@@ -6,15 +6,15 @@ import { NOT_FROM_AGENT } from '../from.tsx';
 import { McpAddress } from '../mcp-address.tsx';
 import { SendToSelf } from './send.tsx';
 
-// "Do it from your agent": ChatGPT, Claude and Kazi side by side, each with its one-line setup and
-// its own page, under the address they all paste. ChatGPT and Claude take a few clicks on a
-// computer; Kazi is last, where asking is the whole setup. Job pages, walkthroughs and the demos
+// "Do it from your agent": Kazi, ChatGPT and Claude side by side, each with its one-line setup and
+// its own page, under the address they all paste. Kazi leads, where asking is the whole setup;
+// ChatGPT and Claude take a few clicks on a computer. Job pages, walkthroughs and the demos
 // hub end with it, so every job names every agent. The English setup lines are the home page's,
 // from clients.ts; the Spanish ones keep each app's own button names in English, as the apps show
 // them. The last line says how the video gets in: ChatGPT takes a file attached in the chat; the
 // others give an upload link (media.upload).
 
-const ORDER = ['chatgpt', 'claude', 'kazi'] as const;
+const ORDER = ['kazi', 'chatgpt', 'claude'] as const;
 
 const ES_HOW: Record<string, string> = {
   kazi: 'En Kazi (app.apifunnel.ai), abre Servers y agrega tu propio servidor. Pega la dirección, elige Connect e inicia sesión. O pídeselo a Kazi.',
@@ -27,7 +27,7 @@ const ES_HOW: Record<string, string> = {
 const TEXT = {
   en: {
     label: 'Do it from your agent',
-    heading: 'ChatGPT, Claude or Kazi.',
+    heading: 'Kazi, ChatGPT or Claude.',
     page: (name: string) => `Edit with ${name}`,
     video:
       'Then send your video: attach it in the chat in ChatGPT, or your AI gives you a link to send it from your phone or computer.',
@@ -36,7 +36,7 @@ const TEXT = {
   },
   es: {
     label: 'Hazlo desde tu agente',
-    heading: 'ChatGPT, Claude o Kazi.',
+    heading: 'Kazi, ChatGPT o Claude.',
     page: (name: string) => `Editar con ${name} (en inglés)`,
     video:
       'Luego manda tu video: adjúntalo en el chat en ChatGPT, o tu IA te da un enlace para mandarlo desde el teléfono o la computadora.',

@@ -28,9 +28,9 @@ export const VERSUS: Versus[] = [
     title: 'CapCut vs cuttingfloor',
     metaTitle: 'CapCut vs cuttingfloor: timeline app or agent tool call | cuttingfloor',
     metaDescription:
-      'CapCut is a timeline you open and work in. cuttingfloor is editing tools an AI agent calls, so the cut happens in Claude, ChatGPT or Cursor. What each does better.',
+      'CapCut is a timeline you open and work in. cuttingfloor is editing tools an AI agent calls, so the cut happens in Kazi, Claude, ChatGPT or Cursor. What each does better.',
     answer:
-      'CapCut is a timeline editor you open and work in yourself. cuttingfloor is a set of video editing tools an AI agent calls, so the edit happens inside Claude, ChatGPT or Cursor without opening an app. Both cut, caption and export. CapCut needs you at the timeline; cuttingfloor needs a sentence and then a look at the result.',
+      'CapCut is a timeline editor you open and work in yourself. cuttingfloor is a set of video editing tools an AI agent calls, so the edit happens inside Kazi, Claude, ChatGPT or Cursor without opening an app. Both cut, caption and export. CapCut needs you at the timeline; cuttingfloor needs a sentence and then a look at the result.',
     sides: [
       {
         name: 'cuttingfloor',
@@ -53,7 +53,7 @@ export const VERSUS: Versus[] = [
     faqs: [
       {
         q: 'Does CapCut work inside Claude or ChatGPT?',
-        a: 'Not officially. CapCut publishes no MCP server and no editing API; community projects write CapCut draft files directly, which works until the draft format changes. cuttingfloor is an MCP server, so Claude, ChatGPT, Codex, Cursor and Kazi call it as tools.',
+        a: 'Not officially. CapCut publishes no MCP server and no editing API; community projects write CapCut draft files directly, which works until the draft format changes. cuttingfloor is an MCP server, so Kazi, Claude, ChatGPT, Codex and Cursor call it as tools.',
       },
       {
         q: 'Can cuttingfloor open or export a CapCut project?',
@@ -73,7 +73,7 @@ export const VERSUS: Versus[] = [
     metaTitle:
       'Descript vs cuttingfloor: transcript editing in an app or in your agent | cuttingfloor',
     metaDescription:
-      'Both cut video by editing its words. Descript does it in its own editor; cuttingfloor does it inside Claude, ChatGPT or Cursor and exports the timeline. Where each wins.',
+      'Both cut video by editing its words. Descript does it in its own editor; cuttingfloor does it inside Kazi, Claude, ChatGPT or Cursor and exports the timeline. Where each wins.',
     answer:
       'Descript edits video by editing its transcript, in a desktop app built around that idea. cuttingfloor cuts by word timings too, but the transcript and the cut both happen inside the AI agent you already use, and the finished timeline exports to your editing app. Same idea, a different place to work.',
     sides: [
@@ -142,7 +142,7 @@ export const VERSUS: Versus[] = [
     faqs: [
       {
         q: 'Are Vidova and cuttingfloor the same kind of product?',
-        a: 'Yes. Both are MCP servers that give an AI agent video editing tools, and both are aimed at people editing through Claude, ChatGPT or another agent rather than in an editing app. The differences are licensing, self-hosting, pricing and how much the agent can verify.',
+        a: 'Yes. Both are MCP servers that give an AI agent video editing tools, and both are aimed at people editing through Kazi, Claude, ChatGPT or another agent rather than in an editing app. The differences are licensing, self-hosting, pricing and how much the agent can verify.',
       },
       {
         q: 'Can I self-host Vidova?',
@@ -161,7 +161,7 @@ export const VERSUS: Versus[] = [
     title: 'VEED vs cuttingfloor',
     metaTitle: 'VEED vs cuttingfloor: browser editor or tools your agent calls | cuttingfloor',
     metaDescription:
-      'VEED is a video editor in a browser tab. cuttingfloor is a set of editing tools an AI agent calls from Claude, ChatGPT or Cursor. What each does better, from public docs.',
+      'VEED is a video editor in a browser tab. cuttingfloor is a set of editing tools an AI agent calls from Kazi, Claude, ChatGPT or Cursor. What each does better, from public docs.',
     answer:
       'VEED is a video editor you use in a browser tab. cuttingfloor is a set of video editing tools an AI agent calls, so there is no editor window at all: you ask, the agent edits, and the result comes back as a video you can watch or a timeline your editing app opens.',
     sides: [
@@ -189,7 +189,7 @@ export const VERSUS: Versus[] = [
       },
       {
         q: 'Which is easier to start with?',
-        a: 'VEED, for most people. You open a tab and edit. cuttingfloor takes a connection step first, adding its MCP server address to Claude, ChatGPT, Codex or Cursor, and is quickest for someone already working in one of those.',
+        a: 'VEED, for most people. You open a tab and edit. cuttingfloor takes a connection step first, adding its MCP server address to Kazi, Claude, ChatGPT, Codex or Cursor, and is quickest for someone already working in one of those.',
       },
       {
         q: 'Can cuttingfloor replace VEED for social video?',

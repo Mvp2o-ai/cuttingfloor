@@ -1,6 +1,6 @@
 import type { ReactNode } from 'react';
 
-// Two ways in, side by side, for a visitor on an Android phone: the Cutting Floor AI app, which
+// Two ways in, side by side, for a visitor on an Android phone: the CuttingfloorAI app, which
 // edits by voice (hold to talk, say the edit), and Kazi in the browser. Someone new to AI agents
 // who lands on a phone gets more from talking than from a chat they've never used, so the app
 // leads. The script in from.tsx sets <html data-android> before the first paint, and globals.css
@@ -45,7 +45,7 @@ export function AndroidWays({
               src="/android/app.webp"
               width={720}
               height={1003}
-              alt="Cutting Floor AI on a phone: a clip in the viewer, the editing floor, and a Hold to talk button"
+              alt="CuttingfloorAI on a phone: a clip in the viewer, the editing floor, and a Hold to talk button"
             />
           </span>
           <span className="label way-kind">Android app</span>

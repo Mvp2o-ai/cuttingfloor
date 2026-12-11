@@ -14,6 +14,7 @@ import { Prompts } from './prompts.tsx';
 import { FAQS, structuredData } from './seo.ts';
 import { Session } from './session/session.tsx';
 import { Check, Footer, JsonLd, Nav, SIGN_UP } from './shell.tsx';
+import { StoreBadges } from './stores.tsx';
 
 // The home page's Markdown version is /index.md; layout.tsx has the rest of its metadata.
 export const metadata: Metadata = {
@@ -27,7 +28,7 @@ const MORE_DEMOS = DEMOS.slice(3);
 // Linking here plays the session from the top.
 const SESSION_ID = 'session';
 
-// The agents it already works in. Kazi is ours, so it leads, in the accent.
+// The agents it already works in. Kazi is ours, so it leads, in its own wordmark.
 const CLIENTS = [
   'Kazi',
   'Claude',
@@ -136,6 +137,7 @@ export default function Home() {
                   Watch it edit
                 </a>
               </div>
+              <StoreBadges place="home" />
               <p>
                 Open source ({LICENCE}): <a href="/self-host">run it yourself, free</a>.
               </p>
@@ -162,7 +164,7 @@ export default function Home() {
             <div>
               <h2 className="display">Real clips, edited by asking.</h2>
               <p className="compare-lede">
-                A creator’s own ChatGPT, Claude or Kazi, with cuttingfloor connected. Tap one to see
+                A creator’s own Kazi, ChatGPT or Claude, with cuttingfloor connected. Tap one to see
                 what they asked for and every step.
               </p>
             </div>

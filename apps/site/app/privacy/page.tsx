@@ -62,9 +62,9 @@ export default function Privacy() {
         <P>Each one gets only what its job needs:</P>
         <Items
           items={[
-            'The app you connected (ChatGPT, Claude, Kazi or another) gets tool results, under its own privacy policy: the names, sizes and details of your media, transcripts and measurements of it, timelines, previews, download links that expire, and the ids that tie one step to the next. Never your email, payment details or keys.',
+            'The app you connected (Kazi, ChatGPT, Claude or another) gets tool results, under its own privacy policy: the names, sizes and details of your media, transcripts and measurements of it, timelines, previews, download links that expire, and the ids that tie one step to the next. Never your email, payment details or keys.',
             'Hosting: Hetzner runs the editor and holds your media, in Ashburn, Virginia (USA); transcripts, voiceovers, cutouts and the search index are made there too. Vercel runs this website and its analytics.',
-            'Accounts and payments: WorkOS (sign-in and accounts), Stripe (payments and invoices), Apple (credits bought in the Cutting Floor AI iPhone app). Your credit balance is kept by us, with your other account records.',
+            'Accounts and payments: WorkOS (sign-in and accounts), Stripe (payments and invoices), Apple (credits bought in the CuttingfloorAI iPhone app). Your credit balance is kept by us, with your other account records.',
             'Kazi, our sister product: your name and email, only when you go on from our site into Kazi.',
             'Email: Resend sends account email.',
             'Judgment model: TypeSafe gets the frames and text your agent asks a question about (judge.ask, media.seek, or a look through a video), only to answer it.',
