@@ -1,5 +1,14 @@
 # cuttingfloor
 
+## 0.93.1
+
+### Patch Changes
+
+- db916bb: The phone app is written CuttingfloorAI everywhere: the site (the Android tile and strip, the account deletion page, the privacy policy) and the admin API's description of partner accounts.
+- 0539b8a: Kazi is named first wherever the site, emails and the watermark card list the apps cuttingfloor works in: the connect row under the hero, the "Do it from your agent" block, each demo's setup steps, the guides, comparisons, FAQ, titles and descriptions, and the welcome email; the watermark card reads "Works in Kazi · ChatGPT · Claude". On skill pages, Kazi's name is its orange wordmark instead of the site's green.
+- ba70da4: The new cuttingfloor logo, with its AI badge: in the site's headers, the upload, recording, library and sound views, and the watermark and review cards on unreleased exports. Account emails carry the name and badge without the mark. public/logos has both versions as SVG. Kazi's wordmark is in Kazi's orange, not the site's green.
+- 0fab46a: The home page shows the CuttingfloorAI app's App Store and Google Play badges under the hero on every device but an Android phone, which already leads with the app; the Markdown home page links both stores.
+
 ## 0.93.0
 
 ### Minor Changes
