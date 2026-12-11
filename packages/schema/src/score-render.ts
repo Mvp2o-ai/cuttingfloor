@@ -1,7 +1,7 @@
 import * as z from 'zod/v4';
 import { ScoreId } from './ids.ts';
 import { BarPosition, scorePosition } from './score-tools.ts';
-import { MediaInfo } from './tools.ts';
+import { MediaMade } from './tools.ts';
 
 // score.render: a score, or a range of it, as audio media. The only numbers it holds protect the
 // platform (the engine's own limits, in packages/engine): no level is assumed for where sound
@@ -94,7 +94,7 @@ export const ScoreRenderFacts = z.object({
 });
 export type ScoreRenderFacts = z.infer<typeof ScoreRenderFacts>;
 
-export const ScoreRenderResult = MediaInfo.extend({
+export const ScoreRenderResult = MediaMade.extend({
   render: ScoreRenderFacts,
   qa_note: z.string().optional().describe('How to check music that cannot be heard from here'),
 });

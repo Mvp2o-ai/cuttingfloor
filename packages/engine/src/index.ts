@@ -85,6 +85,7 @@ export {
   makingJob,
   mayBeTransparent,
   mediaInfo,
+  mediaMade,
   mediaOrigin,
   mediaRef,
   notReady,

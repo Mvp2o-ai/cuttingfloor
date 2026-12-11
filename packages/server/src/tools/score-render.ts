@@ -6,7 +6,7 @@ import {
   scoreEnd,
   secondsToBeats,
 } from '@cuttingfloor/core';
-import { type MediaRecord, MUSIC_LIMITS, mediaInfo } from '@cuttingfloor/engine';
+import { type MediaRecord, MUSIC_LIMITS, mediaMade } from '@cuttingfloor/engine';
 import {
   CfError,
   SCORE_RENDER_BARS,
@@ -164,7 +164,7 @@ export function registerScoreRenderTools(server: ToolHost, deps: ServerDeps): vo
         Object.keys(doc.media),
         positionAt(doc, until).seconds,
         async (record) => ({
-          ...mediaInfo(record),
+          ...mediaMade(record),
           render: await read(record),
           qa_note: SCORE_QA_NOTE,
         }),

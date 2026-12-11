@@ -1488,6 +1488,29 @@ export const MediaInfo = z.object({
 });
 export type MediaInfo = z.infer<typeof MediaInfo>;
 
+/** Where the full record of a media is, carried by every answer that gives it in brief. */
+export const MediaDetails = z.string().describe('The call that gives the full record');
+
+/**
+ * What a tool that imports or makes media answers with: the media in brief, enough to edit with.
+ * media.get gives the full record (links, origin, analyses, the probe).
+ */
+export const MediaMade = MediaInfo.pick({
+  media_id: true,
+  name: true,
+  status: true,
+  kind: true,
+  duration_seconds: true,
+  fps: true,
+  width: true,
+  height: true,
+  has_video: true,
+  has_audio: true,
+  analysis: true,
+  warnings: true,
+}).extend({ details: MediaDetails });
+export type MediaMade = z.infer<typeof MediaMade>;
+
 /** media.get: the media, with everything the probe read and the analyses include asks for in full. */
 export const MediaGetResult = MediaInfo.extend({
   ...MarkNoteFields,
@@ -1575,6 +1598,7 @@ export const MediaListResult = z.object({
     .int()
     .nullable()
     .describe('offset for the next page of media; null on the last'),
+  details: MediaDetails,
   media: z
     .array(
       z.object({
@@ -2207,7 +2231,7 @@ export const CreateStemsResult = z.object({
   media_id: MediaId.describe('The media the stems came from'),
   model: z.string(),
   stems: z
-    .record(z.string(), MediaInfo)
+    .record(z.string(), MediaMade)
     .describe('Per stem asked for: the new audio media (32-bit float WAV, 44.1 kHz stereo)'),
 });
 

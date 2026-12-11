@@ -111,6 +111,7 @@ export async function listHeld(
   const from = page.uploadOffset ?? 0;
   return {
     next_offset: page.offset + page.limit < media.length ? page.offset + page.limit : null,
+    details: 'media.get with a media_id: its full record (links, analyses, the probe)',
     media: await Promise.all(
       media.slice(page.offset, page.offset + page.limit).map(async (r) => ({
         media_id: r.media_id,

@@ -15,6 +15,7 @@ import {
   mayBeTransparent,
   measureLoudness,
   mediaInfo,
+  mediaMade,
   mediaRgbFrames,
   mediaStills,
   noAudio,
@@ -49,9 +50,9 @@ import {
   MediaDeleteResult,
   MediaGetResult,
   MediaImportInput,
-  MediaInfo,
   MediaListInput,
   MediaListResult,
+  MediaMade,
   type MediaPage,
   MediaRefInput,
   MediaUploadInput,
@@ -647,7 +648,7 @@ export function registerMediaTools(server: ToolHost, deps: ServerDeps): void {
         `Long-running: returns a task, or {job_id, media_id}. The media_id is editable once the job reports processing, so start every import, then edit. The same file returns the same media_id; the copy stays here ${span(KEEP_MS.media)} after last use.`,
       ].join(' '),
       inputSchema: MediaImportInput,
-      outputSchema: withJob(MediaInfo),
+      outputSchema: withJob(MediaMade),
       // ChatGPT passes a file the user attached as this argument; the player shows the import.
       annotations: {
         title: 'Import media',
@@ -741,7 +742,7 @@ export function registerMediaTools(server: ToolHost, deps: ServerDeps): void {
           meta: { media_id: known.media_id },
           ...(args.idempotency_key ? { idempotencyKey: args.idempotency_key } : {}),
         });
-        const result = ok(mediaInfo(known));
+        const result = ok(mediaMade(known));
         return jobReply(
           await store.update(done, {
             status: 'completed',
@@ -1772,7 +1773,7 @@ async function startIngest(
               },
             },
       );
-      return ok(mediaInfo(done)) as never;
+      return ok(mediaMade(done)) as never;
     },
     admit,
   );
