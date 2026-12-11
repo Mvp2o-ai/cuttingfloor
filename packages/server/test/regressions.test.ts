@@ -39,7 +39,11 @@ async function importMedia(path: string): Promise<Record<string, unknown> & { me
     240_000,
   );
   if (done.error) throw new Error(`import failed: ${JSON.stringify(done.error)}`);
-  return done.result as Record<string, unknown> & { media_id: string };
+  // It answers in brief; media.get gives the full record.
+  expect(done.result?.details).toMatch(/^media\.get /);
+  return ok<Record<string, unknown> & { media_id: string }>(client, 'media.get', {
+    media_id: done.result?.media_id,
+  });
 }
 
 /** RGB of one pixel of an image. */
