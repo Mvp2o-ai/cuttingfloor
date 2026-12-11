@@ -35,7 +35,7 @@ export default function Support() {
         <Items
           items={[
             'The email you signed in with.',
-            'The app you use cuttingfloor from (ChatGPT, Claude, Kazi or another).',
+            'The app you use cuttingfloor from (Kazi, ChatGPT, Claude or another).',
             'What you asked for, and what happened instead. A job id or media id from the reply helps.',
             'A link to the export, if it is about a video.',
           ]}

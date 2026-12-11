@@ -3,6 +3,7 @@ import cli from '../../cli/package.json' with { type: 'json' };
 import { NOT_ANDROID, onlyAndroid, playUrl } from './android.tsx';
 import { NOT_FROM_AGENT, onlyFrom } from './from.tsx';
 import { kaziUrl } from './kazi.tsx';
+import { Logotype } from './logo.tsx';
 import { DOCS_URL, SITE_URL } from './seo.ts';
 import { NavCta, NavSignIn } from './signed-in.tsx';
 
@@ -44,7 +45,7 @@ export function Nav({ cta = 'Start free', strip = true }: { cta?: string; strip?
       <div className="nav-inner">
         <a className="wordmark" href="/" translate="no">
           <Marker />
-          cuttingfloor
+          <Logotype />
         </a>
         <nav className="nav-links" aria-label="Sections">
           <a className="nav-live" href={LIVE_DEMO} rel="noopener" data-track="Live demo: menu">
@@ -76,7 +77,7 @@ export function Nav({ cta = 'Start free', strip = true }: { cta?: string; strip?
             </b>
             <small>
               Kazi gives Big Buck Bunny a happier ending. Free, no sign-up. Then add it to your
-              ChatGPT, Claude or Kazi.
+              Kazi, ChatGPT or Claude.
             </small>
           </a>
           <a
@@ -132,7 +133,7 @@ export function Nav({ cta = 'Start free', strip = true }: { cta?: string; strip?
               Edit by voice on this phone <span aria-hidden="true">→</span>
             </b>
             <small>
-              Cutting Floor AI for Android: hold to talk, say the edit. Free on Google Play.
+              CuttingfloorAI for Android: hold to talk, say the edit. Free on Google Play.
             </small>
           </a>
         </>

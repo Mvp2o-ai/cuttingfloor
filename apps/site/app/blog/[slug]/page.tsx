@@ -119,7 +119,7 @@ export default async function BlogPostPage({ params }: Props) {
             <a href={p.tryIt.href} rel="noopener" data-track="Blog: try it (end)">
               {p.tryIt.label}
             </a>{' '}
-            · <a href="/connect">Add it to ChatGPT, Claude or another app</a>
+            · <a href="/connect">Add it to Kazi, ChatGPT, Claude or another app</a>
           </p>
         </section>
         <Footer />

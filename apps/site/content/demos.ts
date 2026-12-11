@@ -1,4 +1,4 @@
-// Agent demos: a creator's own assistant (Claude, ChatGPT, Kazi) with cuttingfloor plugged in as
+// Agent demos: a creator's own assistant (Kazi, Claude, ChatGPT) with cuttingfloor plugged in as
 // an MCP tool, editing a real clip. Every video here is a real cuttingfloor render of that clip;
 // a clip that is someone else's plays from where they posted it (youtube).
 

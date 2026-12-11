@@ -8,11 +8,13 @@ import {
   TOOLKIT_LEDE,
   TOOLKIT_LINE,
 } from '../../content/toolkit.ts';
+import { playUrl } from '../android.tsx';
 import { connectMarkdown } from '../lib/connect-lines.ts';
 import { CREDIT_TEXT, keysMarkdown, plansTable, selfHostMarkdown } from '../lib/facts-markdown.ts';
 import { abs, doc, list, pageLink, table } from '../lib/markdown.ts';
 import { PROMPTS } from '../prompts.tsx';
 import { ALTERNATIVES, DESCRIPTION, FAQS, MCP_ADDRESS } from '../seo.ts';
+import { APP_STORE } from '../stores.tsx';
 
 // The home page as Markdown, built from the data its sections render: pains, prompts,
 // capabilities, plans, keys, alternatives, demos and the FAQ.
@@ -32,6 +34,10 @@ export function markdown(): string {
 ## What it is
 
 cuttingfloor is an open-source MCP server of video editing tools. Connect the agent you already use (Kazi, Claude, Claude Cowork, Claude Code, ChatGPT, ChatGPT Work, Codex or Cursor) and say what you want cut. It imports your footage, reads the transcript, trims, captions, mixes, makes the music and graphics and hands back a finished file.
+
+## The CuttingfloorAI app
+
+Edit by voice on your phone: hold to talk, say the edit. [App Store](${APP_STORE}) · [Google Play](${playUrl('index.md')})
 
 ## ${TOOLKIT_HEADLINE}
 

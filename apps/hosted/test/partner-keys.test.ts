@@ -15,7 +15,7 @@ import { Lifecycle } from '../src/lifecycle.ts';
 import { WorkosSubscribers } from '../src/sequence.ts';
 import { testLedger } from './test-ledger.ts';
 
-// Partner keys: a partner (one-mcp, for the Cutting Floor AI app) gets a script key for its user
+// Partner keys: a partner (one-mcp, for the CuttingfloorAI app) gets a script key for its user
 // by email, and the key calls /mcp and /v1 as that account. WorkOS is a stand-in here, answering
 // the calls the server makes; the real WorkOS runs in scripts/smoke-partner-keys.ts.
 

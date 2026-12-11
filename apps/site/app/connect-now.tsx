@@ -4,6 +4,12 @@ import { McpAddress } from './mcp-address.tsx';
 // and where the steps are. Kazi's mark is ours; ChatGPT's and Claude's come from Simple Icons.
 export const APPS = [
   {
+    slug: 'kazi',
+    name: 'Kazi',
+    // biome-ignore lint/performance/noImgElement: a small static PNG; next/image adds nothing
+    mark: <img src="/logos/kazi.png" alt="" aria-hidden="true" />,
+  },
+  {
     slug: 'chatgpt',
     name: 'ChatGPT',
     mark: (
@@ -26,12 +32,6 @@ export const APPS = [
         />
       </svg>
     ),
-  },
-  {
-    slug: 'kazi',
-    name: 'Kazi',
-    // biome-ignore lint/performance/noImgElement: a small static PNG; next/image adds nothing
-    mark: <img src="/logos/kazi.png" alt="" aria-hidden="true" />,
   },
 ] as const;
 

@@ -19,7 +19,7 @@ const TEXT = {
     later: 'Or set it up later:',
     button: 'Send me the setup',
     subject: 'Set up cuttingfloor',
-    body: 'Connect cuttingfloor to ChatGPT, Claude or Kazi:',
+    body: 'Connect cuttingfloor to Kazi, ChatGPT or Claude:',
   },
   es: {
     lead: (app?: string) =>
@@ -30,7 +30,7 @@ const TEXT = {
     later: 'O configúralo después:',
     button: 'Mandarme las instrucciones',
     subject: 'Configurar cuttingfloor',
-    body: 'Conecta cuttingfloor a ChatGPT, Claude o Kazi:',
+    body: 'Conecta cuttingfloor a Kazi, ChatGPT o Claude:',
   },
 };
 

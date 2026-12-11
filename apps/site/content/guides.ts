@@ -169,10 +169,10 @@ export const GUIDES: Guide[] = [
   {
     slug: 'editar-videos-con-ia',
     lang: 'es',
-    title: 'Cómo editar videos con IA, desde ChatGPT, Claude o Kazi',
+    title: 'Cómo editar videos con IA, desde Kazi, ChatGPT o Claude',
     metaTitle: 'Editar videos con IA: tu agente corta, subtitula y exporta | cuttingfloor',
     metaDescription:
-      'Conecta cuttingfloor a ChatGPT, Claude o Kazi y pide la edición con tus palabras: cortar pausas, subtítulos, música, formato vertical para Reels y TikTok. Recibes el video terminado.',
+      'Conecta cuttingfloor a Kazi, ChatGPT o Claude y pide la edición con tus palabras: cortar pausas, subtítulos, música, formato vertical para Reels y TikTok. Recibes el video terminado.',
     answer:
       'Conecta cuttingfloor al agente que ya usas (Kazi, Claude o ChatGPT) y pídele la edición con tus palabras. Corta las pausas y los errores, pone subtítulos, música y títulos, adapta el formato para Reels, TikTok o Shorts, revisa una vista previa y te entrega el video terminado en MP4.',
     updated: '2026-11-04',
@@ -204,7 +204,7 @@ export const GUIDES: Guide[] = [
     faqs: [
       {
         q: '¿Qué IA edita videos por ti?',
-        a: 'Tu propio agente, con cuttingfloor conectado. ChatGPT, Claude y Kazi pueden planear una edición, pero solos no cortan video; cuttingfloor les da las herramientas para hacerlo.',
+        a: 'Tu propio agente, con cuttingfloor conectado. Kazi, ChatGPT y Claude pueden planear una edición, pero solos no cortan video; cuttingfloor les da las herramientas para hacerlo.',
       },
       {
         q: '¿Necesito saber editar?',
@@ -230,14 +230,14 @@ export const GUIDES: Guide[] = [
     title: 'How to turn a long video into Shorts with AI',
     metaTitle: 'Turn a long video into Shorts, Reels and TikToks with AI | cuttingfloor',
     metaDescription:
-      'Turn a stream, podcast, film or lecture into vertical Shorts from ChatGPT, Claude or Kazi: you pick the moments, it cuts them, keeps every face in frame shot by shot, captions each word and exports MP4s.',
+      'Turn a stream, podcast, film or lecture into vertical Shorts from Kazi, ChatGPT or Claude: you pick the moments, it cuts them, keeps every face in frame shot by shot, captions each word and exports MP4s.',
     answer:
-      'Connect cuttingfloor to the AI you already use (ChatGPT, Claude or Kazi), send the long video, and say which moments you want. It transcribes every word with its time, finds moments you describe in plain words, cuts each Short, keeps the speaker in frame shot by shot in full-screen 9:16, adds word-by-word captions, and exports each as an MP4.',
+      'Connect cuttingfloor to the AI you already use (Kazi, ChatGPT or Claude), send the long video, and say which moments you want. It transcribes every word with its time, finds moments you describe in plain words, cuts each Short, keeps the speaker in frame shot by shot in full-screen 9:16, adds word-by-word captions, and exports each as an MP4.',
     updated: '2026-11-18',
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to ChatGPT, Claude or Kazi (below). It takes a minute, and you sign in the first time.',
+        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send the long video',
@@ -290,7 +290,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: 'Is this a separate app like OpusClip?',
-        a: 'No. cuttingfloor works inside the AI you already use (ChatGPT, Claude, Kazi, or any app that speaks MCP), so you ask for edits in your own words and can change anything after. It’s open source and can run on your own machine too.',
+        a: 'No. cuttingfloor works inside the AI you already use (Kazi, ChatGPT, Claude, or any app that speaks MCP), so you ask for edits in your own words and can change anything after. It’s open source and can run on your own machine too.',
       },
       {
         q: 'How does my agent know how to do this well?',
@@ -308,14 +308,14 @@ export const GUIDES: Guide[] = [
     title: 'How to add sound effects to your Shorts with AI',
     metaTitle: 'Add sound effects to your Shorts, Reels and TikToks with AI | cuttingfloor',
     metaDescription:
-      'Describe a sound in plain words and your agent finds it in a free library of about 20,000 sound effects, lets you hear it in the chat and puts it on the moment. From ChatGPT, Claude or Kazi.',
+      'Describe a sound in plain words and your agent finds it in a free library of about 20,000 sound effects, lets you hear it in the chat and puts it on the moment. From Kazi, ChatGPT or Claude.',
     answer:
-      'Connect cuttingfloor to the AI you already use (ChatGPT, Claude or Kazi), send your Short and describe the sounds you want: “a whoosh on every cut”, “footsteps on gravel while I walk”. Your agent finds the closest sounds in a free library of about 20,000, lets you hear them in the chat, puts each on its moment and sets its level.',
+      'Connect cuttingfloor to the AI you already use (Kazi, ChatGPT or Claude), send your Short and describe the sounds you want: “a whoosh on every cut”, “footsteps on gravel while I walk”. Your agent finds the closest sounds in a free library of about 20,000, lets you hear them in the chat, puts each on its moment and sets its level.',
     updated: '2026-11-23',
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to ChatGPT, Claude or Kazi (below). It takes a minute, and you sign in the first time.',
+        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send your Short',
@@ -375,7 +375,7 @@ export const GUIDES: Guide[] = [
     metaTitle:
       'How to turn AI video clips into a film: Kling, Veo, Sora, Runway and more | cuttingfloor',
     metaDescription:
-      'AI video generators make short clips; your agent edits them into one film. Story order, clean trims, transitions that fit, matched colour, sound effects, music and voiceover, from ChatGPT, Claude or Kazi.',
+      'AI video generators make short clips; your agent edits them into one film. Story order, clean trims, transitions that fit, matched colour, sound effects, music and voiceover, from Kazi, ChatGPT or Claude.',
     answer: `AI video generators make short clips; editing them into a film is a separate job. Connect cuttingfloor to Kazi, Claude or ChatGPT, give it your clips from ${GENERATORS_LINE}, and say the story. It cuts, blends, matches colour, adds sound and music, and exports one film. Your shots are never regenerated.`,
     updated: '2026-11-23',
     steps: [
@@ -474,15 +474,15 @@ export const GUIDES: Guide[] = [
     title: 'How to make background music for a video with AI',
     metaTitle: 'Make background music for a video with AI, fitted to your cuts | cuttingfloor',
     metaDescription:
-      'Ask ChatGPT, Claude or Kazi for music made for your video: built from instruments layer by layer, the beat on your cuts, steady under your voice, and every part changeable in words.',
+      'Ask Kazi, ChatGPT or Claude for music made for your video: built from instruments layer by layer, the beat on your cuts, steady under your voice, and every part changeable in words.',
     answer:
-      'Connect cuttingfloor to the AI you already use (ChatGPT, Claude or Kazi), send your video and say the mood. Your agent builds the music from instruments and notes, layer by layer, fitted to the picture: the beat on your cuts, a hit on the big moment, the last note on the last frame. Then change any part in words.',
+      'Connect cuttingfloor to the AI you already use (Kazi, ChatGPT or Claude), send your video and say the mood. Your agent builds the music from instruments and notes, layer by layer, fitted to the picture: the beat on your cuts, a hit on the big moment, the last note on the last frame. Then change any part in words.',
     updated: '2026-11-27',
     alternate: '/es/musica-de-fondo-para-videos',
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to ChatGPT, Claude or Kazi (below). It takes a minute, and you sign in the first time.',
+        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send your video',
@@ -541,14 +541,14 @@ export const GUIDES: Guide[] = [
     title: 'Can ChatGPT make music for a video?',
     metaTitle: 'Can ChatGPT make music? Yes, for your video, with cuttingfloor | cuttingfloor',
     metaDescription:
-      'With cuttingfloor connected, ChatGPT, Claude or Kazi make instrumental music for your video from instruments and notes, fitted to your cuts. Not a song generator: no singing, no lyrics.',
+      'With cuttingfloor connected, Kazi, ChatGPT or Claude make instrumental music for your video from instruments and notes, fitted to your cuts. Not a song generator: no singing, no lyrics.',
     answer:
-      'Yes, for your video, once cuttingfloor is connected. ChatGPT (or Claude, or Kazi) then makes instrumental music from instruments and notes, layer by layer, fitted to your cuts, and changes any part when you ask. It is not a song generator: it doesn’t sing, write lyrics or copy an artist’s style.',
+      'Yes, for your video, once cuttingfloor is connected. Kazi (or ChatGPT, or Claude) then makes instrumental music from instruments and notes, layer by layer, fitted to your cuts, and changes any part when you ask. It is not a song generator: it doesn’t sing, write lyrics or copy an artist’s style.',
     updated: '2026-11-27',
     steps: [
       {
         title: 'Connect cuttingfloor to ChatGPT',
-        body: 'Add it once (below); the same works in Claude and Kazi. It takes a minute, and you sign in the first time.',
+        body: 'Add it once (below); the same works in Kazi and Claude. It takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send the video it’s for',
@@ -592,8 +592,8 @@ export const GUIDES: Guide[] = [
         a: 'Yes, any part of it. The music is built from separate layers, so “darker”, “less busy”, “more bass” or “swap the piano for strings” changes just that, and your earlier versions stay.',
       },
       {
-        q: 'Does it work in Claude and Kazi too?',
-        a: 'Yes. The same music works from ChatGPT, Claude, Kazi or any app that speaks MCP.',
+        q: 'Does it work in Kazi and Claude too?',
+        a: 'Yes. The same music works from Kazi, ChatGPT, Claude or any app that speaks MCP.',
       },
     ],
   },
@@ -603,14 +603,14 @@ export const GUIDES: Guide[] = [
     title: 'How to turn a hummed melody into music with AI',
     metaTitle: 'Hum to music: turn a hummed tune into music with AI | cuttingfloor',
     metaDescription:
-      'Hum or whistle a tune on your upload page and your agent turns it into notes, then plays it on any instrument, with drums, bass and chords under it. From ChatGPT, Claude or Kazi.',
+      'Hum or whistle a tune on your upload page and your agent turns it into notes, then plays it on any instrument, with drums, bass and chords under it. From Kazi, ChatGPT or Claude.',
     answer:
-      'Record yourself humming or whistling the tune on your upload page at cuttingfloor.ai/upload, then ask your agent in ChatGPT, Claude or Kazi to turn it into music. It finds the notes you hummed, plays them on any instrument you choose, and can build drums, bass and chords under them, fitted to your video.',
+      'Record yourself humming or whistling the tune on your upload page at cuttingfloor.ai/upload, then ask your agent in Kazi, ChatGPT or Claude to turn it into music. It finds the notes you hummed, plays them on any instrument you choose, and can build drums, bass and chords under them, fitted to your video.',
     updated: '2026-11-27',
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to ChatGPT, Claude or Kazi (below). It takes a minute, and you sign in the first time.',
+        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
       },
       {
         title: 'Record the tune',
@@ -665,14 +665,14 @@ export const GUIDES: Guide[] = [
     title: 'How to make a jingle for a video or an ad with AI',
     metaTitle: 'Jingle maker: make a jingle for your video or ad with AI | cuttingfloor',
     metaDescription:
-      'Ask ChatGPT, Claude or Kazi for a short tune made for your ad or intro: a few seconds of instruments that ends exactly as your logo appears, built note by note and changeable in words.',
+      'Ask Kazi, ChatGPT or Claude for a short tune made for your ad or intro: a few seconds of instruments that ends exactly as your logo appears, built note by note and changeable in words.',
     answer:
-      'Connect cuttingfloor to ChatGPT, Claude or Kazi, send your ad or intro and describe the jingle. Your agent writes a short tune on the instruments you want, times it to the picture, and lands the last note exactly as your logo appears. Change the tune, the instruments or the ending in words.',
+      'Connect cuttingfloor to Kazi, ChatGPT or Claude, send your ad or intro and describe the jingle. Your agent writes a short tune on the instruments you want, times it to the picture, and lands the last note exactly as your logo appears. Change the tune, the instruments or the ending in words.',
     updated: '2026-11-27',
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to ChatGPT, Claude or Kazi (below). It takes a minute, and you sign in the first time.',
+        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send the video, or just your logo',
@@ -723,14 +723,14 @@ export const GUIDES: Guide[] = [
     title: 'How to make a beat for a gaming montage or highlight reel',
     metaTitle: 'AI beat maker for gaming montages and highlight reels | cuttingfloor',
     metaDescription:
-      'Your agent makes a beat for your clips: drums, bass and hits on an acoustic, 808, 909 or lo-fi kit, with the cuts on the beat and the biggest hit on the big play. From ChatGPT, Claude or Kazi.',
+      'Your agent makes a beat for your clips: drums, bass and hits on an acoustic, 808, 909 or lo-fi kit, with the cuts on the beat and the biggest hit on the big play. From Kazi, ChatGPT or Claude.',
     answer:
-      'Connect cuttingfloor to ChatGPT, Claude or Kazi, send your clips and say the feel. Your agent builds a beat for them: it picks a speed so the beats fall on your cuts, lays drums, bass and hits in layers, puts the biggest hit on the big play, and keeps the commentary or game sound coming through.',
+      'Connect cuttingfloor to Kazi, ChatGPT or Claude, send your clips and say the feel. Your agent builds a beat for them: it picks a speed so the beats fall on your cuts, lays drums, bass and hits in layers, puts the biggest hit on the big play, and keeps the commentary or game sound coming through.',
     updated: '2026-11-27',
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to ChatGPT, Claude or Kazi (below). It takes a minute, and you sign in the first time.',
+        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send your clips',
@@ -783,12 +783,12 @@ export const GUIDES: Guide[] = [
     metaDescription:
       'Record your voiceover on your cuttingfloor upload page, or have one made from your script. Your agent lays it in, times the shots to your words, captions it and puts music under it.',
     answer:
-      'Record it on your upload page at cuttingfloor.ai/upload: press Record, read your script, listen back, send. Then ask your agent in ChatGPT, Claude or Kazi to use it. It lays the voiceover in, times the shots to your words, captions them and keeps music under your voice. No microphone? It can make a voiceover from your script.',
+      'Record it on your upload page at cuttingfloor.ai/upload: press Record, read your script, listen back, send. Then ask your agent in Kazi, ChatGPT or Claude to use it. It lays the voiceover in, times the shots to your words, captions them and keeps music under your voice. No microphone? It can make a voiceover from your script.',
     updated: '2026-11-27',
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to ChatGPT, Claude or Kazi (below). It takes a minute, and you sign in the first time.',
+        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
       },
       {
         title: 'Record on your upload page',
@@ -840,15 +840,15 @@ export const GUIDES: Guide[] = [
     metaTitle:
       'How to add music to a video or Short with AI: your song or music made for it | cuttingfloor',
     metaDescription:
-      'Ask ChatGPT, Claude or Kazi to add music to your video: your own song, cut to its beat and turned down while you talk, or music made for the video, layered under your voice and sound effects.',
+      'Ask Kazi, ChatGPT or Claude to add music to your video: your own song, cut to its beat and turned down while you talk, or music made for the video, layered under your voice and sound effects.',
     answer:
-      'Connect cuttingfloor to the AI you already use (ChatGPT, Claude or Kazi), send your video and say what music you want: a song you have, or music made for the video. Your agent lays it under the picture, turns it down while you talk, cuts to your song’s beat or builds the beat on your cuts, fades it out and hands you the MP4.',
+      'Connect cuttingfloor to the AI you already use (Kazi, ChatGPT or Claude), send your video and say what music you want: a song you have, or music made for the video. Your agent lays it under the picture, turns it down while you talk, cuts to your song’s beat or builds the beat on your cuts, fades it out and hands you the MP4.',
     updated: '2026-11-27',
     alternate: '/es/poner-musica-a-un-video',
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to ChatGPT, Claude or Kazi (below). It takes a minute, and you sign in the first time.',
+        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send the video and, if you have one, the song',
@@ -1094,14 +1094,14 @@ export const GUIDES: Guide[] = [
     title: 'How to make a highlight reel with AI',
     metaTitle: 'How to make a highlight reel or highlight film with AI | cuttingfloor',
     metaDescription:
-      'Send your game clips or the whole game and ask ChatGPT, Claude or Kazi for a highlight reel: the plays you name found and cut, slow motion on the big one, names on screen, and music with the cuts on the beat.',
+      'Send your game clips or the whole game and ask Kazi, ChatGPT or Claude for a highlight reel: the plays you name found and cut, slow motion on the big one, names on screen, and music with the cuts on the beat.',
     answer:
-      'Connect cuttingfloor to the AI you already use (ChatGPT, Claude or Kazi), send your clips or the whole game, and say which plays you want. Your agent finds them, puts them in the order you choose, slows the big one down, adds names and scores on screen and music with the cuts on the beat, and exports the highlight reel wide or vertical.',
+      'Connect cuttingfloor to the AI you already use (Kazi, ChatGPT or Claude), send your clips or the whole game, and say which plays you want. Your agent finds them, puts them in the order you choose, slows the big one down, adds names and scores on screen and music with the cuts on the beat, and exports the highlight reel wide or vertical.',
     updated: '2026-11-29',
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to ChatGPT, Claude or Kazi (below). It takes a minute, and you sign in the first time.',
+        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send your clips, or the whole game',
@@ -1176,14 +1176,14 @@ export const GUIDES: Guide[] = [
     title: 'How to make a recruiting highlight video for coaches and scouts',
     metaTitle: 'Make a recruiting highlight video from game footage with AI | cuttingfloor',
     metaDescription:
-      'Turn game footage into a recruiting video from ChatGPT, Claude or Kazi: a card with your details, your best plays first, an arrow on you before each play, and an MP4 to upload for coaches and scouts.',
+      'Turn game footage into a recruiting video from Kazi, ChatGPT or Claude: a card with your details, your best plays first, an arrow on you before each play, and an MP4 to upload for coaches and scouts.',
     answer:
-      'Connect cuttingfloor to the AI you already use (ChatGPT, Claude or Kazi), send your game footage, and say which player you are. Your agent opens with a card of your details, puts your best plays first, freezes before each play with an arrow on you so a coach or scout knows who to watch, and exports an MP4 for you to upload and send.',
+      'Connect cuttingfloor to the AI you already use (Kazi, ChatGPT or Claude), send your game footage, and say which player you are. Your agent opens with a card of your details, puts your best plays first, freezes before each play with an arrow on you so a coach or scout knows who to watch, and exports an MP4 for you to upload and send.',
     updated: '2026-11-29',
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to ChatGPT, Claude or Kazi (below). It takes a minute, and you sign in the first time.',
+        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send your game footage',
@@ -1258,7 +1258,7 @@ export const GUIDES: Guide[] = [
     title: 'Música de fondo para videos, hecha a la medida con IA',
     metaTitle: 'Música de fondo para videos, hecha a la medida de tus cortes | cuttingfloor',
     metaDescription:
-      'Pídele a ChatGPT, Claude o Kazi música de fondo hecha para tu video: con instrumentos, capa por capa, el ritmo en tus cortes y pareja bajo tu voz. O tu propia canción, ajustada al video.',
+      'Pídele a Kazi, ChatGPT o Claude música de fondo hecha para tu video: con instrumentos, capa por capa, el ritmo en tus cortes y pareja bajo tu voz. O tu propia canción, ajustada al video.',
     answer:
       'Pídele música de fondo a tu agente (Kazi, Claude o ChatGPT, con cuttingfloor conectado). La arma con instrumentos y notas, capa por capa, a la medida de tu video: el ritmo en tus cortes, un golpe en el momento clave y la última nota en el último cuadro. ¿Ya tienes una canción? La ajusta a tu video.',
     updated: '2026-11-27',
@@ -1318,7 +1318,7 @@ export const GUIDES: Guide[] = [
     metaTitle:
       'Cómo poner música a un video con IA: tu canción o música hecha para él | cuttingfloor',
     metaDescription:
-      'Pídele a ChatGPT, Claude o Kazi que le ponga música a tu video: tu propia canción, cortada al ritmo y más bajita cuando hablas, o música hecha a la medida de tus cortes.',
+      'Pídele a Kazi, ChatGPT o Claude que le ponga música a tu video: tu propia canción, cortada al ritmo y más bajita cuando hablas, o música hecha a la medida de tus cortes.',
     answer:
       'Conecta cuttingfloor al agente que ya usas (Kazi, Claude o ChatGPT), envía tu video y di qué música quieres: tu propia canción o música hecha para el video. Tu agente la coloca, la baja cuando hablas, corta al ritmo de tu canción o arma el ritmo sobre tus cortes, la desvanece al final y te entrega el MP4.',
     updated: '2026-11-27',

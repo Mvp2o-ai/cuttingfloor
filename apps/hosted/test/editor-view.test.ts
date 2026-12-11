@@ -522,7 +522,7 @@ describe.skipIf(!engines || !browserFound)('editor view', () => {
     await new Promise((r) => setTimeout(r, 200));
     const view = page.frames().find((f) => f !== page.mainFrame()) as Frame;
     await view.waitForSelector('#list .row');
-    expect(await view.$eval('.wm', (el) => el.textContent)).toBe('cuttingfloorai');
+    expect(await view.$eval('.wm', (el) => el.getAttribute('aria-label'))).toBe('cuttingfloor');
     const media = listed.media as Array<{ media_id: string; kind: string }>;
     expect(await view.$$eval('#list .row', (els) => els.length)).toBe(media.length);
 

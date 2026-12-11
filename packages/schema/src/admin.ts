@@ -106,7 +106,7 @@ export const AdminAccount = z.object({
     .string()
     .nullable()
     .describe(
-      'The partner that made the account for its own user (e.g. the Cutting Floor AI app); null when the person signed up here',
+      'The partner that made the account for its own user (e.g. the CuttingfloorAI app); null when the person signed up here',
     ),
   referral: z
     .object({

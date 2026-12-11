@@ -33,7 +33,7 @@ export function addressPage(address: string): string {
 <body>
 <main>
   <h1>This address goes in your AI app</h1>
-  <p>It's where ChatGPT, Claude or another AI app connects to cuttingfloor. It isn't a page to open in a browser. Copy it and add it in your app; when the app asks, sign in.</p>
+  <p>It's where Kazi, ChatGPT, Claude or another AI app connects to cuttingfloor. It isn't a page to open in a browser. Copy it and add it in your app; when the app asks, sign in.</p>
   <div class="line"><code id="address">${address}</code><button type="button" id="copy">Copy</button></div>
   <a class="go" href="https://cuttingfloor.ai/connect">How to add it to your app</a>
 </main>

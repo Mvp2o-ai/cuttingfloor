@@ -44,7 +44,7 @@ export default function Fixes() {
           <span className="label">Fixes</span>
           <h1 className="display">{TITLE}</h1>
           <p className="lede wt-answer">
-            Connect cuttingfloor to the AI you already use (ChatGPT, Claude or Kazi), give it the
+            Connect cuttingfloor to the AI you already use (Kazi, ChatGPT or Claude), give it the
             video and say what is wrong. Here are the problems people search for most; each has its
             own page with what the agent does about it and what to type.
           </p>
