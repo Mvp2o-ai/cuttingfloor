@@ -269,6 +269,26 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
     await again.page.close();
   }, 30_000);
 
+  it('sends its last state before the host takes it down', async () => {
+    const { page, view } = await open({ updateModelContext: { text: {} } });
+    await until(page, 's.playhead.seconds === 0');
+    await view.focus('.stage');
+    await page.keyboard.press('2');
+    await page.keyboard.press('i');
+    await page.keyboard.press('7');
+    await page.keyboard.press('o');
+    // Torn down within the throttle: the range still reaches the host before the frame goes.
+    await page.evaluate(() => {
+      const f = document.getElementById('v') as HTMLIFrameElement;
+      f.contentWindow?.postMessage(
+        { jsonrpc: '2.0', id: 'bye', method: 'ui/resource-teardown', params: {} },
+        '*',
+      );
+    });
+    await until(page, 's.range && s.range.end_seconds === 7');
+    await page.close();
+  }, 20_000);
+
   it('sends nothing to a host that does not take model context', async () => {
     const { page, view } = await open({});
     await view.focus('.stage');

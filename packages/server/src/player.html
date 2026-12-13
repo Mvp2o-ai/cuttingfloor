@@ -918,7 +918,9 @@ __FINAL_COPY__
       node,
       onMode,
       destroy() {
-        gone = true; clearTimeout(ctxT); media.pause(); cancelAnimationFrame(raf);
+        // The host waits for this answer before taking the frame down: the last state goes now.
+        if (ctxT) { clearTimeout(ctxT); tell(); }
+        gone = true; media.pause(); cancelAnimationFrame(raf);
         document.removeEventListener('keydown', onKey);
         document.removeEventListener('fullscreenchange', onMode);
       },

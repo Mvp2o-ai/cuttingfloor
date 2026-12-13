@@ -1758,6 +1758,8 @@ __FINAL_COPY__
     else if (msg.method === 'ui/notifications/host-context-changed') applyContext(params);
     else if (msg.method === 'ui/resource-teardown' && msg.id !== undefined) {
       following++;
+      // The host waits for this answer before taking the frame down: the last state goes now.
+      if (ctxTimer) { clearTimeout(ctxTimer); sendContext(); }
       if (media) media.pause();
       send({ jsonrpc: '2.0', id: msg.id, result: {} });
     }
