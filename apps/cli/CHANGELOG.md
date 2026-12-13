@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.95.1
+
+### Patch Changes
+
+- bbe997d: The player keeps your playhead and marked range when the chat app rebuilds it (scrolling away and back), so your AI still sees the range you marked.
+
 ## 0.95.0
 
 ### Minor Changes
