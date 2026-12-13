@@ -2,7 +2,7 @@
 // The page functions below run in the browser.
 import { execFile } from 'node:child_process';
 import { mkdir, mkdtemp } from 'node:fs/promises';
-import type { Server } from 'node:http';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -133,20 +133,40 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
     });
   }, 120_000);
 
+  // A host page served from an origin of its own, for a view frame that keeps browser storage.
+  let hostServer: Server;
+  let hostUrl: string;
+
   afterAll(async () => {
+    hostServer?.close();
     await browser?.close();
     await client?.close();
     http?.close();
   });
 
-  async function open(caps: Rec): Promise<{ page: Page; view: Frame }> {
+  async function open(caps: Rec, sameOrigin = false): Promise<{ page: Page; view: Frame }> {
     const page = await browser.newPage();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e instanceof Error ? e.message : String(e)));
     await page.exposeFunction('mcpCall', (name: string, args: Rec) =>
       client.callTool({ name, arguments: args }),
     );
-    await page.setContent(HOST_PAGE);
+    if (sameOrigin) {
+      if (!hostServer) {
+        hostServer = createServer((_, res) => {
+          res.setHeader('content-type', 'text/html');
+          res.end(
+            HOST_PAGE.replace(
+              'sandbox="allow-scripts"',
+              'sandbox="allow-scripts allow-same-origin"',
+            ),
+          );
+        });
+        await new Promise<void>((r) => hostServer.listen(0, '127.0.0.1', r));
+        hostUrl = `http://127.0.0.1:${(hostServer.address() as AddressInfo).port}/`;
+      }
+      await page.goto(hostUrl);
+    } else await page.setContent(HOST_PAGE);
     await page.evaluate(
       (c, result, html) => {
         Object.assign(window, { CAPS: c, RESULT: result });
@@ -227,6 +247,26 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
     // Nothing that starts a turn is ever sent.
     expect(await page.evaluate(() => (window as unknown as { __msgs: Rec[] }).__msgs)).toEqual([]);
     await page.close();
+  }, 30_000);
+
+  it('comes back where the person left it when the host builds it again', async () => {
+    const first = await open({ updateModelContext: { text: {} } }, true);
+    await first.view.focus('.stage');
+    await first.page.keyboard.press('3');
+    await first.page.keyboard.press('i');
+    await first.page.keyboard.press('5');
+    await first.page.keyboard.press('o');
+    await until(first.page, 's.range && s.range.end_seconds === 5');
+    await first.page.close();
+    // A new frame for the same media (a chat list that unmounted it): its first update keeps the range.
+    const again = await open({ updateModelContext: { text: {} } }, true);
+    await until(again.page, 's.playhead.seconds > 0');
+    const c = await last(again.page);
+    expect(c?.structuredContent).toMatchObject({
+      playhead: { seconds: 5, time: '0:05' },
+      range: { start_seconds: 3, end_seconds: 5 },
+    });
+    await again.page.close();
   }, 30_000);
 
   it('sends nothing to a host that does not take model context', async () => {

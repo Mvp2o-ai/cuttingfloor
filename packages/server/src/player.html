@@ -724,6 +724,9 @@ __FINAL_COPY__
     // a second while playing or scrubbing, and the last state always lands. It starts no turn.
     // Only when the host advertises it.
     const canTell = !!(host.caps.updateModelContext && data.media_id);
+    // A host may take the player down and build it again (a chat list that unmounts what scrolls
+    // away): it comes back where the person left it, so its first update does not wipe their range.
+    const keptKey = `at:${data.media_id}`;
     const CTX_EVERY_MS = 250;
     let ctxT = 0, lastCtx = '', lastSent = 0, gone = false;
     const sec = (t) => Math.round(onFrame(t) * 1e6) / 1e6;
@@ -733,7 +736,7 @@ __FINAL_COPY__
         media_id: data.media_id,
         name: nameOf(data),
         playing: !media.paused && !media.ended,
-        playhead: { seconds: sec(t), time: fmt(t) },
+        playhead: { seconds: sec(t), time: fmt(sec(t)) },
         ...(marked?.[1] != null ? { range: { start_seconds: sec(marked[0]), end_seconds: sec(marked[1]) } } : {}),
         ...(marked && marked[1] == null ? { mark_in_seconds: sec(marked[0]) } : {}),
       };
@@ -755,6 +758,7 @@ __FINAL_COPY__
       if (key === lastCtx) return;
       lastCtx = key;
       lastSent = Date.now();
+      store.set(keptKey, { t: c.playhead.seconds, marked });
       request('ui/update-model-context', { content: [{ type: 'text', text: contextText(c) }], structuredContent: c }).then(() => {
         strip.chips.querySelector('[data-k="ctx"]')?.remove();
         strip.chip('ctx', `Your AI sees ${c.playhead.time}${c.range ? ` · ${fmt(c.range.start_seconds)}–${fmt(c.range.end_seconds)}` : ''}`,
@@ -810,6 +814,11 @@ __FINAL_COPY__
       if (media.duration) strip.chip('duration', clock(media.duration));
       if (media.videoWidth) strip.chip('size', `${media.videoWidth}×${media.videoHeight}`);
       if (fps) strip.chip('fps', `${fps} fps`);
+      const kept = canTell ? store.get(keptKey, null) : null;
+      if (kept) {
+        marked = Array.isArray(kept.marked) ? kept.marked : null;
+        if (kept.t > 0) media.currentTime = Math.min(kept.t, D());
+      }
       paintMark();
       settle();
       // Decode the first frame so the picture and its ambient light show before play.
