@@ -118,6 +118,7 @@
   .track .hov { background: rgba(255,255,255,.25); opacity: 0; }
   .scrub:hover .hov { opacity: 1; }
   .track .done { background: var(--accent); }
+  .track .range { position: absolute; top: 0; bottom: 0; min-width: 2px; background: #fff; opacity: .55; }
   .knob { position: absolute; top: 50%; width: 14px; height: 14px; margin-left: -7px; translate: 0 -50%; border-radius: 50%; background: #fff;
     box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 45%, transparent), 0 2px 6px rgba(0,0,0,.4); transform: scale(0); transition: transform .15s; }
   .scrub:hover .knob, .scrub.drag .knob, .scrub:focus-visible .knob { transform: scale(1); }
@@ -158,6 +159,8 @@
   .chips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 5px; }
   .chip { font-size: 11.5px; line-height: 20px; padding: 0 7px; border-radius: 6px; color: var(--muted); background: var(--card-2);
     border: 1px solid var(--line); font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .chip[data-k="ctx"] { transition: background .3s, color .3s; }
+  .chip[data-k="ctx"].fresh { background: rgba(43,214,101,.22); color: #2bd665; }
   .acts { display: flex; gap: 6px; flex: none; }
   .act { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 9px; font-weight: 600; font-size: 13px;
     background: var(--card-2); color: var(--fg); border: 1px solid var(--line); transition: background .15s, transform .1s; white-space: nowrap; }
@@ -289,6 +292,7 @@ __FINAL_COPY__
     nextf: ['', '<path d="M18 5v14"/><path d="M6 6l7 6-7 6"/>'],
     vol: ['', '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M19 5a10 10 0 0 1 0 14"/>'],
     mute: ['', '<path d="M11 5 6 9H2v6h4l5 4V5z"/><path d="m22 9-6 6"/><path d="m16 9 6 6"/>'],
+    mark: ['', '<path d="M9 4H5v16h4"/><path d="M15 4h4v16h-4"/>'],
     loop: ['', '<path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/>'],
     max: ['', '<path d="M8 3H5a2 2 0 0 0-2 2v3"/><path d="M21 8V5a2 2 0 0 0-2-2h-3"/><path d="M16 21h3a2 2 0 0 0 2-2v-3"/><path d="M3 16v3a2 2 0 0 0 2 2h3"/>'],
     min: ['', '<path d="M8 3v3a2 2 0 0 1-2 2H3"/><path d="M21 8h-3a2 2 0 0 1-2-2V3"/><path d="M16 21v-3a2 2 0 0 1 2-2h3"/><path d="M3 16h3a2 2 0 0 1 2 2v3"/>'],
@@ -429,7 +433,7 @@ __FINAL_COPY__
   function infoStrip(data, kind) {
     const chips = el('div', { class: 'chips' });
     // Chips keep one order however late they arrive (some come from the file's metadata).
-    const ORDER = ['size', 'duration', 'fps', 'bytes', 'preset', 'expires', 'mark'];
+    const ORDER = ['size', 'duration', 'fps', 'bytes', 'preset', 'expires', 'mark', 'ctx'];
     const chip = (key, text, title) => {
       if (!text || chips.querySelector(`[data-k="${key}"]`)) return;
       const c = el('span', { class: 'chip', 'data-k': key, title: title || null }, text);
@@ -562,6 +566,7 @@ __FINAL_COPY__
 
     // Scrubber with a hover preview of the frame under the pointer.
     const buf = el('div', { class: 'buf' }), hov = el('div', { class: 'hov' }), done = el('div', { class: 'done' });
+    const span = el('div', { class: 'range', hidden: true });
     const knob = el('div', { class: 'knob' });
     const tipTime = el('span');
     const tip = el('div', { class: 'tip' });
@@ -573,7 +578,7 @@ __FINAL_COPY__
     }
     tip.append(tipTime);
     const scrub = el('div', { class: 'scrub', role: 'slider', tabindex: '0', 'aria-label': 'Seek', 'aria-valuemin': '0' },
-      el('div', { class: 'track' }, buf, hov, done), knob, tip);
+      el('div', { class: 'track' }, buf, hov, done, span), knob, tip);
 
     const btn = (ic, label, extra) => el('button', Object.assign({ class: 'btn', 'aria-label': label, title: label }, extra || {}), icon(ic));
     const playBtn = btn('play', 'Play (k)');
@@ -586,6 +591,7 @@ __FINAL_COPY__
     const cur = el('span', {}, '0:00');
     const dur = el('span', { class: 'dur' }, '');
     const time = el('button', { class: 'time', title: 'Switch between clock and timecode' }, cur, dur);
+    const markBtn = btn('mark', 'Mark in (i)', { class: 'btn mark' });
     const rateBtn = el('button', { class: 'btn rate', title: 'Playback speed' }, '1×');
     const loopBtn = btn('loop', 'Loop', { class: 'btn narrow-hide' });
     const muteBtn = btn('vol', 'Mute (m)');
@@ -596,7 +602,7 @@ __FINAL_COPY__
     const menu = el('div', { class: 'menu', role: 'menu' });
     const row = el('div', { class: 'bar' }, playBtn, backBtn, fwdBtn);
     if (!isAudio) row.append(prevBtn, nextBtn);
-    row.append(time, el('div', { class: 'grow' }), rateBtn);
+    row.append(time, markBtn, el('div', { class: 'grow' }), rateBtn);
     if (!isAudio) row.append(loopBtn);
     row.append(vol);
     const canPip = !isAudio && document.pictureInPictureEnabled && typeof media.requestPictureInPicture === 'function';
@@ -654,7 +660,7 @@ __FINAL_COPY__
       if (media.paused || media.ended) { media.play().catch((e) => say(e && e.name === 'NotAllowedError' ? 'Tap play' : 'Can\'t play')); pulse('play'); }
       else { media.pause(); pulse('pause'); }
     };
-    const seek = (t) => { media.currentTime = Math.max(0, Math.min(D() || 0, t)); paintTime(); };
+    const seek = (t) => { media.currentTime = Math.max(0, Math.min(D() || 0, t)); paintTime(); settle(); };
     const nudge = (s) => { seek(media.currentTime + s); say(`${(s > 0 ? '+' : '−') + Math.abs(s)} s`); };
     const step = (n) => {
       media.pause();
@@ -685,6 +691,76 @@ __FINAL_COPY__
       setIcon(fullBtn, full ? 'min' : 'max');
     }
 
+    // A marked range: [in] or [in, out], in seconds on the file's frames.
+    let marked = null;
+    const onFrame = (t) => (fps ? Math.round(t * fps) / fps : t);
+    function paintMark() {
+      const d = D();
+      span.hidden = !marked || !d;
+      if (marked && d) {
+        span.style.left = `${(marked[0] / d) * 100}%`;
+        span.style.width = marked[1] != null ? `${((marked[1] - marked[0]) / d) * 100}%` : '0';
+      }
+      const label = !marked ? 'Mark in (i)' : marked[1] == null ? 'Mark out (o)' : 'Clear the range (x)';
+      markBtn.setAttribute('aria-label', label); markBtn.title = label;
+      markBtn.classList.toggle('on', !!marked);
+    }
+    function setMark(next, text) { marked = next; paintMark(); say(text); settle(); }
+    const markIn = () => {
+      const t = onFrame(media.currentTime);
+      setMark(marked?.[1] != null && t < marked[1] ? [t, marked[1]] : [t], `in ${fmt(t)}`);
+    };
+    const markOut = () => {
+      const t = onFrame(media.currentTime), a = marked ? marked[0] : 0;
+      if (t === a) return say('out is the in point');
+      setMark(t > a ? [a, t] : [t, a], `out ${fmt(t)}`);
+    };
+    const clearMark = () => { if (marked) setMark(null, 'range cleared'); };
+
+    // ---------- the agent ----------
+    // Once the person has touched the player and it rests (paused, still for a second, or a range
+    // marked) it sends ui/update-model-context, which starts no turn and replaces the last one, so
+    // "cut it from here" or "cut this range" reaches the agent on their next message. Opening the
+    // player sends nothing: a chat holds many. Only when the host advertises it.
+    const canTell = !!(host.caps.updateModelContext && data.media_id);
+    let ctxT = 0, lastCtx = '', gone = false;
+    const sec = (t) => Math.round(onFrame(t) * 1e6) / 1e6;
+    function contextNow() {
+      const t = media.currentTime;
+      return {
+        media_id: data.media_id,
+        name: nameOf(data),
+        playhead: { seconds: sec(t), time: fmt(t) },
+        ...(marked?.[1] != null ? { range: { start_seconds: sec(marked[0]), end_seconds: sec(marked[1]) } } : {}),
+        ...(marked && marked[1] == null ? { mark_in_seconds: sec(marked[0]) } : {}),
+      };
+    }
+    function contextText(c) {
+      return `${[
+        `In the cuttingfloor player the person is looking at media ${c.media_id} (${c.name}), stopped at ${c.playhead.seconds} s (${c.playhead.time})`,
+        c.range && `, with ${c.range.start_seconds} s to ${c.range.end_seconds} s marked`,
+        c.mark_in_seconds != null && `, with an in point marked at ${c.mark_in_seconds} s`,
+      ].filter(Boolean).join('')}.`;
+    }
+    function settle() {
+      if (!canTell || gone) return;
+      clearTimeout(ctxT);
+      ctxT = setTimeout(tell, 1000);
+    }
+    function tell() {
+      if (!media.paused || dragging) return settle();
+      const c = contextNow(), key = JSON.stringify(c);
+      if (key === lastCtx) return;
+      lastCtx = key;
+      request('ui/update-model-context', { content: [{ type: 'text', text: contextText(c) }], structuredContent: c }).then(() => {
+        strip.chips.querySelector('[data-k="ctx"]')?.remove();
+        strip.chip('ctx', `Your AI sees ${c.playhead.time}${c.range ? ` · ${fmt(c.range.start_seconds)}–${fmt(c.range.end_seconds)}` : ''}`,
+          `Your AI will know this when you next write in the chat: ${contextText(c)}`);
+        const chip = strip.chips.querySelector('[data-k="ctx"]');
+        chip?.classList.add('fresh'); setTimeout(() => chip?.classList.remove('fresh'), 900);
+      }, () => { lastCtx = ''; });
+    }
+
     // ----- wiring -----
     big.addEventListener('click', (e) => { e.stopPropagation(); toggle(); });
     playBtn.addEventListener('click', toggle);
@@ -703,6 +779,7 @@ __FINAL_COPY__
     menu.prepend(el('div', { class: 'hd' }, 'Speed'));
     rateBtn.addEventListener('click', (e) => { e.stopPropagation(); menu.classList.toggle('open'); });
     document.addEventListener('click', (e) => { if (!menu.contains(e.target)) menu.classList.remove('open'); });
+    markBtn.addEventListener('click', () => (!marked ? markIn() : marked[1] == null ? markOut() : clearMark()));
     loopBtn.addEventListener('click', () => { media.loop = !media.loop; loopBtn.classList.toggle('on', media.loop); store.set('loop', media.loop); say(media.loop ? 'loop on' : 'loop off'); });
     muteBtn.addEventListener('click', () => { media.muted = !media.muted; if (!media.muted && media.volume === 0) media.volume = 0.8; });
     volIn.addEventListener('input', () => { media.volume = Number(volIn.value); media.muted = media.volume === 0; });
@@ -717,7 +794,7 @@ __FINAL_COPY__
       media.addEventListener('dblclick', () => canFull && fullscreen());
     }
     media.addEventListener('play', paintPlay);
-    media.addEventListener('pause', paintPlay);
+    media.addEventListener('pause', () => { paintPlay(); settle(); });
     media.addEventListener('ended', paintPlay);
     media.addEventListener('timeupdate', paintTime);
     media.addEventListener('progress', paintTime);
@@ -729,6 +806,7 @@ __FINAL_COPY__
       if (media.duration) strip.chip('duration', clock(media.duration));
       if (media.videoWidth) strip.chip('size', `${media.videoWidth}×${media.videoHeight}`);
       if (fps) strip.chip('fps', `${fps} fps`);
+      paintMark();
       // Decode the first frame so the picture and its ambient light show before play.
       if (!isAudio && media.currentTime === 0) media.currentTime = 0.001;
       paintTime();
@@ -802,6 +880,9 @@ __FINAL_COPY__
       else if (k === ',' && !isAudio) step(-1);
       else if (k === '.' && !isAudio) step(1);
       else if (k === 'm') media.muted = !media.muted;
+      else if (k === 'i') markIn();
+      else if (k === 'o') markOut();
+      else if (k === 'x') clearMark();
       else if (k === 'f' && canFull) fullscreen();
       else if (k === 'arrowup') { e.preventDefault(); media.muted = false; media.volume = Math.min(1, media.volume + 0.1); say(`${Math.round(media.volume * 100)}%`); }
       else if (k === 'arrowdown') { e.preventDefault(); media.volume = Math.max(0, media.volume - 0.1); say(`${Math.round(media.volume * 100)}%`); }
@@ -817,13 +898,13 @@ __FINAL_COPY__
     if (v) { media.volume = v.v; media.muted = v.m; }
     setRate(store.get('rate', 1));
     if (!isAudio && store.get('loop', false)) { media.loop = true; loopBtn.classList.add('on'); }
-    paintVol(); paintPlay(); paintTime();
+    paintVol(); paintPlay(); paintTime(); paintMark();
 
     return {
       node,
       onMode,
       destroy() {
-        media.pause(); cancelAnimationFrame(raf);
+        gone = true; clearTimeout(ctxT); media.pause(); cancelAnimationFrame(raf);
         document.removeEventListener('keydown', onKey);
         document.removeEventListener('fullscreenchange', onMode);
       },

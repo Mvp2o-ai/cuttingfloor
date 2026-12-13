@@ -1,0 +1,226 @@
+/// <reference lib="dom" />
+// The page functions below run in the browser.
+import { execFile } from 'node:child_process';
+import { mkdir, mkdtemp } from 'node:fs/promises';
+import type { Server } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { promisify } from 'node:util';
+import { LocalCredentialStore } from '@cuttingfloor/credentials';
+import { Runtime } from '@cuttingfloor/server';
+import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
+import type { Browser, Frame, Page } from 'puppeteer-core';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { createHttpServer } from '../src/http.ts';
+
+// The player view (ui://cuttingfloor/player) on a media.get result, in a real browser, under a
+// small MCP Apps host that records what the view tells the agent.
+
+const exec = promisify(execFile);
+const ffmpeg = await exec('ffmpeg', ['-version']).then(
+  () => true,
+  () => false,
+);
+// Docker has Chromium at /usr/bin/chromium; elsewhere CHROME_PATH names a Chrome to use.
+const chrome = process.env.CHROME_PATH ?? '/usr/bin/chromium';
+const browserFound = await exec(chrome, ['--version']).then(
+  () => true,
+  () => false,
+);
+if ((!ffmpeg || !browserFound) && process.env.CUTTINGFLOOR_REQUIRE_ENGINES) {
+  throw new Error('CUTTINGFLOOR_REQUIRE_ENGINES is set but ffmpeg or Chromium is missing');
+}
+
+type Rec = Record<string, unknown>;
+type Ctx = { content: Array<{ text: string }>; structuredContent: Rec };
+
+const HOST_PAGE = `<!doctype html><html><body style="margin:0"><iframe id="v" sandbox="allow-scripts" style="width:900px;height:700px;border:0"></iframe>
+<script>
+window.__ctx = []; window.__msgs = [];
+const f = document.getElementById('v');
+window.addEventListener('message', async (e) => {
+  if (e.source !== f.contentWindow) return;
+  const m = e.data;
+  const reply = (result) => f.contentWindow.postMessage({ jsonrpc: '2.0', id: m.id, result }, '*');
+  if (m.method === 'ui/initialize') return reply({ protocolVersion: '2026-01-26', hostInfo: { name: 'test-host', version: '0' }, hostCapabilities: window.CAPS, hostContext: { theme: 'dark', displayMode: 'inline', availableDisplayModes: ['inline'], toolInfo: { tool: { name: 'media.get' } } } });
+  if (m.method === 'ui/notifications/initialized') {
+    f.contentWindow.postMessage({ jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: window.RESULT }, '*');
+    return;
+  }
+  if (m.method === 'tools/call') return reply(await window.mcpCall(m.params.name, m.params.arguments));
+  if (m.method === 'ui/update-model-context') { window.__ctx.push(m.params); return reply({}); }
+  if (m.method === 'ui/message') { window.__msgs.push(m.params); return reply({}); }
+  if (m.id !== undefined) reply({});
+});
+</script></body></html>`;
+
+describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
+  let runtime: Runtime;
+  let http: Server;
+  let client: Client;
+  let browser: Browser;
+  let playerHtml: string;
+  let mediaId: string;
+  let got: Rec;
+
+  async function call(name: string, args: Rec): Promise<Rec> {
+    const r = (await client.callTool({ name, arguments: args })) as {
+      isError?: boolean;
+      structuredContent?: Rec;
+      content: unknown;
+    };
+    if (r.isError) throw new Error(`${name}: ${JSON.stringify(r.content)}`);
+    return r.structuredContent ?? {};
+  }
+
+  beforeAll(async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'cf-player-'));
+    const mediaDir = join(dir, 'media');
+    await mkdir(mediaDir, { recursive: true });
+    await exec('ffmpeg', [
+      '-v',
+      'error',
+      '-y',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=s=320x180:r=25:d=10',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      join(mediaDir, 'v.mp4'),
+    ]);
+    runtime = new Runtime({
+      dataDir: join(dir, 'data'),
+      mode: 'local',
+      publicUrl: 'http://127.0.0.1:0',
+      mediaRoots: [mediaDir],
+      exportsDir: join(dir, 'exports'),
+      maxJobs: 2,
+      outputUrlTtlMs: 3_600_000,
+      maxDownloadBytes: 1024 ** 3,
+      allowPrivateUrls: true,
+      inlineMaxBytes: 32 * 1024 ** 2,
+      motionUrl: null,
+    });
+    await runtime.start({ sweep: false });
+    http = createHttpServer({ runtime, credentials: new LocalCredentialStore({}, false) });
+    await new Promise<void>((r) => http.listen(0, '127.0.0.1', r));
+    const base = `http://127.0.0.1:${(http.address() as AddressInfo).port}`;
+    (runtime.config as { publicUrl: string }).publicUrl = base;
+    client = new Client({ name: 'player-view', version: '0' });
+    await client.connect(new StreamableHTTPClientTransport(new URL(`${base}/mcp`)));
+
+    const imported = await call('media.import', { source: { path: join(mediaDir, 'v.mp4') } });
+    mediaId = String(imported.media_id);
+    for (const until = Date.now() + 60_000; Date.now() < until; ) {
+      got = await call('media.get', { media_id: mediaId });
+      if (got.url && got.status !== 'importing') break;
+      await new Promise((r) => setTimeout(r, 250));
+    }
+    playerHtml = (
+      (await client.readResource({ uri: 'ui://cuttingfloor/player' })).contents[0] as {
+        text: string;
+      }
+    ).text;
+    const { default: puppeteer } = await import('puppeteer-core');
+    browser = await puppeteer.launch({
+      executablePath: chrome,
+      headless: true,
+      args: ['--no-sandbox', '--autoplay-policy=no-user-gesture-required', '--mute-audio'],
+    });
+  }, 120_000);
+
+  afterAll(async () => {
+    await browser?.close();
+    await client?.close();
+    http?.close();
+  });
+
+  async function open(caps: Rec): Promise<{ page: Page; view: Frame }> {
+    const page = await browser.newPage();
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e instanceof Error ? e.message : String(e)));
+    await page.exposeFunction('mcpCall', (name: string, args: Rec) =>
+      client.callTool({ name, arguments: args }),
+    );
+    await page.setContent(HOST_PAGE);
+    await page.evaluate(
+      (c, result, html) => {
+        Object.assign(window, { CAPS: c, RESULT: result });
+        (document.getElementById('v') as HTMLIFrameElement).srcdoc = html;
+      },
+      caps,
+      { content: [], structuredContent: got },
+      playerHtml,
+    );
+    const view = await new Promise<Frame>((resolve) => {
+      const find = () => page.frames().find((f) => f !== page.mainFrame());
+      const f = find();
+      if (f) resolve(f);
+      else page.once('frameattached', () => resolve(find() as Frame));
+    });
+    await view.waitForFunction(
+      () => {
+        const v = document.querySelector('video');
+        return v && v.readyState >= 1;
+      },
+      { timeout: 30_000 },
+    );
+    expect(errors).toEqual([]);
+    return { page, view };
+  }
+
+  const ctx = (page: Page) => page.evaluate(() => (window as unknown as { __ctx: Ctx[] }).__ctx);
+  const count = (page: Page, n: number) =>
+    page.waitForFunction(
+      (want) => (window as unknown as { __ctx: Ctx[] }).__ctx.length === want,
+      { timeout: 5000 },
+      n,
+    );
+
+  it('tells the agent where the person stopped and the range they marked, only once it rests', async () => {
+    const { page, view } = await open({ updateModelContext: { text: {} } });
+    // Opening the player tells the agent nothing.
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(await ctx(page)).toEqual([]);
+
+    // Seek to 4 s (the 4 key is 40%), then mark in; 6 s, mark out: one update, once it rests.
+    await view.focus('.stage');
+    await page.keyboard.press('4');
+    await page.keyboard.press('i');
+    await page.keyboard.press('6');
+    await page.keyboard.press('o');
+    expect(await ctx(page)).toEqual([]);
+    await count(page, 1);
+    const [first] = await ctx(page);
+    expect(first?.structuredContent).toMatchObject({
+      media_id: mediaId,
+      playhead: { seconds: 6 },
+      range: { start_seconds: 4, end_seconds: 6 },
+    });
+    expect(first?.content[0]?.text).toContain(`media ${mediaId}`);
+    expect(first?.content[0]?.text).toContain('4 s to 6 s marked');
+    await view.waitForSelector('.chip[data-k="ctx"]');
+
+    // Clearing the range is a new moment; nothing that starts a turn is ever sent.
+    await page.keyboard.press('x');
+    await count(page, 2);
+    expect((await ctx(page))[1]?.structuredContent.range).toBeUndefined();
+    expect(await page.evaluate(() => (window as unknown as { __msgs: Rec[] }).__msgs)).toEqual([]);
+    await page.close();
+  }, 30_000);
+
+  it('sends nothing to a host that does not take model context', async () => {
+    const { page, view } = await open({});
+    await view.focus('.stage');
+    await page.keyboard.press('4');
+    await page.keyboard.press('i');
+    await new Promise((r) => setTimeout(r, 1500));
+    expect(await ctx(page)).toEqual([]);
+    expect(await view.$('.chip[data-k="ctx"]')).toBeNull();
+    await page.close();
+  }, 20_000);
+});
