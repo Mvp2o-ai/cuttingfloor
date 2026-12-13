@@ -142,7 +142,6 @@
   .ctx { display: inline-flex; align-items: center; gap: 6px; height: 26px; padding: 0 9px; border-radius: 999px; font: 500 11.5px/1 var(--mono); color: rgba(255,255,255,.72); background: rgba(255,255,255,.07); margin-right: 4px; white-space: nowrap; max-width: 260px; overflow: hidden; text-overflow: ellipsis; transition: background .3s, color .3s; }
   .ctx svg { width: 14px; height: 14px; flex: none; }
   .ctx.fresh { background: rgba(43,214,101,.22); color: #2bd665; }
-  .ctx.waiting { opacity: .55; }
   /* A seek bar for the minimized view, where the timeline's ruler is gone. */
   .mscrub { display: none; padding: 6px 12px; background: #111412; cursor: pointer; touch-action: none; }
   .mscrub b { display: block; position: relative; height: 4px; border-radius: 4px; background: rgba(255,255,255,.18); }
@@ -706,7 +705,7 @@ __FINAL_COPY__
         seeking = false;
         if (seekWant != null) { const t = seekWant; seekWant = null; seeking = true; media.currentTime = t; }
       });
-      media.addEventListener('play', () => { S.playing = true; paintPlay(); startClock(); });
+      media.addEventListener('play', () => { S.playing = true; paintPlay(); startClock(); scheduleContext(); });
       media.addEventListener('pause', () => { S.playing = false; paintPlay(); scheduleContext(); });
       media.addEventListener('ended', () => { S.playing = false; paintPlay(); });
       media.addEventListener('click', () => togglePlay());
@@ -1078,16 +1077,19 @@ __FINAL_COPY__
   }
 
   // ---------- the agent ----------
-  // Nothing goes to the agent while scrubbing or playing. Once the view settles (playhead still
-  // for a second, a clip selected, a loop set) it sends ui/update-model-context, which starts no
-  // turn and replaces the last one. A note the person writes goes as ui/message: the one thing
-  // that starts a turn. Each only when the host advertises it.
-  let ctxTimer = 0, lastCtx = '';
+  // The host keeps one slot per view and a turn reads it whenever it fires (typed, spoken, mid-play),
+  // so the view keeps it current with ui/update-model-context from the first render: at most about
+  // four a second while playing or scrubbing, and the last state always lands. It starts no turn.
+  // A note the person writes goes as ui/message: the one thing that starts a turn. Each only when
+  // the host advertises it.
+  const CTX_EVERY_MS = 250;
+  let ctxTimer = 0, lastCtx = '', lastSent = 0;
   function contextNow() {
     const fr = Math.floor(S.t), sel = S.selected && byId.get(S.selected);
     const sec = (f) => Math.round((f / S.fps) * 1e6) / 1e6;
     return {
       timeline_id: S.timelineId,
+      playing: !!S.playing,
       playhead: { seconds: sec(fr), time: tc(fr, false) },
       ...(sel ? { selected_clip: { id: sel.id, track_id: sel._track.id, track: sel._track.name, name: nameOf(sel), start_seconds: sec(sel.start), end_seconds: sec(sel.end) } } : {}),
       ...(S.loop ? { loop: { start_seconds: sec(S.loop[0]), end_seconds: sec(S.loop[1]) } } : {}),
@@ -1095,28 +1097,27 @@ __FINAL_COPY__
   }
   function contextText(c) {
     return `${[
-      `In the cuttingfloor editor the person is looking at timeline ${c.timeline_id}, playhead at ${c.playhead.seconds} s (${c.playhead.time})`,
+      `In the cuttingfloor editor the person is looking at timeline ${c.timeline_id}, ${c.playing ? 'playing' : 'paused'} with the playhead at ${c.playhead.seconds} s (${c.playhead.time})`,
       c.selected_clip && `, clip ${c.selected_clip.id} (${c.selected_clip.name}) on track ${c.selected_clip.track_id} (${c.selected_clip.track}) selected`,
       c.loop && `, looping ${c.loop.start_seconds} s to ${c.loop.end_seconds} s`,
     ].filter(Boolean).join('')}.`;
   }
   function scheduleContext() {
-    if (!host.caps.updateModelContext || !S.view) return;
-    clearTimeout(ctxTimer);
-    $('#ctx').classList.add('waiting');
-    ctxTimer = setTimeout(sendContext, 1000);
+    if (!host.caps.updateModelContext || !S.view || ctxTimer) return;
+    ctxTimer = setTimeout(sendContext, Math.max(0, lastSent + CTX_EVERY_MS - Date.now()));
   }
   function sendContext() {
-    if (S.playing || dragging) return scheduleContext();
-    $('#ctx').classList.remove('waiting');
+    ctxTimer = 0;
     const c = contextNow(), key = JSON.stringify(c);
     if (key === lastCtx) return;
     lastCtx = key;
+    lastSent = Date.now();
     request('ui/update-model-context', { content: [{ type: 'text', text: contextText(c) }], structuredContent: c }).then(() => {
       $('#ctxText').textContent = `Your AI sees ${c.playhead.time}${c.selected_clip ? ` · ${c.selected_clip.name}` : ''}`;
       $('#ctx').title = `Your AI will know this when you next write in the chat: ${contextText(c)}`;
+      if (c.playing) return;
       const el = $('#ctx'); el.classList.add('fresh'); setTimeout(() => el.classList.remove('fresh'), 900);
-    }, () => { lastCtx = ''; });
+    }, () => { if (lastCtx === key) lastCtx = ''; });
   }
   function openCompose() {
     S.composing = true;
@@ -1172,7 +1173,7 @@ __FINAL_COPY__
     paintPlayhead();
     paintPicture();
     renderPane();
-    if (!S.playing) scheduleContext();
+    scheduleContext();
   }
   // While playing, the playhead follows the file; without a file it runs on its own clock.
   let raf = 0, lastTs = 0;

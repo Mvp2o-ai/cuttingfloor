@@ -174,41 +174,57 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
   }
 
   const ctx = (page: Page) => page.evaluate(() => (window as unknown as { __ctx: Ctx[] }).__ctx);
-  const count = (page: Page, n: number) =>
+
+  const last = (page: Page) => ctx(page).then((c) => c[c.length - 1]);
+  const until = (page: Page, test: string) =>
     page.waitForFunction(
-      (want) => (window as unknown as { __ctx: Ctx[] }).__ctx.length === want,
+      (t) => {
+        const c = (window as unknown as { __ctx: Ctx[] }).__ctx;
+        const s = c[c.length - 1]?.structuredContent;
+        return !!s && new Function('s', `return ${t}`)(s);
+      },
       { timeout: 5000 },
-      n,
+      test,
     );
 
-  it('tells the agent where the person stopped and the range they marked, only once it rests', async () => {
+  it('keeps the agent current from the first render: playhead, marked range, playing', async () => {
     const { page, view } = await open({ updateModelContext: { text: {} } });
-    // Opening the player tells the agent nothing.
-    await new Promise((r) => setTimeout(r, 1500));
-    expect(await ctx(page)).toEqual([]);
+    // From the first render the slot says where the player stands.
+    await until(page, 's.playhead.seconds === 0 && s.playing === false');
+    expect((await last(page))?.structuredContent.media_id).toBe(mediaId);
 
-    // Seek to 4 s (the 4 key is 40%), then mark in; 6 s, mark out: one update, once it rests.
+    // Seek to 4 s (the 4 key is 40%), mark in; 6 s, mark out.
     await view.focus('.stage');
     await page.keyboard.press('4');
     await page.keyboard.press('i');
     await page.keyboard.press('6');
     await page.keyboard.press('o');
-    expect(await ctx(page)).toEqual([]);
-    await count(page, 1);
-    const [first] = await ctx(page);
-    expect(first?.structuredContent).toMatchObject({
-      media_id: mediaId,
-      playhead: { seconds: 6 },
-      range: { start_seconds: 4, end_seconds: 6 },
-    });
-    expect(first?.content[0]?.text).toContain(`media ${mediaId}`);
-    expect(first?.content[0]?.text).toContain('4 s to 6 s marked');
+    await until(page, 's.range && s.range.start_seconds === 4 && s.range.end_seconds === 6');
+    const marked = await last(page);
+    expect(marked?.structuredContent.playhead).toMatchObject({ seconds: 6 });
+    expect(marked?.content[0]?.text).toContain(`media ${mediaId}`);
+    expect(marked?.content[0]?.text).toContain('4 s to 6 s marked');
     await view.waitForSelector('.chip[data-k="ctx"]');
 
-    // Clearing the range is a new moment; nothing that starts a turn is ever sent.
+    // While it plays the slot follows the playhead, a few times a second at most.
     await page.keyboard.press('x');
-    await count(page, 2);
-    expect((await ctx(page))[1]?.structuredContent.range).toBeUndefined();
+    await page.keyboard.press('1');
+    const before = (await ctx(page)).length;
+    const began = Date.now();
+    await page.keyboard.press('k');
+    await new Promise((r) => setTimeout(r, 1500));
+    const playing = await last(page);
+    const now = await view.$eval('video', (v) => (v as HTMLVideoElement).currentTime);
+    expect(playing?.structuredContent.playing).toBe(true);
+    expect(playing?.structuredContent.range).toBeUndefined();
+    const head =
+      (playing?.structuredContent.playhead as { seconds: number } | undefined)?.seconds ?? -1;
+    expect(head).toBeGreaterThan(1.5);
+    expect(Math.abs(now - head)).toBeLessThan(0.6);
+    expect((await ctx(page)).length - before).toBeLessThanOrEqual(
+      Math.ceil((Date.now() - began) / 250) + 1,
+    );
+    // Nothing that starts a turn is ever sent.
     expect(await page.evaluate(() => (window as unknown as { __msgs: Rec[] }).__msgs)).toEqual([]);
     await page.close();
   }, 30_000);

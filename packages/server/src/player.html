@@ -718,18 +718,21 @@ __FINAL_COPY__
     const clearMark = () => { if (marked) setMark(null, 'range cleared'); };
 
     // ---------- the agent ----------
-    // Once the person has touched the player and it rests (paused, still for a second, or a range
-    // marked) it sends ui/update-model-context, which starts no turn and replaces the last one, so
-    // "cut it from here" or "cut this range" reaches the agent on their next message. Opening the
-    // player sends nothing: a chat holds many. Only when the host advertises it.
+    // The host keeps one slot per view and a turn reads it whenever it fires (typed, spoken,
+    // mid-play), so "cut it from here" or "cut this range" sees where the person is now. The player
+    // keeps the slot current with ui/update-model-context from the first render: at most about four
+    // a second while playing or scrubbing, and the last state always lands. It starts no turn.
+    // Only when the host advertises it.
     const canTell = !!(host.caps.updateModelContext && data.media_id);
-    let ctxT = 0, lastCtx = '', gone = false;
+    const CTX_EVERY_MS = 250;
+    let ctxT = 0, lastCtx = '', lastSent = 0, gone = false;
     const sec = (t) => Math.round(onFrame(t) * 1e6) / 1e6;
     function contextNow() {
       const t = media.currentTime;
       return {
         media_id: data.media_id,
         name: nameOf(data),
+        playing: !media.paused && !media.ended,
         playhead: { seconds: sec(t), time: fmt(t) },
         ...(marked?.[1] != null ? { range: { start_seconds: sec(marked[0]), end_seconds: sec(marked[1]) } } : {}),
         ...(marked && marked[1] == null ? { mark_in_seconds: sec(marked[0]) } : {}),
@@ -737,28 +740,29 @@ __FINAL_COPY__
     }
     function contextText(c) {
       return `${[
-        `In the cuttingfloor player the person is looking at media ${c.media_id} (${c.name}), stopped at ${c.playhead.seconds} s (${c.playhead.time})`,
+        `In the cuttingfloor player the person is looking at media ${c.media_id} (${c.name}), ${c.playing ? 'playing' : 'paused'} at ${c.playhead.seconds} s (${c.playhead.time})`,
         c.range && `, with ${c.range.start_seconds} s to ${c.range.end_seconds} s marked`,
         c.mark_in_seconds != null && `, with an in point marked at ${c.mark_in_seconds} s`,
       ].filter(Boolean).join('')}.`;
     }
     function settle() {
-      if (!canTell || gone) return;
-      clearTimeout(ctxT);
-      ctxT = setTimeout(tell, 1000);
+      if (!canTell || gone || ctxT) return;
+      ctxT = setTimeout(tell, Math.max(0, lastSent + CTX_EVERY_MS - Date.now()));
     }
     function tell() {
-      if (!media.paused || dragging) return settle();
+      ctxT = 0;
       const c = contextNow(), key = JSON.stringify(c);
       if (key === lastCtx) return;
       lastCtx = key;
+      lastSent = Date.now();
       request('ui/update-model-context', { content: [{ type: 'text', text: contextText(c) }], structuredContent: c }).then(() => {
         strip.chips.querySelector('[data-k="ctx"]')?.remove();
         strip.chip('ctx', `Your AI sees ${c.playhead.time}${c.range ? ` · ${fmt(c.range.start_seconds)}–${fmt(c.range.end_seconds)}` : ''}`,
           `Your AI will know this when you next write in the chat: ${contextText(c)}`);
+        if (c.playing) return;
         const chip = strip.chips.querySelector('[data-k="ctx"]');
         chip?.classList.add('fresh'); setTimeout(() => chip?.classList.remove('fresh'), 900);
-      }, () => { lastCtx = ''; });
+      }, () => { if (lastCtx === key) lastCtx = ''; });
     }
 
     // ----- wiring -----
@@ -793,10 +797,10 @@ __FINAL_COPY__
       media.addEventListener('click', toggle);
       media.addEventListener('dblclick', () => canFull && fullscreen());
     }
-    media.addEventListener('play', paintPlay);
+    media.addEventListener('play', () => { paintPlay(); settle(); });
     media.addEventListener('pause', () => { paintPlay(); settle(); });
     media.addEventListener('ended', paintPlay);
-    media.addEventListener('timeupdate', paintTime);
+    media.addEventListener('timeupdate', () => { paintTime(); settle(); });
     media.addEventListener('progress', paintTime);
     media.addEventListener('volumechange', () => { paintVol(); store.set('vol', { v: media.volume, m: media.muted }); });
     media.addEventListener('loadedmetadata', () => {
@@ -807,6 +811,7 @@ __FINAL_COPY__
       if (media.videoWidth) strip.chip('size', `${media.videoWidth}×${media.videoHeight}`);
       if (fps) strip.chip('fps', `${fps} fps`);
       paintMark();
+      settle();
       // Decode the first frame so the picture and its ambient light show before play.
       if (!isAudio && media.currentTime === 0) media.currentTime = 0.001;
       paintTime();
