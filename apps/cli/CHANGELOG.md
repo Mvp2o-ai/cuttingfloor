@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.94.0
+
+### Minor Changes
+
+- 6c9a2cb: The player tells your AI where you stopped and the range you marked (in and out), so "cut this range" works on your next message.
+
 ## 0.93.1
 
 ### Patch Changes
