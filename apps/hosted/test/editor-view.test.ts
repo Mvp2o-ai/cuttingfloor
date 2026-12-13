@@ -309,18 +309,19 @@ describe.skipIf(!engines || !browserFound)('editor view', () => {
     // The first page of the file: under the whole suite it has run to within a breath of 5 s.
   }, 20_000);
 
-  it('tells the agent where the person stopped, not while they scrub, and sends their note', async () => {
+  it('keeps the agent current while the person scrubs, a few times a second, and sends their note', async () => {
     const { page, view } = await open({
       serverTools: {},
       message: { text: {} },
       updateModelContext: {},
     });
     await view.waitForSelector('#lanes .clip');
-    // The view settles once on opening.
+    // The view tells the agent where it stands from the first render.
     await page.waitForFunction(() => (window as unknown as { __ctx: Rec[] }).__ctx.length === 1);
     const ruler = await view.$('#ruler');
     const box = await ruler?.boundingBox();
     if (!box) throw new Error('no ruler');
+    const began = Date.now();
     await page.mouse.move(box.x + 300, box.y + 10);
     await page.mouse.down();
     for (let i = 1; i <= 10; i++) {
@@ -328,23 +329,33 @@ describe.skipIf(!engines || !browserFound)('editor view', () => {
       await new Promise((r) => setTimeout(r, 60));
     }
     await page.mouse.up();
-    expect((await host(page)).ctx).toHaveLength(1);
-    await page.waitForFunction(() => (window as unknown as { __ctx: Rec[] }).__ctx.length === 2, {
-      timeout: 5000,
-    });
-    const settled = (await host(page)).ctx[1] as { structuredContent: Rec; content: Rec[] };
+    // While scrubbing it sent updates, but no more than about four a second.
+    const during = (await host(page)).ctx.length - 1;
+    expect(during).toBeGreaterThan(0);
+    expect(during).toBeLessThanOrEqual(Math.ceil((Date.now() - began) / 250) + 1);
+    // The last one lands where the person let go.
+    await new Promise((r) => setTimeout(r, 400));
+    const all = (await host(page)).ctx as Array<{ structuredContent: Rec; content: Rec[] }>;
+    const settled = all[all.length - 1] as { structuredContent: Rec; content: Rec[] };
     const seconds = (settled.structuredContent.playhead as { seconds: number }).seconds;
     expect(settled.structuredContent.timeline_id).toBe(timelineId);
+    expect(settled.structuredContent.playing).toBe(false);
     expect(seconds).toBeGreaterThan(0);
     expect(String(settled.content[0]?.text)).toContain(`playhead at ${seconds} s`);
 
-    // Selecting a clip is a settled moment too.
+    // Selecting a clip is sent too.
     const first = tracks.flatMap((t) => t.clips)[0];
     await view.click(`#lanes .clip[data-id="${first?.id}"]`);
-    await page.waitForFunction(() => (window as unknown as { __ctx: Rec[] }).__ctx.length === 3, {
-      timeout: 5000,
-    });
-    const selected = (await host(page)).ctx[2] as { structuredContent: Rec };
+    await page.waitForFunction(
+      (id) => {
+        const c = (window as unknown as { __ctx: Array<{ structuredContent: Rec }> }).__ctx;
+        return (c[c.length - 1]?.structuredContent.selected_clip as { id?: string })?.id === id;
+      },
+      { timeout: 5000 },
+      first?.id,
+    );
+    const ctxs = (await host(page)).ctx;
+    const selected = ctxs[ctxs.length - 1] as { structuredContent: Rec };
     expect(selected.structuredContent.selected_clip).toMatchObject({ id: first?.id });
 
     // A note is the one thing that starts a turn.
