@@ -1,7 +1,7 @@
 ---
 name: make-a-player-spotlight
 description: Make a player spotlight with cuttingfloor - a narrated story about one athlete, told chronologically from where they came from to the moment that defines them, over music, with the broadcast's own calls breaking through the narration and the biggest plays slowed down. Use for a player tribute, homage, origin story or rise story ("make a video about AJ Dybantsa", "Cooper Flagg's rookie season", "how Brunson became a star", "a tribute to a retiring player"), a breakout game seen through one player, or any sports video where one player is the story, in any sport.
-version: 1
+version: 2
 type: playbook
 source: system
 author: Ken Wiltshire
@@ -33,7 +33,7 @@ One athlete is the story. A storyteller's voice carries it in order, from their 
 5. The assistant should make the voice: one take per line or short stretch, imported and transcribed. Names are checked in the transcript, since a name the voice says wrong comes back spelled wrong; a name it can't say gets a spelling that sounds right.
 6. The assistant should lay out the cut in order on its own tracks: narration, calls (nat-pops, placed by their words, each with its play's picture starting first), music, and the picture under all of it (b-roll-coverage), the footage's own sound off except in a call.
 7. The assistant should slow the defining play (speed-ramping): it plays once in real time with its call, then again as a slowed replay with only the music under it.
-8. The assistant should lay the music under the whole piece, ending on its last hit at the last frame, and duck it under the narration and the calls alike (nat-pops), so both voices measure level with each other and the music is heard under them and up between them.
+8. The assistant should lay the music under the whole piece, ending on its last hit at the last frame, and duck it under the narration and the calls alike (nat-pops), so both voices measure level with each other and the music is heard under them and up between them. When more than one track scores the story, a track that ends before the last frame fades out over a second or two under the next one's start rather than stopping, and music that celebrates a result comes in on the play that decides it, not on the slowed replay before it.
 9. The assistant should check the cut with the QA skill: the export's transcript reads back every call whole, no clip edge or fade cuts a word, each voice measured on its own against the music, and the loudness and true peak for where it will be posted. It hands over the video with its script, its sources and the footage list.
 
 ## Decision table
