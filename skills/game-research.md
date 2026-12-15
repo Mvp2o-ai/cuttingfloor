@@ -1,7 +1,7 @@
 ---
 name: game-research
 description: Game research for a sports video with cuttingfloor - gather the record, the coverage and the quotes for one game, one team's stretch of games, one player's story or a whole league's week, from the league's own data, each team's own sources (its beat writers, its team podcast or show, its fan blog, its press conferences) and national coverage, with every number from the official record and every quote word for word, and settle the talking points before a script is written. Use before scripting a game recap or breakdown, "last night's Knicks game", "the Knicks this week", "this week in the NFL", a team's trend or any video that talks about real games, or when someone asks to research a game, a team or a league's week, in any sport.
-version: 3
+version: 4
 type: playbook
 source: system
 author: Ken Wiltshire
@@ -30,7 +30,7 @@ The scope decides what is gathered: one game is researched through both teams' o
    | One team over a stretch | The same for every game in it, plus coverage of the stretch itself: the streak, injuries, lineup changes, trade talk |
    | A league over dates | National coverage first: roundups, power rankings, the league's own notes, national shows; then, for the teams in the stories found, each team's own side as for one game |
 
-4. The assistant should take quotes word for word only from a recording (a press-conference video, a show) checked against a text recap, or from a text recap that quotes the person. Machine captions are not exact: a quote taken from them is checked against the recording, imported (`media.import`) and transcribed (`media.analyze` `transcript`), before it is used.
+4. The assistant should take quotes word for word only from a recording (a press-conference video, a show) checked against a text recap, or from a text recap that quotes the person. Machine captions are not exact: a quote taken from them is checked against the recording, imported (`media.import`) and transcribed (`media.analyze` `transcript`), before it is used. A social post is quoted from the post itself or a screenshot of it, with the account and the date; an outlet's retelling of a post is not the post, and a caption is the words of the account that posted it, not of the player it shows.
 5. The assistant should choose the talking points: the stories the coverage keeps returning to, and what the record shows that the coverage missed. For a league's week, the biggest stories across the league; for one game or one team, the moments that decided it and the players who made them. Each talking point is written up with its numbers, its quotes and the moment of footage that can show it (game, period and clock).
 6. The assistant should hand over the brief: the talking points in order, each with its sources, and the record of every game.
 
