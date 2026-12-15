@@ -605,18 +605,22 @@ describe('timelines', () => {
       duration_seconds: 1,
       preview: 'none',
     });
-    const reply = await ok<{ job_id: string; hint: string }>(client, 'export.video', {
-      timeline_id,
-      preset: 'web_1080p_h264',
-    });
-    expect(reply.hint).toMatch(/^Deprecated: Preset web_1080p_h264 is an old name: use mp4_h264\./);
-    expect(reply.hint).toMatch(/refresh the cuttingfloor connection/);
-    expect(reply.hint).toMatch(/stop working on 2026-12-15/);
-    await call(client, 'job.cancel', { job_id: reply.job_id });
-
+    // The day before the old names end, whatever today is.
     vi.useFakeTimers({ toFake: ['Date'] });
-    vi.setSystemTime(new Date('2026-12-15T00:00:00Z'));
+    vi.setSystemTime(new Date('2026-12-14T00:00:00Z'));
     try {
+      const reply = await ok<{ job_id: string; hint: string }>(client, 'export.video', {
+        timeline_id,
+        preset: 'web_1080p_h264',
+      });
+      expect(reply.hint).toMatch(
+        /^Deprecated: Preset web_1080p_h264 is an old name: use mp4_h264\./,
+      );
+      expect(reply.hint).toMatch(/refresh the cuttingfloor connection/);
+      expect(reply.hint).toMatch(/stop working on 2026-12-15/);
+      await call(client, 'job.cancel', { job_id: reply.job_id });
+
+      vi.setSystemTime(new Date('2026-12-15T00:00:00Z'));
       const gone = await call(client, 'export.video', { timeline_id, preset: 'web_1080p_h264' });
       expect(gone.structured).toMatchObject({
         code: 'bad_request',

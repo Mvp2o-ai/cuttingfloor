@@ -9,7 +9,7 @@ import { loadLibrary, type Skill } from '@cuttingfloor/skills/library';
 export type { Skill };
 
 /** The last time any skill changed; the sitemap's date for the skill pages. */
-export const SKILLS_UPDATED = '2026-11-04';
+export const SKILLS_UPDATED = '2026-12-15';
 
 // next build runs in apps/site; tests run at the repo root.
 const ROOT = existsSync(join(process.cwd(), 'skills'))
