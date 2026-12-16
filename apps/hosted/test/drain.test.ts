@@ -118,6 +118,22 @@ describe('a draining server', () => {
     const { call } = await serve({ drain: true });
     expect((await call('timeline.create', { name: 'Cut', sequence: SEQ })).isError).toBe(true);
   });
+
+  it('counts the jobs it runs, not one waiting on a person, which no server runs', async () => {
+    const { runtime, base } = await serve();
+    const running = async () =>
+      ((await (await fetch(`${base}/healthz/drain`)).json()) as { jobs_running: number })
+        .jobs_running;
+    const later = new Date(Date.now() + 3_600_000).toISOString();
+    await runtime.jobs.store.create({
+      owner: OWNER,
+      tool: 'score.record',
+      meta: { waits_until: later },
+    });
+    expect(await running()).toBe(0);
+    await runtime.jobs.store.create({ owner: OWNER, tool: 'export.video' });
+    expect(await running()).toBe(1);
+  });
 });
 
 describe('a standby server’s lifecycle', () => {

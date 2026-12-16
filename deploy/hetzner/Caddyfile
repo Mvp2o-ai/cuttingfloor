@@ -1,13 +1,23 @@
 # TLS from Let's Encrypt for the domain in CUTTINGFLOOR_DOMAIN; everything goes to the node.
-{$CUTTINGFLOOR_DOMAIN} {
-	encode zstd gzip
-	reverse_proxy cuttingfloor:8787 {
+
+# The node, for this site and the server-local ones (`import cuttingfloor`). Which container it is
+# lives in caddy/upstream (`to cuttingfloor:8787`), which rollout.sh rewrites and reloads: a
+# deploy moves traffic to a started copy of the new image, then back, so no request waits on a
+# start. A reload lets requests in flight finish on the container they began on.
+(cuttingfloor) {
+	reverse_proxy {
+		import /etc/caddy/sites/upstream
 		flush_interval -1
-		# A deploy recreates the server; requests arriving meanwhile wait for it instead of
+		# A container that restarts on its own: requests arriving meanwhile wait for it instead of
 		# failing (retried only when the connection was never made, so nothing runs twice).
 		lb_try_duration 30s
 		lb_try_interval 250ms
 	}
+}
+
+{$CUTTINGFLOOR_DOMAIN} {
+	encode zstd gzip
+	import cuttingfloor
 }
 
 # Server-local sites (caddy/*.caddy next to compose.yaml), such as a redirect from an old address.

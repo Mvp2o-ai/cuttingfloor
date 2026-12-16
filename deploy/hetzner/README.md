@@ -26,13 +26,13 @@ One server first. It's the same image as local, in hosted mode:
    - starts everything
 6. Point an A record for the domain at the address it prints. Caddy gets the certificate on first request.
    Or let `up.sh` set it: `CUTTINGFLOOR_ZONE=example.com` for a Hetzner DNS zone, plus `CUTTINGFLOOR_DNS_TOKEN` when the zone is in another project.
-7. After that, deploys are automatic: every merge into `main` publishes the image and the `Deploy` workflow pulls it here. Run `./up.sh` again only to change the server or its `cuttingfloor.env`.
+7. After that, deploys are automatic: every merge into `main` publishes the image and the `Deploy` workflow rolls it out here with `rollout.sh`, refusing no request: the new image starts as `cuttingfloor-next` beside the running node, Caddy sends traffic to it (`caddy/upstream`, a graceful reload), the old node finishes its jobs (up to 15 minutes) and is replaced, and traffic comes back. A server-local site under `caddy/` reaches the node with `import cuttingfloor`, never `reverse_proxy cuttingfloor:8787`, so it moves with the rest. Run `./up.sh` again only to change the server or its `cuttingfloor.env`.
 
 **Moving to a new domain:**
 - Point its A record at the server.
 - On the server, set `CUTTINGFLOOR_DOMAIN` and `CUTTINGFLOOR_PUBLIC_URL` in `cuttingfloor.env`.
 - Register `<new url>/mcp` with WorkOS as the default resource (step 4). Sign-in callbacks belong to the clients and need no change.
-- Keep the old address working with `caddy/redirect.caddy` next to `compose.yaml`: `old.example.com { redir https://new.example.com{uri} 308 }`.
+- Keep the old address working with `caddy/redirect.caddy` next to `compose.yaml`: `old.example.com { redir https://new.example.com{uri} 308 }`. A site there that serves rather than redirects uses `import cuttingfloor`.
 - Then `docker compose up -d --force-recreate`.
 
 Signed links cover only the path, so links made under the old address still work after the redirect. A client that signed in at the old address signs in once more.

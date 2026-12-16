@@ -44,12 +44,13 @@ fi
 echo "Waiting for $NAME ($IP) to finish setting up…"
 until "${SSH[@]}" test -f /var/lib/cloud/cuttingfloor-ready 2>/dev/null; do sleep 10; done
 
-scp -q compose.yaml Caddyfile ../../tools/motion/seccomp.json "root@$IP:/opt/cuttingfloor/"
+scp -q compose.yaml Caddyfile rollout.sh ../../tools/motion/seccomp.json "root@$IP:/opt/cuttingfloor/"
 scp -rq ../../apps/hosted/email "root@$IP:/opt/cuttingfloor/"
 scp -q cuttingfloor.env "root@$IP:/opt/cuttingfloor/cuttingfloor.env"
 "${SSH[@]}" "chmod 600 /opt/cuttingfloor/cuttingfloor.env \
   && echo CUTTINGFLOOR_NODE=$NAME >> /opt/cuttingfloor/cuttingfloor.env \
-  && mkdir -p /var/lib/cuttingfloor && chown 1000:1000 /var/lib/cuttingfloor"
+  && mkdir -p /var/lib/cuttingfloor /opt/cuttingfloor/caddy && chown 1000:1000 /var/lib/cuttingfloor \
+  && { [ -f /opt/cuttingfloor/caddy/upstream ] || echo 'to cuttingfloor:8787' > /opt/cuttingfloor/caddy/upstream; }"
 
 if [ "${CUTTINGFLOOR_BUILD:-}" = 1 ]; then
   REV=$(git rev-parse --short HEAD)
