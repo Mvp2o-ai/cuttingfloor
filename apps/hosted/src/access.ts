@@ -103,7 +103,7 @@ export class AccessCheck {
    * The owner's plan as limits on the work they start: jobs at once, largest export, storage.
    * Credits never stop work (making is free); they remove watermarks (the download gate).
    */
-  async limits(owner: string, _options: { buy?: boolean } = {}): Promise<OwnerLimits> {
+  async limits(owner: string): Promise<OwnerLimits> {
     const access = await this.require(owner);
     const limits = PLANS[access.plan].limits;
     return {

@@ -30,12 +30,8 @@
   .fc-why p { margin: 6px 0 0; }`;
 
   const CARET = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
-  const ACCOUNT = 'https://cuttingfloor.ai/account';
-  // ChatGPT's plugin rules allow an information page about plans, never a page that buys.
-  const IN_CHATGPT = typeof window !== 'undefined' && Boolean(window.openai);
-  const GET_MORE = IN_CHATGPT
-    ? { label: 'See pricing', url: 'https://cuttingfloor.ai/pricing' }
-    : { label: 'Get credits', url: ACCOUNT };
+  // One link for every app: a page about plans, never one that buys (ChatGPT's plugin rules).
+  const GET_MORE = { label: 'See pricing', url: 'https://cuttingfloor.ai/pricing' };
 
   const n = (x) => String(Math.round(x * 100) / 100);
   const credits = (x) => `${n(x)} credit${x === 1 ? '' : 's'}`;

@@ -60,11 +60,9 @@ describe('access refusals', () => {
   });
 
   it('never refuses work for credits: at 0 every job still starts, and no buy link is offered', async () => {
-    for (const buy of [false, true]) {
-      const limits = await new Fixed(allowed, { left: 0, used: 10 }).limits('u', { buy });
-      expect(limits.refuseJobs).toBeUndefined();
-      expect(JSON.stringify(limits)).not.toContain('/account');
-    }
+    const limits = await new Fixed(allowed, { left: 0, used: 10 }).limits('u');
+    expect(limits.refuseJobs).toBeUndefined();
+    expect(JSON.stringify(limits)).not.toContain('/account');
   });
 
   it('marks nothing for a given plan, and everything for a free or paid one', async () => {
