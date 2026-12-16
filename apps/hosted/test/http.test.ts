@@ -492,6 +492,23 @@ describe('HTTP face', () => {
     ).toBe('bad_request');
     const fromFile = await tool('media.import', { file: attached });
     expect(fromFile.structuredContent.media_id).toMatch(/^m_/);
+    // A link the server can't open (a path in the caller's own workspace) is refused by the call
+    // itself, with how to stage the file, and leaves no failed media behind.
+    const listed = async () =>
+      ((await tool('media.list', {})).structuredContent as { media: unknown[] }).media.length;
+    const before = await listed();
+    const sandbox = 'file:///mnt/user-data/attachments/04b3c71c/take2.mp4';
+    for (const args of [
+      { file: { ...attached, download_url: sandbox } },
+      { source: { url: sandbox } },
+    ]) {
+      const refused = await tool('media.import', args);
+      expect(refused.isError).toBe(true);
+      expect(refused.structuredContent.code).toBe('bad_request');
+      expect(refused.structuredContent.message).toContain('got file:');
+      expect(refused.structuredContent.hint).toContain('media.upload');
+    }
+    expect(await listed()).toBe(before);
 
     // The upload link, opened in a browser, is a page to drop the file on.
     const up = (await tool('media.upload', { name: 'talk.mp4' })).structuredContent as {

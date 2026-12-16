@@ -674,6 +674,19 @@ export function registerMediaTools(server: ToolHost, deps: ServerDeps): void {
       const given = args.file
         ? { url: args.file.download_url }
         : (args.source as NonNullable<typeof args.source>);
+      // The server downloads a link itself, so one it can't open (file:, a path only the caller
+      // sees) is refused now rather than by the import job.
+      const scheme = 'url' in given ? new URL(given.url).protocol : 'https:';
+      if (scheme !== 'http:' && scheme !== 'https:') {
+        const page = rt.config.uploadPage ? `, or their upload page, ${rt.config.uploadPage}` : '';
+        throw new CfError(
+          'bad_request',
+          `Only http and https URLs can be imported (got ${scheme})`,
+          {
+            hint: `The server downloads the URL itself, so it must be an http(s) link that opens without signing in. A file only you or the user can open (on their phone or computer, or a path in your own workspace) must be staged first (media.upload${page})`,
+          },
+        );
+      }
       // A frame made into a still is, like a data: URI, an upload that is already in.
       const still =
         'still' in given
