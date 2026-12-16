@@ -1,10 +1,10 @@
 name: Deploy
 
 # Every image published from main goes to the hosted server (image.yml calls this after it
-# publishes; run it by hand to redeploy main): copy the compose files, pull the
-# image by its commit, restart, and check that /mcp answers with the sign-in challenge. The
-# server's own cuttingfloor.env (secrets) stays on the server and is never touched here; to change
-# it, edit it there or run deploy/hetzner/up.sh. The site deploys itself: Vercel builds main.
+# publishes; run it by hand to redeploy main): copy the compose files, roll the image out by its
+# commit with no request refused (deploy/hetzner/rollout.sh), and check that /mcp answers with the
+# sign-in challenge. The server's own cuttingfloor.env (secrets) stays on the server and is never
+# touched here; to change it, edit it there or run deploy/hetzner/up.sh. The site deploys itself: Vercel builds main.
 #
 # Secrets, in the production environment: DEPLOY_HOST (the server's address), DEPLOY_SSH_KEY
 # (a key in the server's authorized_keys), DEPLOY_KNOWN_HOSTS (ssh-keyscan of the server).
@@ -50,22 +50,12 @@ jobs:
           ACTOR: ${{ github.actor }}
         run: |
           image="$IMAGE:$SHA"
-          scp -q deploy/hetzner/compose.yaml deploy/hetzner/Caddyfile tools/motion/seccomp.json "root@$HOST:/opt/cuttingfloor/"
+          scp -q deploy/hetzner/compose.yaml deploy/hetzner/Caddyfile deploy/hetzner/rollout.sh tools/motion/seccomp.json "root@$HOST:/opt/cuttingfloor/"
           # The sign-up sequence's email copy, which compose mounts: the repository's copy wins on deploy.
           scp -rq apps/hosted/email "root@$HOST:/opt/cuttingfloor/"
           echo "$TOKEN" | ssh "root@$HOST" docker login ghcr.io -u "$ACTOR" --password-stdin
-          # .env pins the image for compose, so a reboot or a later `compose up` keeps this one.
-          # Each image is about 8 GB: after the restart, every image but this one and the one it
-          # replaced (kept for a rollback) is removed, and the build cache with it, so deploys
-          # never fill the disk. Older images stay in the registry.
-          ssh "root@$HOST" "cd /opt/cuttingfloor && prev=\$(sed -n 's/^CUTTINGFLOOR_IMAGE=//p' .env 2>/dev/null || true) \
-            && echo CUTTINGFLOOR_IMAGE=$image > .env \
-            && docker compose pull cuttingfloor motion && docker compose up -d \
-            && docker exec caddy caddy reload --config /etc/caddy/Caddyfile && docker logout ghcr.io \
-            && { docker images --format '{{.Repository}}:{{.Tag}}' $IMAGE | grep -vxF -e '$image' -e \"\$prev\" \
-              | xargs -r docker rmi >/dev/null || true; } \
-            && docker image prune -f >/dev/null && docker builder prune -af >/dev/null \
-            && df -h / | tail -1"
+          # Starts the new image beside the running one and moves traffic over, so no request fails.
+          ssh "root@$HOST" "bash /opt/cuttingfloor/rollout.sh $image; s=\$?; docker logout ghcr.io; exit \$s"
           echo "Deployed $image"
       - name: Check
         run: |

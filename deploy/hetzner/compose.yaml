@@ -1,7 +1,7 @@
 # One hosted cuttingfloor server: the node, its sandboxes under gVisor, and Caddy for TLS.
 #   docker compose up -d        (up.sh runs this on the server)
 services:
-  cuttingfloor:
+  cuttingfloor: &node
     image: ${CUTTINGFLOOR_IMAGE:-ghcr.io/mvp2o-ai/cuttingfloor:latest}
     container_name: cuttingfloor
     restart: unless-stopped
@@ -10,7 +10,7 @@ services:
     # To the host's journal, so the logs outlive a deploy that replaces the container
     # (`docker logs` and `journalctl CONTAINER_NAME=cuttingfloor` both read them).
     logging: { driver: journald }
-    environment:
+    environment: &node-env
       CUTTINGFLOOR_MODE: hosted
       CUTTINGFLOOR_MEDIA_ROOTS: ""
       CUTTINGFLOOR_MOTION_URL: http://motion:8790
@@ -24,6 +24,16 @@ services:
       - /var/lib/cuttingfloor:/data
       # The sign-up sequence's email copy, editable here without a deploy (CUTTINGFLOOR_EMAIL_TEMPLATES).
       - ./email:/etc/cuttingfloor/email:ro
+
+  # A copy of the new image that serves while `cuttingfloor` is replaced (rollout.sh), then goes.
+  # Its own node name, so neither copy ends the other's jobs as interrupted when it starts.
+  cuttingfloor-next:
+    <<: *node
+    container_name: cuttingfloor-next
+    profiles: [rollout]
+    environment:
+      <<: *node-env
+      CUTTINGFLOOR_NODE: ${CUTTINGFLOOR_NEXT_NODE:-cuttingfloor-next}
 
   # The sandboxes: a fresh one per render. The launcher answers the main server as one sandbox
   # did, and behind each render starts a new motion-worker container under gVisor (no route out,

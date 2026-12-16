@@ -513,9 +513,11 @@ export class Runtime {
       dataDir: this.ws.root,
       forced: Boolean(config.drain),
       node: config.node ?? 'local',
+      // A job waiting on a person (score.record's take) runs on no server until they act.
       running: async () =>
         (await this.jobs.store.working()).filter(
-          (j) => (j.node ?? this.config.node) === this.config.node,
+          (j) =>
+            j.meta?.waits_until === undefined && (j.node ?? this.config.node) === this.config.node,
         ).length,
     });
     this.uploads = new Uploads(this.ws, {
