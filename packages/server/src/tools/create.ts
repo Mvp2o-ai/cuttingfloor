@@ -385,7 +385,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
     {
       title: 'Create a voiceover',
       description:
-        'English text spoken by a natural voice (Kokoro, local; the model downloads once) as WAV media. words (default) times each word into the media transcript (media.get include transcript). Long-running: a task, or {job_id, media_id} for job.get.',
+        'English text spoken by a natural voice (Kokoro, on this server) as WAV media. words (default) times each word into the media transcript (media.get include transcript). Long-running: a task, or {job_id, media_id} for job.get.',
       inputSchema: CreateVoiceoverInput,
       outputSchema: withJob(MediaMade),
       annotations: annotations('Create a voiceover'),
