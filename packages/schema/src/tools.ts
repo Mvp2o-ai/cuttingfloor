@@ -669,13 +669,25 @@ export const MEDIA_LIMITS = {
   inlineBytes: 8 * 1024 ** 2,
 } as const;
 
-export const MediaSource = z.union([
-  z.object({
-    path: z
-      .string()
-      .min(1)
-      .describe('A file under a media root, e.g. /media/videos/clip.mp4 (local mode)'),
-  }),
+const PathSource = z.object({
+  path: z.string().min(1).describe('A file under a media root, e.g. /media/videos/clip.mp4'),
+});
+
+/**
+ * A path where the server has no media roots (hosted): still accepted, so the refusal can say
+ * where a file on the user's device goes, but described as unavailable, so it isn't tried.
+ */
+const NoPathSource = z.object({
+  path: z
+    .string()
+    .min(1)
+    .describe(
+      "Not on this server: it can't read the user's or the chat's files. Stage a file with media.upload",
+    ),
+});
+
+/** Every source but a path. */
+const RemoteSources = [
   z.object({
     url: z
       .url()
@@ -718,7 +730,10 @@ export const MediaSource = z.union([
         'One frame of a video or of an edit as a still image (PNG at full size: the media size, or the sequence size; see-through parts of the media stay so): to place, cut out or reuse',
       ),
   }),
-]);
+] as const;
+
+export const MediaSource = z.union([PathSource, ...RemoteSources]);
+export const RemoteMediaSource = z.union([NoPathSource, ...RemoteSources]);
 
 /** A file the client attached (ChatGPT passes these for fields named in openai/fileParams). */
 export const AttachedFile = z.object({
@@ -730,6 +745,21 @@ export const AttachedFile = z.object({
 
 export const MediaImportInput = z.object({
   source: MediaSource.optional().describe('Where the file is. Give this or file'),
+  file: AttachedFile.optional().describe(
+    'A file the user attached in the chat, as the client passes it (instead of source)',
+  ),
+  name: z
+    .string()
+    .min(1)
+    .max(200)
+    .optional()
+    .describe("The media's desired name on the cutting floor. Default: the file's own name"),
+  idempotency_key: z.string().min(1).max(200).optional(),
+});
+
+/** media.import where there are no media roots: the same, with the path marked unavailable. */
+export const MediaImportRemoteInput = z.object({
+  source: RemoteMediaSource.optional().describe('Where the file is. Give this or file'),
   file: AttachedFile.optional().describe(
     'A file the user attached in the chat, as the client passes it (instead of source)',
   ),
@@ -958,7 +988,7 @@ export const MediaAnalyzeInput = z
     kind: z
       .enum(ANALYZE_KINDS)
       .describe(
-        `transcript: words with times (whisper.cpp, then aligned to the sound); on a timeline_id, the words of the edit's mix in timeline seconds, not kept. beats: tempo, beat times, the onset strength at each, tempo candidates, a fitted tempo and bar candidates; faces: face boxes over time; track: follow a region; look: your own questions answered on sampled frames; silence: stretches quieter than threshold_db for min_seconds; scenes: times the picture changes by more than threshold; speech: where someone is speaking (Silero VAD probability every 32 ms, spans at or above min_probability); loudness: integrated loudness, true peak, loudness range, RMS and noise floor, and with every_seconds the level on steps; sounds: when each of 447 named sounds (laughter, applause, cough, music, speech, door…) can be heard, every 40 ms; speakers: who speaks when; voice: pitch, level and pace over time; colour: colour statistics of frames and regions; picture: every frame's brightness, colour and change from the frame before. onsets: every step of every_seconds whose level (RMS dBFS) rises by threshold_db or more over the step before, for any sound (a hit, a clap, a note, a shout): its time, the rise, the level reached and its share below 250 Hz (low), 250 Hz to 4 kHz (mid) and above 4 kHz (high). notes: the notes one voice or instrument plays or sings (a hum, a whistle, a bass line), from a YIN pitch line (40 Hz to 2 kHz, every 10 ms, 50 ms median): start, end, Hz, nearest note name (equal temperament, A4 = 440 Hz), cents off it and level; with tempo, in beats too. A new note starts where the pitch moves split_cents from the note's mean so far, or with threshold_db and every_seconds where the level rises that much (a note struck again on one pitch); notes shorter than min_seconds are left out. It follows one line: on several instruments at once, the loudest (create.stems separates them). key: a score 0–1 for each of the 24 major and minor keys, and the strength of each of the 12 note names (C2 to C8), over the range and with every_seconds per step. spectrum: the level in dB of each third-octave band from 20 Hz to 20 kHz (sound mixed to one channel), over the range and with every_seconds per step. onsets, notes, key and spectrum take start_seconds and end_seconds (up to ${HEARING_LIMITS.seconds.onsets} s for onsets, ${HEARING_LIMITS.seconds.notes} for notes, ${HEARING_LIMITS.seconds.key} for key and spectrum) and come back whole in the result, not kept with the media: up to ${HEARING_LIMITS.onsets} onsets, ${HEARING_LIMITS.notes} notes, ${HEARING_LIMITS.steps.key} key and ${HEARING_LIMITS.steps.spectrum} spectrum steps a call`,
+        `Settings some kinds require: silence threshold_db and min_seconds; scenes threshold; speech min_probability; speakers speakers or cluster_threshold; track region; look questions; onsets every_seconds and threshold_db; notes split_cents and min_seconds. transcript: words with times (whisper.cpp, then aligned to the sound); on a timeline_id, the words of the edit's mix in timeline seconds, not kept. beats: tempo, beat times, the onset strength at each, tempo candidates, a fitted tempo and bar candidates; faces: face boxes over time; track: follow a region; look: your own questions answered on sampled frames; silence: stretches quieter than threshold_db for min_seconds; scenes: times the picture changes by more than threshold; speech: where someone is speaking (Silero VAD probability every 32 ms, spans at or above min_probability); loudness: integrated loudness, true peak, loudness range, RMS and noise floor, and with every_seconds the level on steps; sounds: when each of 447 named sounds (laughter, applause, cough, music, speech, door…) can be heard, every 40 ms; speakers: who speaks when; voice: pitch, level and pace over time; colour: colour statistics of frames and regions; picture: every frame's brightness, colour and change from the frame before. onsets: every step of every_seconds whose level (RMS dBFS) rises by threshold_db or more over the step before, for any sound (a hit, a clap, a note, a shout): its time, the rise, the level reached and its share below 250 Hz (low), 250 Hz to 4 kHz (mid) and above 4 kHz (high). notes: the notes one voice or instrument plays or sings (a hum, a whistle, a bass line), from a YIN pitch line (40 Hz to 2 kHz, every 10 ms, 50 ms median): start, end, Hz, nearest note name (equal temperament, A4 = 440 Hz), cents off it and level; with tempo, in beats too. A new note starts where the pitch moves split_cents from the note's mean so far, or with threshold_db and every_seconds where the level rises that much (a note struck again on one pitch); notes shorter than min_seconds are left out. It follows one line: on several instruments at once, the loudest (create.stems separates them). key: a score 0–1 for each of the 24 major and minor keys, and the strength of each of the 12 note names (C2 to C8), over the range and with every_seconds per step. spectrum: the level in dB of each third-octave band from 20 Hz to 20 kHz (sound mixed to one channel), over the range and with every_seconds per step. onsets, notes, key and spectrum take start_seconds and end_seconds (up to ${HEARING_LIMITS.seconds.onsets} s for onsets, ${HEARING_LIMITS.seconds.notes} for notes, ${HEARING_LIMITS.seconds.key} for key and spectrum) and come back whole in the result, not kept with the media: up to ${HEARING_LIMITS.onsets} onsets, ${HEARING_LIMITS.notes} notes, ${HEARING_LIMITS.steps.key} key and ${HEARING_LIMITS.steps.spectrum} spectrum steps a call`,
       ),
     questions: z
       .record(JudgeName, JudgeQuestion)

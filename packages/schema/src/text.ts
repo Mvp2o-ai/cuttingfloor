@@ -27,7 +27,7 @@ export const TextStyle = z
       .max(100)
       .optional()
       .describe(
-        'Installed: Inter, Montserrat, Open Sans, Lato, Bebas Neue, Lobster Two, Comic Neue, Fira Code, DejaVu Sans, Serif and Mono, Noto for most scripts (video://catalog/fonts lists all); another font: font_media_id',
+        'Installed: Inter, Montserrat, Open Sans, Lato, Bebas Neue, Lobster Two, Comic Neue, Fira Code, DejaVu Sans, DejaVu Serif, DejaVu Sans Mono, Noto for most scripts, Noto Color Emoji (video://catalog/fonts lists all); another font: font_media_id',
       ),
     font_media_id: MediaId.optional().describe('An imported font'),
     size: z.number().min(0.005).max(1).optional().describe('Of frame height'),

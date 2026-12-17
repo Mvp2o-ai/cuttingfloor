@@ -50,6 +50,7 @@ import {
   MediaDeleteResult,
   MediaGetResult,
   MediaImportInput,
+  MediaImportRemoteInput,
   MediaListInput,
   MediaListResult,
   MediaMade,
@@ -647,7 +648,8 @@ export function registerMediaTools(server: ToolHost, deps: ServerDeps): void {
         `Sources: ${rt.config.mediaRoots.length ? `a path under ${rt.config.mediaRoots.join(', ')}, ` : ''}an http(s) URL to the file itself (public Dropbox and Google Drive share links work as they are; a video site's page such as YouTube, or a private share, does not; fetched once, at the start), the upload_id of a staged file, a small file as a data: URI (up to ${MEDIA_LIMITS.inlineBytes / 1024 ** 2} MB, with its sha256), the job_id of a completed export.video, a still (one frame of a video or an edit, as a PNG), or a file the chat attaches, as file.`,
         `Long-running: returns a task, or {job_id, media_id}. The media_id is editable once the job reports processing, so start every import, then edit. The same file returns the same media_id; the copy stays here ${span(KEEP_MS.media)} after last use.`,
       ].join(' '),
-      inputSchema: MediaImportInput,
+      // A path is offered only where there are media roots; elsewhere it says it isn't.
+      inputSchema: rt.config.mediaRoots.length ? MediaImportInput : MediaImportRemoteInput,
       outputSchema: withJob(MediaMade),
       // ChatGPT passes a file the user attached as this argument; the player shows the import.
       annotations: {
