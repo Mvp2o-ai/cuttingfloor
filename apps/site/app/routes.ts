@@ -35,6 +35,11 @@ export const ROUTES: Route[] = [
   },
   { path: '/features', title: 'Features', updated: '2026-11-01' },
   {
+    path: '/spotlights',
+    title: 'Make a player spotlight with AI, from one prompt',
+    updated: '2026-12-17',
+  },
+  {
     path: '/sound-effects',
     title: 'Add sound effects to any video, just by asking',
     updated: '2026-12-17',

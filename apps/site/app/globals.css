@@ -6562,3 +6562,164 @@ figure.allow-access {
   font-size: clamp(20px, 2vw, 26px);
   padding: 12px 20px 13px;
 }
+
+/* ---------- /spotlights ---------- */
+
+/* The lead spotlight big beside its prompt, the other two below side by side, each video a
+   picture until pressed. */
+.spot-hero {
+  max-width: 52rem;
+  margin-top: 8px;
+}
+.spot-hero h1 {
+  font-size: clamp(44px, 6.4vw, 112px);
+  margin-top: 12px;
+}
+.spot-hero .lede {
+  max-width: 36em;
+}
+.spot-frame {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--rule);
+  background: #000;
+}
+.spot-poster {
+  position: relative;
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+}
+.spot-poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s var(--ease);
+}
+.spot-poster:hover img {
+  transform: scale(1.03);
+}
+.spot-play {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  padding-left: 6px;
+  border-radius: 50%;
+  background: var(--key);
+  color: #000;
+  font-size: 24px;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 45%);
+  transition: transform 0.2s var(--ease);
+}
+.spot-poster:hover .spot-play {
+  transform: scale(1.08);
+}
+.spot-kind {
+  display: block;
+  margin-top: 14px;
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--key);
+}
+.spot-lead {
+  display: grid;
+  gap: clamp(20px, 3vw, 44px);
+  margin-top: clamp(28px, 4vw, 48px);
+}
+.spot-lead h2,
+.spot-more h2 {
+  margin: 6px 0 8px;
+  font-size: clamp(24px, 2.6vw, 36px);
+  line-height: 1.1;
+}
+.spot-lead p,
+.spot-more p {
+  margin: 0;
+  color: var(--mute);
+}
+.spot-more {
+  display: grid;
+  gap: clamp(32px, 4vw, 56px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.spot-prompt {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--key);
+  background: var(--bg-2);
+}
+.spot-prompt p {
+  margin: 6px 0 12px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.spot-prompt.big p {
+  font-size: clamp(16px, 1.3vw, 18px);
+}
+.spot-prompt-label {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mute);
+}
+.spot-steps {
+  display: grid;
+  gap: 1px;
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+  counter-reset: spot;
+  background: var(--rule);
+  border: 1px solid var(--rule);
+}
+.spot-steps li {
+  counter-increment: spot;
+  display: grid;
+  gap: 6px;
+  padding: 20px;
+  background: var(--bg);
+}
+.spot-steps li::before {
+  content: counter(spot, decimal-leading-zero);
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  color: var(--key);
+}
+.spot-steps b {
+  font-size: 20px;
+}
+.spot-steps span {
+  color: var(--mute);
+  font-size: 15px;
+}
+@media (min-width: 720px) {
+  .spot-more {
+    grid-template-columns: 1fr 1fr;
+  }
+  .spot-steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (min-width: 1080px) {
+  .spot-lead {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .spot-lead .spot-kind {
+    margin-top: 0;
+  }
+}
