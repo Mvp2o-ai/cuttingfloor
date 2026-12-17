@@ -30,6 +30,13 @@ export interface CallEntry {
   status?: string;
   ok: boolean;
   error?: { code: string; message: string };
+  /**
+   * A tool call: the app that made it (its MCP clientInfo name, else its User-Agent's product;
+   * `rest` on /v1), and how it signed in (`oauth`, `script` or `kazi`). Absent on lines from
+   * before 2026-12-17, and locally.
+   */
+  client?: string;
+  via?: string;
 }
 
 export async function recordCall(

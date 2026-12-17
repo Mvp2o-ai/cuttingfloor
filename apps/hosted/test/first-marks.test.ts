@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalCredentialStore } from '@cuttingfloor/credentials';
-import { Runtime } from '@cuttingfloor/server';
+import { type CallEntry, Runtime, readCalls } from '@cuttingfloor/server';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import type { AccessCheck } from '../src/access.ts';
@@ -22,6 +22,7 @@ const USER = 'user_01ABCDEFGHJKMNPQRSTVWXYZ01';
 let base: string;
 let server: Server;
 let keys: ScriptKeys;
+let runtime: Runtime;
 
 const users = new Map<string, Record<string, string>>([[USER, {}]]);
 
@@ -44,7 +45,7 @@ beforeAll(async () => {
     return url.hostname === 'api.workos.com' ? workos(url, init) : realFetch(input, init);
   });
   const dir = await mkdtemp(join(tmpdir(), 'cf-first-marks-'));
-  const runtime = new Runtime({
+  runtime = new Runtime({
     dataDir: join(dir, 'data'),
     mode: 'hosted',
     publicUrl: 'http://127.0.0.1:0',
@@ -119,6 +120,16 @@ describe('first-use marks', () => {
     expect(used.last_used_at?.slice(0, 10)).toBe(new Date().toISOString().slice(0, 10));
     expect(used.first_call_at).toBeTruthy();
     expect(used.first_tool_at).toBeTruthy();
+    // Each call-log line names the app that made it and how it signed in, so a failure can be
+    // told by app, not by the account's first app. A call carries no clientInfo under the 2025
+    // protocol (only its initialize did), so the line names the User-Agent's product, as
+    // ChatGPT's openai-mcp does.
+    let logged: CallEntry | undefined;
+    for (let i = 0; i < 50 && !logged; i++) {
+      logged = (await readCalls(runtime.ws, USER)).find((c) => c.tool === 'media.list');
+      if (!logged) await new Promise((r) => setTimeout(r, 20));
+    }
+    expect(logged).toMatchObject({ tool: 'media.list', client: 'node', via: 'script' });
     await client.close();
     // Its own waiting adds up to more than the default 5 s: two polls of up to 2 s each for the
     // marks, a 200 ms pause, and the server's first tool call from cold (1.5 s on a fast

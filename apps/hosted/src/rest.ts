@@ -423,6 +423,7 @@ export class RestApi {
       tool: name,
       ms: Date.now() - started,
       ...callOutcome(result),
+      client: 'rest',
     });
     return result;
   }
