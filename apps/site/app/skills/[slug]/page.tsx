@@ -6,6 +6,7 @@ import { LiveCard } from '../../live-card.tsx';
 import { SITE_URL } from '../../seo.ts';
 import { Breadcrumbs, Footer, JsonLd, Nav } from '../../shell.tsx';
 import { Copy } from '../../walkthroughs/copy.tsx';
+import { FlowChart } from '../flow-chart.tsx';
 import { Markdown } from '../markdown.tsx';
 
 // One template for every skill, rendered from its file. Nothing here knows which one it is showing.
@@ -74,6 +75,14 @@ export default async function SkillPage({ params }: Props) {
           <p className="wt-byline">
             Version {s.version} · {s.authorUrl ? <a href={s.authorUrl}>{s.author}</a> : s.author}
           </p>
+        </section>
+
+        <section className="cell">
+          <div className="head">
+            <span className="label">How it flows</span>
+            <h2 className="lede">Every step, the skills it builds on and the tools it calls.</h2>
+          </div>
+          <FlowChart skill={s} all={SKILLS} />
         </section>
 
         <section className="cell">

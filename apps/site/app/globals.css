@@ -6723,3 +6723,146 @@ figure.allow-access {
     margin-top: 0;
   }
 }
+
+/* ---------- /skills/[slug]: the skill as a flow ---------- */
+
+/* Steps down the middle, skills streaming in from the left, tools out to the right, a slow
+   current along every ribbon and each step lit in turn. Narrow screens scroll the chart sideways
+   inside its frame rather than shrinking its words. */
+.flow {
+  margin: 0;
+}
+.flow-scroll {
+  overflow-x: auto;
+}
+.flow svg {
+  display: block;
+  width: 100%;
+  min-width: 720px;
+  height: auto;
+  font-family: var(--font-sans), sans-serif;
+}
+.flow-head {
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  fill: var(--mute);
+}
+.flow-river {
+  fill: none;
+  stroke-width: 44;
+}
+.flow-band {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 12;
+  stroke-opacity: 0.28;
+}
+.flow-run {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 2 16;
+  stroke-opacity: 0.95;
+}
+.flow-run-river {
+  stroke: var(--key);
+  stroke-width: 5;
+  stroke-dasharray: 3 21;
+}
+.flow-end rect {
+  fill: var(--bg);
+  stroke: var(--key);
+  stroke-width: 1.5;
+}
+.flow-end text {
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  fill: var(--key);
+}
+.flow-done rect {
+  fill: var(--key);
+}
+.flow-done text {
+  fill: #000;
+}
+.flow .fam {
+  color: var(--fam, var(--key));
+}
+.flow-box {
+  fill: var(--bg-2);
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+.flow-n {
+  font-family: var(--font-mono), monospace;
+  font-size: 14px;
+  fill: var(--key);
+}
+.flow-label {
+  font-size: 16px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.flow-side rect {
+  fill: var(--bg);
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.flow-tool rect {
+  stroke: var(--fam, var(--key));
+}
+.flow-side text {
+  font-size: 13px;
+  fill: currentColor;
+}
+.flow-tool text {
+  font-family: var(--font-mono), monospace;
+  fill: var(--fam, var(--key));
+}
+a.flow-side:hover rect {
+  fill: var(--bg-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flow-run {
+    animation: flow-run 1.4s linear infinite;
+  }
+  .flow-run-river {
+    animation-duration: 1.2s;
+  }
+  .flow-step {
+    animation: flow-in 0.6s var(--ease) both;
+  }
+  .flow-box {
+    animation: flow-lit linear infinite both;
+  }
+}
+@keyframes flow-run {
+  to {
+    stroke-dashoffset: -72;
+  }
+}
+@keyframes flow-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+@keyframes flow-lit {
+  0%,
+  100% {
+    stroke: var(--rule);
+  }
+  2%,
+  8% {
+    stroke: var(--key);
+    stroke-width: 2;
+  }
+  12% {
+    stroke: var(--rule);
+  }
+}
