@@ -79,7 +79,13 @@ export function createServer(deps: ServerDeps): McpServer {
     { name: SERVER_NAME, version: SERVER_VERSION },
     { instructions: instructions(deps.runtime.config, deps.payer) },
   );
-  logToolCalls(server, (entry) => deps.runtime.logCall(deps.owner(), entry));
+  logToolCalls(server, (entry) =>
+    deps.runtime.logCall(deps.owner(), {
+      ...entry,
+      ...(deps.client?.app ? { client: deps.client.app } : {}),
+      ...(deps.client?.via ? { via: deps.client.via } : {}),
+    }),
+  );
   // Only where support.contact is offered.
   if (deps.runtime.config.mode === 'hosted') offerSupportOnRepeatedErrors(server, deps);
   requireContract(server, deps.payer);

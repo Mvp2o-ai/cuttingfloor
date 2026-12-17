@@ -45,6 +45,7 @@ import { addressPage, wantsPage } from './address-page.ts';
 import type { DownloadSeen } from './downloads.ts';
 import { finalShortPage } from './final-page.ts';
 import type { KaziAdapter, KaziAuth } from './kazi-auth.ts';
+import { clientName } from './lifecycle.ts';
 import type { JwtTokenVerifier } from './oauth.ts';
 import { referralLink } from './referral.ts';
 import { RestApi } from './rest.ts';
@@ -229,6 +230,8 @@ export function createHttpServer(options: HttpOptions): Server {
     channel: 'mcp' | 'rest' = 'mcp',
     /** A Kazi caller's spendable Kazi credits from its token; undefined: not metered. */
     credits?: unknown,
+    /** The app the request came from, for the call log. */
+    app?: unknown,
   ) => {
     const signedIn = via === 'oauth' || via === 'script' || via === 'kazi';
     // Before sign-in only discovery reaches a server; refuse any tool all the same.
@@ -246,9 +249,15 @@ export function createHttpServer(options: HttpOptions): Server {
     const saved = options.savedKeys
       ? new SavedCredentialStore(credentials, options.savedKeys)
       : credentials;
+    const name = typeof app === 'string' ? clientName(app) : undefined;
+    const client = {
+      ...(name ? { app: name } : {}),
+      ...(signedIn ? { via: via as string } : {}),
+    };
     return {
       runtime,
       channel,
+      ...(client.app || client.via ? { client } : {}),
       credentials: headers ? new RequestCredentialStore(saved, headers) : saved,
       owner: () => owner,
       ...(gate ? { access: () => gate(owner) } : {}),
@@ -277,6 +286,7 @@ export function createHttpServer(options: HttpOptions): Server {
           ctx.requestInfo?.headers,
           'mcp',
           ctx.authInfo?.extra?.credits,
+          ctx.authInfo?.extra?.app,
         ),
       ),
     { onerror: (error) => process.stderr.write(`mcp: ${error.message}\n`) },
@@ -769,13 +779,11 @@ export function createHttpServer(options: HttpOptions): Server {
       const request = await toWebRequest(req as IncomingMessage & { method: string; url: string });
       const caller = await authenticate(req, res, request, () => isDiscovery(request));
       if (!caller) return;
-      if (
-        options.onApp &&
-        (caller.via === 'script' || caller.via === 'oauth' || caller.via === 'kazi')
-      ) {
+      let app: string | undefined;
+      if (caller.via === 'script' || caller.via === 'oauth' || caller.via === 'kazi') {
         const named = await appName(request);
-        const app = named ?? userAgentApp(req.headers['user-agent']);
-        if (app) options.onApp(caller.owner, app, named ? 'client_info' : 'user_agent');
+        app = named ?? userAgentApp(req.headers['user-agent']);
+        if (app) options.onApp?.(caller.owner, app, named ? 'client_info' : 'user_agent');
       }
       const response = await handler.fetch(request, {
         authInfo: {
@@ -785,6 +793,7 @@ export function createHttpServer(options: HttpOptions): Server {
           extra: {
             via: caller.via,
             ...(caller.credits !== undefined ? { credits: caller.credits } : {}),
+            ...(app ? { app } : {}),
           },
         },
       });

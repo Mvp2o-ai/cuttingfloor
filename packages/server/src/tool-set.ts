@@ -172,6 +172,11 @@ export interface ServerDeps {
   /** Hosted: the owner's plan and credits, for account.get. Absent locally: no plan. */
   account?: () => Promise<AccountGetResult>;
   /**
+   * Hosted: the app this request came from (its MCP clientInfo name, else its User-Agent's
+   * product) and how it signed in, kept on each call-log line so a failure can be told by app.
+   */
+  client?: { app?: string; via?: string };
+  /**
    * Where the calls come from: `mcp`, an assistant over MCP, or `rest`, an app on /v1 calling
    * for its user, so a release says which it went through. Default mcp.
    */

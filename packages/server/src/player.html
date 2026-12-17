@@ -226,6 +226,8 @@
 <body>
 <div id="root"></div>
 <script>
+  // Each tool's contract key, as the tool list gives it (the server fills this in).
+  const CONTRACTS = __CONTRACTS__;
 __FINAL_COPY__
 (() => {
   const VERSION = '__VERSION__';
@@ -481,7 +483,7 @@ __FINAL_COPY__
         btnClass: 'act primary',
         icon: icon('down').outerHTML,
         callTool: async (tool, args) => {
-          const r = await request('tools/call', { name: tool, arguments: { ...args, contract: '__CONTRACT__' } });
+          const r = await request('tools/call', { name: tool, arguments: { ...args, contract: CONTRACTS[tool] } });
           if (r?.isError) throw new Error(r.structuredContent?.message || r.content?.find((c) => c?.type === 'text')?.text || `${tool} failed`);
           return r?.structuredContent;
         },
@@ -1009,7 +1011,7 @@ __FINAL_COPY__
       if (mine !== following) return;
       let job;
       try {
-        const r = await request('tools/call', { name: 'job.get', arguments: { job_id: jobId, contract: '__CONTRACT__' } });
+        const r = await request('tools/call', { name: 'job.get', arguments: { job_id: jobId, contract: CONTRACTS['job.get'] } });
         if (mine !== following) return;
         misses = 0;
         job = r?.structuredContent;
@@ -1053,7 +1055,7 @@ __FINAL_COPY__
     const mine = ++following;
     wait('Getting the file…');
     try {
-      const r = await request('tools/call', { name: 'media.get', arguments: { media_id: mediaId, contract: '__CONTRACT__' } });
+      const r = await request('tools/call', { name: 'media.get', arguments: { media_id: mediaId, contract: CONTRACTS['media.get'] } });
       if (mine !== following) return;
       if (r?.isError) return failed((r.structuredContent?.message) || 'The file could not be read.');
       render(r?.structuredContent, true);

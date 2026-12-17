@@ -44,6 +44,9 @@ callers (AuthKit, script keys) are unchanged.
   its contract key differs from the direct one; REST sends each caller's own key.
 
 ## Stale tool lists
-A call from an old list is refused as a tool result: `isError: true`, `structuredContent.code`
-`tools_outdated`, nothing ran. Kazi re-lists when `_meta["io.modelcontextprotocol/serverInfo"].version`
-changes, which it does on every release that changes a tool.
+Each tool's `contract` is the hash of that tool alone. A call carrying an older key for a tool
+that changed is refused as a tool result: `isError: true`, `structuredContent.code`
+`tools_outdated`, nothing ran. Calls to tools that didn't change run, and a call with no key runs
+when its arguments fit the tool as it is now. Kazi re-lists when
+`_meta["io.modelcontextprotocol/serverInfo"].version` changes, which it does on every release that
+changes a tool.

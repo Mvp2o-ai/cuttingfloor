@@ -1,5 +1,14 @@
 # cuttingfloor
 
+## 0.95.5
+
+### Patch Changes
+
+- 8220953: Each call-log line names the app that made the call (its MCP clientInfo name, else its User-Agent's product; `rest` on /v1) and how it signed in, so a failure can be told by app instead of by the account's first app.
+- 7c74064: Transcripts and voiceover no longer download a model on first use: the image ships the whisper tiny, base and small models and the Kokoro voice model (from our own pinned image, tools/models). A new server or data root transcribes and speaks at once, and an upstream re-pack can't break voiceover again. Outside the image, whisper downloads from a fixed revision.
+- 974fea5: The contract key is per tool: a release refuses only calls to the tools it changed (tools_outdated names the tool), and calls to every other tool keep working from an app's cached list. A call with no key runs when its arguments fit the tool as it is now; unknown arguments are still refused. Kazi's refusal no longer promises new tools in the next message of the same turn.
+- 462d4bb: Words and fonts that steered agents wrong: media.analyze's kind names the settings each kind requires; on a server with no media folders, media.import's path source says it can't read the user's files and points to media.upload; the font lists say DejaVu Serif and DejaVu Sans Mono (not "Serif and Mono"); and Noto Color Emoji is installed.
+
 ## 0.95.4
 
 ### Patch Changes

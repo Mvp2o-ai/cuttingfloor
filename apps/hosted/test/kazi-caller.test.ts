@@ -482,10 +482,13 @@ describe('Kazi as a first-party caller', () => {
     expect(forged.status).toBe(401);
   });
 
-  it('tells Kazi a stale tool list is one turn old, not a connection to refresh', async () => {
+  it('tells Kazi a changed tool is one turn old, not a connection to refresh', async () => {
     const kazi = await connect(await assertion());
     const res = await call(kazi, 'job.list', { contract: 'aaaaaaaaaaaa' });
     expect(res.structuredContent).toMatchObject({ code: 'tools_outdated' });
-    expect(String(res.structuredContent.hint)).toContain('the next message has the new tools');
+    expect(String(res.structuredContent.hint)).toContain(
+      'their next message lists its new version',
+    );
+    expect(String(res.structuredContent.hint)).not.toMatch(/refresh/);
   });
 });

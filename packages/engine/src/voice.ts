@@ -8,8 +8,8 @@ import { alignTranscriptWords, SPEECH_MODELS } from './speech.ts';
 import { sha256File, type Transcript, type TranscriptWord, transcribe } from './transcribe.ts';
 
 // Local voiceover: Kokoro-82M v1.0 (Apache-2.0) through sherpa-onnx's offline TTS (CPU). The
-// model downloads once into the models folder, checked against a pinned SHA-256, and unpacks
-// there. Word timings come from transcribing the result and aligning it to the text given.
+// image ships the model (tools/models); anywhere else it downloads once into the models folder,
+// checked against a pinned SHA-256, and unpacks there. Word timings come from transcribing the result and aligning it to the text given.
 
 // sherpa-onnx re-packed this archive on 2026-10-26 (same files; new checksum and size), and every
 // download of it failed the old pin until this one.
@@ -51,7 +51,7 @@ export function ensureVoiceModel(
     try {
       if ((await sha256File(archive)) !== KOKORO.sha256) {
         throw new CfError('engine_error', 'The voice model failed its checksum', {
-          hint: 'Try again; if it keeps failing the download is being altered on the way',
+          hint: "The download no longer matches its pinned checksum: a server fault that a retry won't fix. Tell the user",
         });
       }
       const scratch = await mkdtemp(join(dir, '.unpack-'));
