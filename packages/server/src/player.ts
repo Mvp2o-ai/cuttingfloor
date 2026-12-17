@@ -77,7 +77,7 @@ export function registerPlayer(server: McpServer, deps: ServerDeps): void {
         {
           uri: uri.href,
           mimeType: MCP_APP_MIME,
-          text: PLAYER_HTML.replaceAll('__CONTRACT__', contractOf(server)),
+          text: PLAYER_HTML.replaceAll('__CONTRACTS__', JSON.stringify(contractOf(server))),
           _meta: { ui: viewUi(server, ctx, ui, origin) },
         },
       ],

@@ -325,6 +325,8 @@
 <div class="tip" id="tip"></div>
 <div class="toast" id="toast"></div>
 <script>
+  // Each tool's contract key, as the tool list gives it (the server fills this in).
+  const CONTRACTS = __CONTRACTS__;
 __FINAL_COPY__
 (() => {
   const VERSION = '__VERSION__';
@@ -346,7 +348,7 @@ __FINAL_COPY__
   const notify = (method, params) => send({ jsonrpc: '2.0', method, params });
   const openLink = (url) => request('ui/open-link', { url }).catch(() => window.open(url, '_blank', 'noopener'));
   async function callTool(name, args) {
-    const r = await request('tools/call', { name, arguments: { ...args, contract: '__CONTRACT__' } });
+    const r = await request('tools/call', { name, arguments: { ...args, contract: CONTRACTS[name] } });
     if (r?.isError) {
       const t = r.content?.find((c) => c?.type === 'text')?.text;
       throw new Error(r.structuredContent?.message || t || `${name} failed`);

@@ -4,18 +4,18 @@ import type { McpServer } from '@modelcontextprotocol/server';
 import { toErrorResult } from './result.ts';
 import { SERVER_VERSION } from './version.ts';
 
-/** The argument every tool call carries: the contract key of the tool list the caller holds. */
+/** The argument every tool call carries: the contract key of the tool as the caller holds it. */
 export const CONTRACT_ARG = 'contract';
 
 const STALE = Symbol('stale tool list');
 /** A call refused before it runs: the error is the tool's result. */
 const REFUSED = Symbol('refused call');
 
-const contracts = new WeakMap<McpServer, () => string>();
+const contracts = new WeakMap<McpServer, () => Record<string, string>>();
 
-/** This server's contract key, for a view that calls its tools from inside the host. */
-export function contractOf(server: McpServer): string {
-  return contracts.get(server)?.() ?? '';
+/** Each tool's contract key by name, for a view that calls the tools from inside the host. */
+export function contractOf(server: McpServer): Record<string, string> {
+  return contracts.get(server)?.() ?? {};
 }
 
 interface Listed {
@@ -27,13 +27,15 @@ interface Listed {
 }
 
 /**
- * Every tool takes a required `contract` argument whose only allowed value is the hash of the
- * tool list (names, descriptions, annotations, input and output schemas, as advertised). Hosts
- * cache the list, and the model copies the key from the list it holds, so a call from a list
- * older than this server's sends another key or none, and is refused with a refresh before its
- * arguments are read: a field whose meaning changed can't run with an old caller's values. The
- * key changes only when the tool list does, so a release that leaves the tools alone needs no
- * refresh. Installed before compactSchemas, so it hashes what clients see.
+ * Every tool takes a required `contract` argument whose only allowed value is the hash of that
+ * tool (name, title, description, annotations, input and output schemas, as advertised). Hosts
+ * cache the list, and the model copies the key from the tool it holds, so a call to a tool that
+ * changed since the caller's list sends another key and is refused with a refresh before its
+ * arguments are read: a field whose meaning changed can't run with an old caller's values. Calls
+ * to tools that didn't change run, so a release refuses only what it touched. A call with no key
+ * runs when its arguments fit the tool as it is now (an unknown or renamed argument is refused
+ * below): the server can't tell an old list from a key the model left out, and the arguments are
+ * what matter. Installed before compactSchemas, so it hashes what clients see.
  */
 export function requireContract(
   server: McpServer,
@@ -45,8 +47,8 @@ export function requireContract(
   keyed = true,
 ): void {
   const listed = new Map<string, Listed>();
-  const key = () => contractKey(listed);
-  contracts.set(server, key);
+  const keyOf = (name: string) => contractKey(name, listed.get(name) as Listed);
+  contracts.set(server, () => Object.fromEntries([...listed.keys()].map((n) => [n, keyOf(n)])));
   const register = server.registerTool.bind(server);
   server.registerTool = ((
     name: string,
@@ -68,12 +70,12 @@ export function requireContract(
       {
         ...config,
         inputSchema: keyed
-          ? rewriteJson(config.inputSchema, (j) => withContract(j, key()))
+          ? rewriteJson(config.inputSchema, (j) => withContract(j, keyOf(name)))
           : config.inputSchema,
       } as never,
       (async (args: Record<PropertyKey, unknown>, ...rest: unknown[]) =>
         STALE in args
-          ? toErrorResult(outdated(args[STALE], payer))
+          ? toErrorResult(outdated(name, args[STALE], payer))
           : REFUSED in args
             ? toErrorResult(args[REFUSED])
             : handler(args, ...rest)) as never,
@@ -88,14 +90,14 @@ export function requireContract(
     let rest = (args ?? {}) as Record<string, unknown>;
     if (keyed) {
       const { [CONTRACT_ARG]: sent, ...others } = rest;
-      if (sent !== key()) return { [STALE]: sent };
+      if (sent !== undefined && sent !== keyOf(name)) return { [STALE]: sent };
       rest = others;
     }
     // A key the tool doesn't take is refused, not dropped, so a renamed field never runs on its
     // default. score.load takes a score as score.get gives it, whose derived fields it drops.
     if (OPEN_INPUT.has(name)) return validate(tool, rest, name);
-    // The key covers every schema, so a process converts each tool's once.
-    const id = `${key()}\0${name}`;
+    // The key covers the tool's schemas, so a process converts each tool's once.
+    const id = `${keyOf(name)}\0${name}`;
     let json = inputs.get(id);
     if (!json) {
       json = (listed.get(name) as Listed).input['~standard'].jsonSchema.input(TARGET);
@@ -132,17 +134,16 @@ function withContract(json: unknown, key: string): unknown {
  * The current key is never in the refusal: a model that copied it would send its old-list
  * arguments under the new key. Only a refreshed tool list carries it.
  */
-function outdated(sent: unknown, payer?: 'kazi'): CfError {
+function outdated(name: string, sent: unknown, payer?: 'kazi'): CfError {
   return new CfError(
     'tools_outdated',
-    `This app's cuttingfloor tool list is out of date: the call carries ${typeof sent === 'string' ? `contract ${sent}` : 'no contract'}, and the tools are newer (cuttingfloor ${SERVER_VERSION}). Nothing ran.`,
+    `${name} changed since this app read cuttingfloor's tools (contract ${String(sent)}; cuttingfloor ${SERVER_VERSION}). Nothing ran.`,
     {
-      // Kazi takes the new list on its own when the server's version changes: only a turn begun
-      // before an update meets this.
+      // Kazi lists the tools again for each request: only a turn begun before a release meets this.
       hint:
         payer === 'kazi'
-          ? 'cuttingfloor was updated during this turn. Tell the user nothing ran; the next message has the new tools.'
-          : 'Ask the user to refresh the cuttingfloor connection in this app (or remove it and add it again), then make the call again from the new tool list.',
+          ? `${name} changed during this turn. Tell the user nothing ran; their next message lists its new version.`
+          : `Ask the user to refresh the cuttingfloor connection in this app (or remove it and add it again), then call ${name} again from the new list. Tools that didn't change still work.`,
       detail: { sent: typeof sent === 'string' ? sent : null },
     },
   );
@@ -154,29 +155,25 @@ const OPEN_INPUT = new Set(['score.load']);
 /** Input schemas as JSON, by contract key and tool name, for the unknown-argument check. */
 const inputs = new Map<string, unknown>();
 
-/** Schemas change only with the code, so a process hashes a given tool list once. */
+/** Schemas change only with the code, so a process hashes a given tool once. */
 const keys = new Map<string, string>();
 const TARGET = { target: 'draft-2020-12' };
 
-function contractKey(listed: Map<string, Listed>): string {
-  const names = [...listed.keys()].sort();
-  const id = names.map((n) => `${n}\0${listed.get(n)?.description ?? ''}`).join('\0');
+function contractKey(name: string, t: Listed): string {
+  const id = `${name}\0${t.description ?? ''}`;
   const known = keys.get(id);
   if (known) return known;
-  const tools = names.map((name) => {
-    const t = listed.get(name) as Listed;
-    const std = (s: StandardJson | undefined, io: 'input' | 'output') =>
-      s?.['~standard'].jsonSchema[io](TARGET);
-    return {
-      name,
-      title: t.title,
-      description: t.description,
-      annotations: t.annotations,
-      input: std(t.input, 'input'),
-      output: std(t.output, 'output'),
-    };
-  });
-  const key = createHash('sha256').update(canonical(tools)).digest('hex').slice(0, 12);
+  const std = (s: StandardJson | undefined, io: 'input' | 'output') =>
+    s?.['~standard'].jsonSchema[io](TARGET);
+  const tool = {
+    name,
+    title: t.title,
+    description: t.description,
+    annotations: t.annotations,
+    input: std(t.input, 'input'),
+    output: std(t.output, 'output'),
+  };
+  const key = createHash('sha256').update(canonical(tool)).digest('hex').slice(0, 12);
   keys.set(id, key);
   return key;
 }

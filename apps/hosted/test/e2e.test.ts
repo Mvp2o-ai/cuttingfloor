@@ -5884,7 +5884,7 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       filename: 'task-export',
     };
     // A raw client copies the contract key from the tool list, as a host's model does.
-    const contract = await contractKey();
+    const contract = await contractKey('export.video');
     const task = (
       await rpc('tools/call', {
         name: 'export.video',
@@ -5947,7 +5947,7 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
         start_seconds: 0,
         end_seconds: 0.4,
         filename: 'ext-tasks-export',
-        contract: await contractKey(),
+        contract: await contractKey('export.video'),
       });
       const { outcome } = await execution.settle();
       const result = resultFromTaskOutcome(outcome) as { structuredContent?: { frames: number } };
@@ -5993,11 +5993,13 @@ function mcpName(params: Record<string, unknown> | undefined): Record<string, st
   return typeof value === 'string' ? { 'mcp-name': value } : {};
 }
 
-/** The contract key every tool call carries, from the tool list. */
-async function contractKey(): Promise<string> {
+/** The contract key a call to `name` carries, from that tool in the list. */
+async function contractKey(name: string): Promise<string> {
   const { tools } = await client.listTools();
-  const input = tools[0]?.inputSchema as { properties?: { contract?: { const?: string } } };
-  return input.properties?.contract?.const ?? '';
+  const input = tools.find((t) => t.name === name)?.inputSchema as {
+    properties?: { contract?: { const?: string } };
+  };
+  return input?.properties?.contract?.const ?? '';
 }
 
 async function rpc(method: string, params: Record<string, unknown>) {
