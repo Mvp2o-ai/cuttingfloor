@@ -156,6 +156,8 @@ export function Footer({ cta = 'Start free' }: { cta?: string }) {
           <a href="/agents">Agents</a>
           <a href="/fixes">Fixes</a>
           <a href="/guides/add-captions-to-a-video">Captions</a>
+          <a href="/sound-effects">Sound effects</a>
+          <a href="/community-sounds">Community sounds</a>
           <a href="/es/editar-videos-con-ia" hrefLang="es">
             En español
           </a>

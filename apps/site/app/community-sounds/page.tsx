@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { kaziUrl } from '../kazi.tsx';
 import { communityPage, soundsBase } from '../lib/sounds.ts';
 import { Footer, Nav } from '../shell.tsx';
 import { CommunitySounds } from './community-sounds.tsx';
@@ -36,6 +37,17 @@ export default async function CommunitySoundsPage() {
               any of them here, then ask your AI to add it to your video. Have a sound of your own?
               Share it here, or ask your AI to share it: a small way to give back.
             </p>
+            <div className="csound-try">
+              <a
+                className="live-go"
+                href={kaziUrl('sound-effects')}
+                rel="noopener"
+                data-track="Live demo: community sounds"
+              >
+                Watch Kazi add sounds to a video <span aria-hidden="true">→</span>
+              </a>
+              <a href="/sound-effects">How adding sound effects works</a>
+            </div>
           </div>
           <CommunitySounds first={first ?? null} base={soundsBase()} />
         </section>

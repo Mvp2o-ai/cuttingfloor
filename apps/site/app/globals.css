@@ -6514,3 +6514,51 @@ figure.allow-access {
   }
 }
 /* ---------- end the app look ---------- */
+
+/* ---------- /sound-effects ---------- */
+
+/* Requests for your AI, each with its ChatGPT, Claude and copy links underneath. */
+.sfx-asks {
+  display: grid;
+  gap: 0;
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sfx-asks li {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.sfx-asks p {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.ask-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 14px;
+}
+.ask-links a,
+.ask-links .link {
+  color: var(--key);
+}
+/* The steps hold still here: the example plays only when pressed. */
+.live-steps.sfx-steps li {
+  opacity: 1;
+  animation: none;
+}
+/* Community sounds: the way to hear them on a video, in Kazi, under the heading. */
+.csound-try {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin: 20px 0 0;
+}
+.csound-try .live-go {
+  margin-top: 0;
+  font-size: clamp(20px, 2vw, 26px);
+  padding: 12px 20px 13px;
+}
