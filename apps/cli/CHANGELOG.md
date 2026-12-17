@@ -1,5 +1,13 @@
 # cuttingfloor
 
+## 0.96.0
+
+### Minor Changes
+
+- f789608: Every skill page now opens with its flow: the steps in order from the request to the finished work, the skills each step builds on streaming in and the tools it calls streaming out, drawn from the skill itself.
+- 083bbed: A sound effects page (/sound-effects): a live Kazi demo that gives a silent Big Buck Bunny scene its sounds, the result to hear, requests that open in ChatGPT or Claude, and the demo's sounds to play without signing in. Community sounds gets the same Kazi demo and ChatGPT and Claude links on every sound.
+- 3b0288b: A spotlights page (/spotlights): three spotlight videos made with cuttingfloor and posted on YouTube, the one prompt behind each to open in ChatGPT or Claude, and what the agent does with it.
+
 ## 0.95.6
 
 ### Patch Changes
