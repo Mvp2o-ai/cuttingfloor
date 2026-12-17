@@ -8,8 +8,9 @@ import { BIN, heavyThreads, run } from './exec.ts';
 import { download } from './fetch.ts';
 import { ALIGN_LANGUAGES, alignTranscriptWords, SPEECH_MODELS } from './speech.ts';
 
-// Local transcription with whisper.cpp (CPU). Models download on first use into the models
-// folder and are checked against pinned SHA-256s before they are used.
+// Local transcription with whisper.cpp (CPU). The image ships the models (tools/models); anywhere
+// else they download on first use into the models folder, from a pinned revision, and are checked
+// against pinned SHA-256s before they are used.
 
 export const WHISPER_MODELS = {
   tiny: {
@@ -27,8 +28,10 @@ export const WHISPER_MODELS = {
 } as const;
 export type WhisperModel = keyof typeof WHISPER_MODELS;
 
+// A fixed revision, so a re-upload upstream can't change what a pin matches.
+const WHISPER_REVISION = '5359861c739e955e79d9a303bcbc70fb988958b1';
 const MODEL_URL = (name: string) =>
-  `https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-${name}.bin`;
+  `https://huggingface.co/ggerganov/whisper.cpp/resolve/${WHISPER_REVISION}/ggml-${name}.bin`;
 
 export interface TranscriptWord {
   text: string;
@@ -101,7 +104,7 @@ export function ensureModel(
     if (digest !== spec.sha256) {
       await rm(part, { force: true });
       throw new CfError('engine_error', `The ${name} transcription model failed its checksum`, {
-        hint: 'Try again; if it keeps failing the download is being altered on the way',
+        hint: "The download no longer matches its pinned checksum: a server fault that a retry won't fix. Tell the user",
       });
     }
     await rename(part, file);

@@ -209,7 +209,8 @@ RUN mkdir -p /ckpt /picture/upscale \
 # sherpa-onnx's offline TTS for local voiceover (Kokoro voices; Apache-2.0, with espeak-ng
 # built in) and its offline speaker diarisation for media.analyze speakers, the prebuilt release
 # for each architecture, checked against pinned SHA-256s. The Kokoro model downloads on first
-# use, like the whisper models; the diarisation models ship in the image (speech-models below).
+# use outside the image; the runtime stage ships it and the whisper models (tools/models), and the
+# diarisation models ship in the image too (speech-models below).
 FROM node:24-trixie-slim@sha256:7f486cabe892bff8fef04c0f7da8dba84a560be3e4e2740b7a86afc57ebec315 AS tts
 ARG TARGETARCH
 ARG SHERPA_VERSION=v1.13.8
@@ -497,8 +498,14 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
     rm -rf node_modules packages/*/node_modules apps/*/node_modules \
  && pnpm install --prefer-offline --frozen-lockfile --prod
 
+# The whisper and Kokoro models, from our own image (tools/models), pinned by digest: nothing
+# downloads a model at run time, so a new server or data root transcribes and speaks at once.
+FROM ghcr.io/mvp2o-ai/cuttingfloor:models-v1@sha256:acfc03611cfbf231f032ebe1a8c5b041c874b60b89a50d662061df7dc04a806e AS models
+
 FROM base AS runtime
-ENV NODE_ENV=production HOST=0.0.0.0 PORT=8787 CUTTINGFLOOR_DATA=/data CUTTINGFLOOR_MEDIA_ROOTS=/media,/samples
+ENV NODE_ENV=production HOST=0.0.0.0 PORT=8787 CUTTINGFLOOR_DATA=/data CUTTINGFLOOR_MEDIA_ROOTS=/media,/samples \
+    CUTTINGFLOOR_MODELS=/usr/share/cuttingfloor/models
+COPY --from=models /models /usr/share/cuttingfloor/models
 COPY --from=prod --chown=node:node /app /app
 # Sample media so a first run can import, edit and export with nothing mounted.
 RUN mkdir -p /samples \
