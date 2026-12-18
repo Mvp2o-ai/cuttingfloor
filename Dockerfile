@@ -191,7 +191,7 @@ RUN cmake -S /src/music/live -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTR
 # build (wasm2js, no eval) for hosts whose CSP refuses WebAssembly, served from
 # /usr/share/cuttingfloor/live. Emscripten output is the same on every architecture, so this
 # runs on the build machine's own. The smoke test plays both in a bare worklet-like scope.
-FROM --platform=$BUILDPLATFORM emscripten/emsdk:7.0.1@sha256:73aece2e0ab748487945ad117b79fc4d277e9f656e54fc800a9b1a0a6562715b AS music-live-web
+FROM --platform=$BUILDPLATFORM emscripten/emsdk:7.0.5@sha256:b65cf3fb6a6737d45401458342164e1e5a1f20b5917bc4dc6c445bae6a0f10c1 AS music-live-web
 ARG STRETCH_COMMIT=88061fd4eda56a2353c5d65c74aa3f4ccf76f9da
 ARG LINEAR_COMMIT=7bb1c8f36794d6980080ce817c91f8da8fe56a66
 RUN fetch() { \
