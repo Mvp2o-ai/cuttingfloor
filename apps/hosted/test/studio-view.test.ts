@@ -44,7 +44,7 @@ if ((!browserFound || !engineFound) && process.env.CUTTINGFLOOR_REQUIRE_ENGINES)
 type Rec = Record<string, unknown>;
 
 /** The host: the view in a sandboxed frame, answering the MCP Apps calls the view makes. */
-const HOST_PAGE = `<!doctype html><html><body style="margin:0;background:#111"><iframe id="v" sandbox="allow-scripts allow-same-origin" style="width:100%;height:480px;border:0"></iframe>
+const HOST_PAGE = `<!doctype html><html><body style="margin:0;background:#111"><iframe id="v" sandbox="allow-scripts" style="width:100%;height:480px;border:0"></iframe>
 <script>
 const f = document.getElementById('v');
 window.addEventListener('message', async (e) => {
@@ -207,13 +207,23 @@ describe.skipIf(!browserFound || !engineFound)('the live player', () => {
   }
 
   type Live = {
-    cfLive: { S: { playingRev: number; revision: number; peak: number; playing: boolean } };
+    cfLive: {
+      S: { playingRev: number; revision: number; peak: number; playing: boolean; applied: number };
+    };
   };
   // Silence is -Infinity dB, which comes back from the page as null.
   const state = async (view: Frame) => {
     const S = await view.evaluate(() => {
-      const { playingRev, revision, peak, playing } = (window as unknown as Live).cfLive.S;
-      return { playingRev, revision, peak, playing };
+      const { playingRev, revision, peak, playing, applied } = (window as unknown as Live).cfLive.S;
+      const stop = document.getElementById('icon-stop');
+      return {
+        playingRev,
+        revision,
+        peak,
+        playing,
+        applied,
+        stopShown: !stop?.hasAttribute('hidden'),
+      };
     });
     return { ...S, peak: S.peak ?? Number.NEGATIVE_INFINITY };
   };
@@ -250,6 +260,11 @@ describe.skipIf(!browserFound || !engineFound)('the live player', () => {
         timeout: 60_000,
       });
       expect(await loudest(view, 1000)).toBeGreaterThan(-40);
+      // Playing shows Stop, and a version is applied once, not again at every poll.
+      const steady = await state(view);
+      expect(steady.stopShown).toBe(true);
+      await new Promise((r) => setTimeout(r, 3000));
+      expect((await state(view)).applied).toBe(steady.applied);
       if (policy) return;
       // An edit while it plays: every part muted, in one call, as the agent would make it.
       const before = (await state(view)).revision;

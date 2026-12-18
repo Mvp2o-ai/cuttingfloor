@@ -147,6 +147,8 @@ describe('score.play', () => {
     const first = await fetch(feedUrl);
     expect(first.status).toBe(200);
     expect(first.headers.get('etag')).toBe(`"${score_id}"`);
+    // A view in a host's sandbox is another origin: it can read the ETag only when exposed.
+    expect(first.headers.get('access-control-expose-headers')).toContain('etag');
     const feed = (await first.json()) as Rec & {
       loop: Rec;
       bars: number[];
