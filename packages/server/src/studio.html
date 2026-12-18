@@ -280,7 +280,8 @@
 
   // ---------------------------------------------------------------- the engine
   async function loadEngine() {
-    const ctx = new AudioContext({ latencyHint: 'interactive' });
+    // The instruments are 48 kHz: at that rate they play exactly as the render plays them.
+    const ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: 48_000 });
     S.ctx = ctx;
     let node;
     try {
@@ -319,7 +320,7 @@
     } else if (msg.type === 'prepared') {
       if (!msg.ok) return say(`This version can't play live: ${msg.error}`, 'bad');
       S.node.port.postMessage({ type: 'commit' });
-      for (const name of msg.missing || []) loadInstrument(name);
+      for (const [name, zones] of Object.entries(msg.missing_zones || {})) loadInstrument(name, zones);
       for (const id of msg.missing_media || []) loadMedia(id);
     } else if (msg.type === 'error') {
       say(msg.message, 'bad');
@@ -349,22 +350,40 @@
     return out;
   }
 
-  async function loadInstrument(name) {
-    if (S.busy.has(name) || S.instruments.has(name)) return;
+  // Only the zones the notes play, as the render loads them: the engine names them once it has
+  // the instrument's zones.json, so a first pass sends that and asks again.
+  async function loadInstrument(name, wanted) {
     const spec = S.feed?.instruments?.[name];
-    if (!spec) return;
-    S.busy.add(name);
+    if (!spec?.zones_url) return;
+    let inst = S.instruments.get(name);
+    if (!inst) {
+      inst = { zones: null, sent: new Set(), loading: null };
+      S.instruments.set(name, inst);
+    }
     try {
+      if (!inst.zones) {
+        inst.loading ??= fetch(spec.zones_url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))));
+        inst.zones = await inst.loading;
+        S.node.port.postMessage({ type: 'instrument', name, zones: inst.zones, pcm: inst.zones.zones.map(() => null) });
+        if (S.feed) applyFeed(S.feed);
+        return;
+      }
+      const todo = (wanted || []).filter((i) => !inst.sent.has(i) && !S.busy.has(`${name}#${i}`));
+      if (!todo.length) return;
+      for (const i of todo) S.busy.add(`${name}#${i}`);
       say(`Loading ${name.replace(/_/g, ' ')}…`);
-      const zones = await fetch(spec.zones_url).then((r) => r.json());
-      const pcm = await mapLimit(zones.zones, 6, (z) => decode(z.file_url));
-      S.instruments.set(name, true);
-      S.node.port.postMessage({ type: 'instrument', name, zones: JSON.stringify(zones), pcm }, pcm.flat().map((a) => a.buffer));
+      const decoded = await mapLimit(todo, 6, (i) => decode(inst.zones.zones[i].file_url));
+      const pcm = inst.zones.zones.map(() => null);
+      todo.forEach((i, k) => {
+        pcm[i] = decoded[k];
+        inst.sent.add(i);
+        S.busy.delete(`${name}#${i}`);
+      });
+      S.node.port.postMessage({ type: 'instrument', name, zones: inst.zones, pcm, rate: S.ctx.sampleRate }, decoded.flat().map((a) => a.buffer));
       say(`Playing version ${S.playingRev || S.revision}`);
     } catch (e) {
-      say(`Could not load ${name}: ${e.message}`, 'bad');
-    } finally {
-      S.busy.delete(name);
+      inst.loading = null;
+      say(`Could not load ${name.replace(/_/g, ' ')}: ${e.message}`, 'bad');
     }
   }
 
@@ -376,7 +395,7 @@
     try {
       const pcm = await decode(spec.url);
       S.media.set(id, true);
-      S.node.port.postMessage({ type: 'media', id, pcm }, pcm.map((a) => a.buffer));
+      S.node.port.postMessage({ type: 'media', id, pcm, rate: S.ctx.sampleRate }, pcm.map((a) => a.buffer));
     } catch (e) {
       say(`Could not load a recording: ${e.message}`, 'bad');
     } finally {

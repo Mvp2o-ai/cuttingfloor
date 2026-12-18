@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR MIT
+// Copyright (c) 2026 Ken Wiltshire
 // DSP for cf-music: automation curves, filters, envelopes and the effects. Everything is a
 // function of the project and the absolute sample position, so a render is the same every time.
 #pragma once
