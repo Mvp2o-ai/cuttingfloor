@@ -40,6 +40,27 @@ export const SCORES_GONE = defineCollection<{ at: string }>({
   db: { ttlMs: GONE_TTL_MS },
 });
 
+/** Which track each score belongs to: the score its chain of edits started from. */
+export const SCORE_TRACKS = defineCollection<{ track: string }>({
+  name: 'score_tracks',
+  scope: 'owner',
+  fs: { dir: 'score-tracks' },
+});
+
+/** A track's latest score: the one stored last, and how many have been. */
+export interface ScoreHead {
+  score_id: string;
+  revision: number;
+  updated_at: string;
+}
+
+/** The latest score of each track, by the track's id. */
+export const SCORE_HEADS = defineCollection<ScoreHead>({
+  name: 'score_heads',
+  scope: 'owner',
+  fs: { dir: 'score-heads' },
+});
+
 /** What an output is: the one file a job made, or a set of frames kept for download. */
 export interface OutputRecord {
   /** The job (`j_…`) or frame set (`f_…`) it belongs to. */

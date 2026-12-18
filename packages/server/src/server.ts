@@ -10,6 +10,7 @@ import { RECORD_TOOL_META, registerRecordView } from './record-view.ts';
 import { registerResources } from './resources.ts';
 import type { Runtime } from './runtime.ts';
 import { registerSoundsView, SOUNDS_TOOL_META } from './sounds-view.ts';
+import { registerStudioView, STUDIO_TOOL_META } from './studio-view.ts';
 import { offerSupportOnRepeatedErrors } from './support-offer.ts';
 import { registerTasks, taskReply } from './tasks.ts';
 import { buildTools, compactJson, type ServerDeps } from './tool-set.ts';
@@ -67,6 +68,7 @@ const TOOL_VIEWS: Record<string, Record<string, unknown>> = {
   'media.list': LIBRARY_TOOL_META,
   'media.get': PLAYER_TOOL_META,
   'score.record': RECORD_TOOL_META,
+  'score.play': STUDIO_TOOL_META,
 };
 
 /**
@@ -100,6 +102,7 @@ export function createServer(deps: ServerDeps): McpServer {
   registerSoundsView(server, deps);
   registerUpload(server, deps);
   registerRecordView(server, deps);
+  registerStudioView(server, deps);
   for (const tool of buildTools(deps).list()) {
     const view = TOOL_VIEWS[tool.name];
     server.registerTool(

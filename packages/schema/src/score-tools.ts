@@ -576,6 +576,9 @@ export const ScorePartView = z.object({
 export const ScoreView = z.object({
   score_id: ScoreId,
   parent: ScoreId.nullable(),
+  latest_score_id: ScoreId.optional().describe(
+    'A newer version of this score exists (an edit made since, here or in a view): edit that one, or this one to branch from here',
+  ),
   format: z.literal('cuttingfloor.score'),
   version: z.literal(1),
   name: z.string(),

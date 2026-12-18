@@ -1,12 +1,13 @@
 import { createHash, timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
-import { stat } from 'node:fs/promises';
+import { readFile, stat } from 'node:fs/promises';
 import {
   createServer as createNodeServer,
   type IncomingMessage,
   type Server,
   type ServerResponse,
 } from 'node:http';
+import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import {
   type CredentialStore,
@@ -30,6 +31,8 @@ import {
   recordPageCsp,
   recordPageSession,
   type ServerDeps,
+  studioHtml,
+  studioPageCsp,
   UploadRefused,
   type UploadState,
 } from '@cuttingfloor/server';
@@ -157,6 +160,9 @@ const DISCOVERY_METHODS = new Set([
 const CLIENT_INFO_META = 'io.modelcontextprotocol/clientInfo';
 // Bodies larger than this (a data: URI import) aren't read for the name; the next request is.
 const APP_BODY_MAX = 64 * 1024;
+
+/** Where the image keeps the live engine's browser builds (tools/music/live). */
+const LIVE_ASSETS = process.env.CUTTINGFLOOR_LIVE_ASSETS ?? '/usr/share/cuttingfloor/live';
 
 /** The clientInfo name a POST body carries, if any. */
 async function appName(request: Request): Promise<string | undefined> {
@@ -718,6 +724,42 @@ export function createHttpServer(options: HttpOptions): Server {
                 link: `${runtime.config.publicUrl}${url.pathname}${url.search}`,
               }),
         );
+        return;
+      }
+      // score.play's player, opened in a browser: the same page as the view, on the link's feed.
+      const studio = /^\/studio\/([A-Za-z0-9_-]{32})$/.exec(url.pathname);
+      if (studio && (req.method === 'GET' || req.method === 'HEAD')) {
+        res.writeHead(200, {
+          'content-type': 'text/html; charset=utf-8',
+          'cache-control': 'no-store',
+          'referrer-policy': 'no-referrer',
+          'x-frame-options': 'DENY',
+          'content-security-policy': studioPageCsp(runtime),
+        });
+        res.end(
+          req.method === 'HEAD'
+            ? undefined
+            : studioHtml(runtime, null, {
+                feed_url: `${runtime.config.publicUrl}/v1/score.feed/${studio[1]}`,
+              }),
+        );
+        return;
+      }
+      // The live engine the studio runs in an AudioWorklet (tools/music/live, built into the image).
+      const live = /^\/live\/([a-z0-9][a-z0-9._-]{0,80}\.(js|wasm))$/.exec(url.pathname);
+      if (live && (req.method === 'GET' || req.method === 'HEAD')) {
+        const bytes = await readFile(join(LIVE_ASSETS, live[1] as string)).catch(() => undefined);
+        if (!bytes) {
+          res.writeHead(404, { 'content-type': 'text/plain' }).end('Not found');
+          return;
+        }
+        res.writeHead(200, {
+          'content-type':
+            live[2] === 'wasm' ? 'application/wasm' : 'text/javascript; charset=utf-8',
+          'access-control-allow-origin': '*',
+          'cache-control': 'public, max-age=86400',
+        });
+        res.end(req.method === 'HEAD' ? undefined : bytes);
         return;
       }
       // The sound library, public: what sounds.list reads on servers with no library of their own.

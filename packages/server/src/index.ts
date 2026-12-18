@@ -52,6 +52,15 @@ export {
   type RuntimeConfig,
   urlSecretKey,
 } from './runtime.ts';
+export {
+  LIVE_LIMITS,
+  LIVE_LINKS,
+  type LiveFeedAnswer,
+  liveFeed,
+  liveMedia,
+  liveZoneFile,
+  liveZones,
+} from './score-live.ts';
 export { createServer } from './server.ts';
 export {
   answerSounds,
@@ -74,6 +83,7 @@ export {
   SoundSharing,
 } from './sound-share.ts';
 export { listHeld, startUpload, storageOf, storedBytes } from './storage.ts';
+export { STUDIO_URI, studioHtml, studioPageCsp } from './studio-view.ts';
 export {
   buildTools,
   callTool,
