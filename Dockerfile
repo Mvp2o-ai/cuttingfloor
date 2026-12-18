@@ -123,6 +123,61 @@ RUN cd /tmp && python3 -I /src/build_content.py /src/music-content.json /music \
  && cp /usr/share/doc/musescore-general-soundfont-lossless/copyright /music/licences/musescore-general-soundfont-copyright.txt \
  && du -sh /music
 
+# cf-live (tools/music/live): the live score player's core, C++ on cf-music's own DSP (no
+# JUCE, no Tracktion), sounding as cf-music renders. Native: the cf-live CLI (renders through
+# the real-time path, for the parity tests) and a check that render never allocates, run here
+# against the image's content. Signalsmith Stretch and Linear (MIT) at cf-music's commits.
+FROM node:24-trixie-slim@sha256:7f486cabe892bff8fef04c0f7da8dba84a560be3e4e2740b7a86afc57ebec315 AS music-live
+ARG STRETCH_COMMIT=88061fd4eda56a2353c5d65c74aa3f4ccf76f9da
+ARG LINEAR_COMMIT=7bb1c8f36794d6980080ce817c91f8da8fe56a66
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends build-essential cmake ninja-build git ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+RUN fetch() { \
+      git init -q "$1" && git -C "$1" remote add origin "$2" \
+      && git -C "$1" fetch -q --depth 1 origin "$3" && git -C "$1" checkout -q FETCH_HEAD \
+      && test "$(git -C "$1" rev-parse HEAD)" = "$3"; \
+    } \
+ && fetch /src/stretch https://github.com/Signalsmith-Audio/signalsmith-stretch.git "$STRETCH_COMMIT" \
+ && fetch /src/linear https://github.com/Signalsmith-Audio/linear.git "$LINEAR_COMMIT"
+COPY packages/schema/src/device-content.json /src/device-content.json
+COPY tools/music/src /src/music/src
+COPY tools/music/live /src/music/live
+COPY --from=music-content /music/ /tmp/music/
+RUN cmake -S /src/music/live -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTRETCH_ROOT=/src/stretch \
+      -DLINEAR_ROOT=/src/linear -DCF_DEVICE_CONTENT=/src/device-content.json \
+ && cmake --build /build \
+ && /build/cf-live-rttest && /build/cf-live-rttest --content /tmp/music \
+ && cp /build/cf-live /cf-live && strip /cf-live && /cf-live version \
+ && rm -rf /tmp/music
+
+# cf-live for the browser: the studio view's AudioWorklet modules, a WASM build and a plain-JS
+# build (wasm2js, no eval) for hosts whose CSP refuses WebAssembly, served from
+# /usr/share/cuttingfloor/live. Emscripten output is the same on every architecture, so this
+# runs on the build machine's own. The smoke test plays both in a bare worklet-like scope.
+FROM --platform=$BUILDPLATFORM emscripten/emsdk:7.0.1@sha256:73aece2e0ab748487945ad117b79fc4d277e9f656e54fc800a9b1a0a6562715b AS music-live-web
+ARG STRETCH_COMMIT=88061fd4eda56a2353c5d65c74aa3f4ccf76f9da
+ARG LINEAR_COMMIT=7bb1c8f36794d6980080ce817c91f8da8fe56a66
+RUN fetch() { \
+      git init -q "$1" && git -C "$1" remote add origin "$2" \
+      && git -C "$1" fetch -q --depth 1 origin "$3" && git -C "$1" checkout -q FETCH_HEAD \
+      && test "$(git -C "$1" rev-parse HEAD)" = "$3"; \
+    } \
+ && fetch /src/stretch https://github.com/Signalsmith-Audio/signalsmith-stretch.git "$STRETCH_COMMIT" \
+ && fetch /src/linear https://github.com/Signalsmith-Audio/linear.git "$LINEAR_COMMIT"
+COPY packages/schema/src/device-content.json /src/device-content.json
+COPY tools/music/src /src/music/src
+COPY tools/music/live /src/music/live
+RUN emcmake cmake -S /src/music/live -B /build -DCMAKE_BUILD_TYPE=Release -DSTRETCH_ROOT=/src/stretch \
+      -DLINEAR_ROOT=/src/linear -DCF_DEVICE_CONTENT=/src/device-content.json \
+ && cmake --build /build -j"$(nproc)" \
+ && node /src/music/live/worklet/assemble.mjs /build /live \
+ && node /src/music/live/worklet/smoke.mjs /live \
+ && mkdir /live/licences \
+ && cp /src/stretch/LICENSE.txt /live/licences/signalsmith-stretch-LICENSE.txt \
+ && cp /src/linear/LICENSE.txt /live/licences/signalsmith-linear-LICENSE.txt \
+ && ls -l /live
+
 # Sound models for media.analyze sounds, media.listen and create.stems, exported to ONNX from
 # their PyTorch checkpoints (tools/sounds/export-*.py) and checked against the originals there.
 # ONNX files are the same on every architecture, so this stage runs on the build machine's own.
@@ -433,10 +488,13 @@ COPY --from=select-models /models/ /usr/share/cuttingfloor/models/
 COPY --from=music-engine /cf-music /usr/local/bin/cf-music
 COPY --from=music-content /music/ /usr/share/cuttingfloor/music/
 COPY --from=music-engine /licences/ /usr/share/cuttingfloor/music/licences/
+COPY --from=music-live /cf-live /usr/local/bin/cf-live
+COPY --from=music-live-web /live/ /usr/share/cuttingfloor/live/
 # Chromium for the sandbox (create.motion, create.still), only ever started by the
 # motion-worker role through this wrapper, which keeps its sandbox on and its network off.
 COPY tools/motion/cf-chromium /usr/local/bin/cf-chromium
-RUN cf-vision 2>&1 | grep -q usage && cf-segment 2>&1 | grep -q usage && cf-music version | grep -q tracktion_engine
+RUN cf-vision 2>&1 | grep -q usage && cf-segment 2>&1 | grep -q usage && cf-music version | grep -q tracktion_engine \
+ && cf-live version | grep -q cf_live
 # MLT's Qt modules (qtblend) need a display variable to load; Qt itself renders offscreen.
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true QT_QPA_PLATFORM=offscreen DISPLAY=:0 \
     PUPPETEER_SKIP_DOWNLOAD=1
@@ -462,6 +520,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libatomi
 COPY --from=music-engine /cf-music /usr/local/bin/cf-music
 COPY --from=music-content /music/ /usr/share/cuttingfloor/music/
 COPY --from=music-engine /licences/ /usr/share/cuttingfloor/music/licences/
+COPY --from=music-live /cf-live /usr/local/bin/cf-live
+COPY --from=music-live-web /live/ /usr/share/cuttingfloor/live/
 ENV PNPM_HOME=/pnpm PATH=/pnpm:$PATH CI=true PUPPETEER_SKIP_DOWNLOAD=1
 RUN corepack enable
 WORKDIR /app
