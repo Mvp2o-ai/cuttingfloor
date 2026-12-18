@@ -161,6 +161,10 @@ describe('score.play', () => {
     expect(feed.project.tracks.map((t) => t.devices[0]?.name)).toEqual(['grand_piano', 'kit_808']);
     expect(feed.project.tracks[0]?.notes).toHaveLength(3);
     expect(Object.keys(feed.instruments).sort()).toEqual(['grand_piano', 'kit_808']);
+    expect((feed.parts as Rec[]).map((p) => [p.part_id, p.name, p.mute])).toEqual([
+      [piano, 'Piano', false],
+      [expect.any(String), 'Kick', false],
+    ]);
 
     // Nothing new: 304 with no body.
     const same = await fetch(feedUrl, { headers: { 'if-none-match': `"${score_id}"` } });

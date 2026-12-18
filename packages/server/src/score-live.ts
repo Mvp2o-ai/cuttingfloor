@@ -139,6 +139,15 @@ export async function liveFeed(
       revision: head.revision,
       updated_at: head.updated_at,
       expires_at: link.expires_at,
+      name: doc.name,
+      parts: doc.parts.map((p) => ({
+        part_id: p.id,
+        name: p.name,
+        gain_db: p.gain_db,
+        pan: p.pan,
+        mute: p.mute,
+        solo: p.solo,
+      })),
       loop: {
         from_beats: 0,
         until_beats: end,

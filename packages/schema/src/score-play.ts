@@ -45,6 +45,21 @@ export const ScoreFeed = z.object({
     .describe('How many versions the track has had; grows by one each edit'),
   updated_at: z.string(),
   expires_at: z.string().describe('When this link stops answering'),
+  name: z.string().describe("The score's name"),
+  parts: z
+    .array(
+      z.object({
+        part_id: z.string(),
+        name: z.string(),
+        gain_db: z.number(),
+        pan: z.number(),
+        mute: z.boolean(),
+        solo: z.boolean(),
+      }),
+    )
+    .describe(
+      "Every part of the score as the mixer shows it; the project's tracks are those that sound, by part_id",
+    ),
   loop: z
     .object({
       from_beats: z.number(),
