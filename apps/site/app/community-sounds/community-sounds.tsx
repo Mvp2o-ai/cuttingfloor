@@ -4,6 +4,7 @@ import { track } from '@vercel/analytics';
 import { useEffect, useRef, useState } from 'react';
 import { Final, sendFile } from '../account/send-file.ts';
 import { SHAREABLE, ShareSound } from '../account/share-sound.tsx';
+import { AskLinks } from '../ask-agent.tsx';
 import type { Started } from '../lib/files.ts';
 import { COMMUNITY_PACK, type Sound, type SoundPage } from '../lib/sounds.ts';
 
@@ -205,7 +206,6 @@ function SoundRow({
   onRemove?: () => void;
   base?: string;
 }) {
-  const [copied, setCopied] = useState(false);
   const [reporting, setReporting] = useState<'closed' | 'open' | 'sent'>('closed');
   const [reason, setReason] = useState('');
   const ask = `Add the sound “${sound.name}” from cuttingfloor's community sounds (sound_id ${sound.sound_id}) to my video.`;
@@ -259,16 +259,7 @@ function SoundRow({
         ) : null}
       </div>
       <div className="sound-actions">
-        <button
-          type="button"
-          className="link"
-          onClick={() => {
-            void navigator.clipboard?.writeText(ask).then(() => setCopied(true));
-            track('Sound asked', { pack: sound.pack });
-          }}
-        >
-          {copied ? 'Copied' : 'Copy for your AI'}
-        </button>
+        <AskLinks ask={ask} from="community-sounds" />
         {onRemove ? (
           <button type="button" className="link" onClick={onRemove}>
             Take down

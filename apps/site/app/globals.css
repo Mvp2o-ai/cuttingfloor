@@ -6514,3 +6514,355 @@ figure.allow-access {
   }
 }
 /* ---------- end the app look ---------- */
+
+/* ---------- /sound-effects ---------- */
+
+/* Requests for your AI, each with its ChatGPT, Claude and copy links underneath. */
+.sfx-asks {
+  display: grid;
+  gap: 0;
+  max-width: 760px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.sfx-asks li {
+  padding: 16px 0;
+  border-bottom: 1px solid var(--rule);
+}
+.sfx-asks p {
+  margin: 0 0 8px;
+  font-size: 18px;
+}
+.ask-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 14px;
+}
+.ask-links a,
+.ask-links .link {
+  color: var(--key);
+}
+/* The steps hold still here: the example plays only when pressed. */
+.live-steps.sfx-steps li {
+  opacity: 1;
+  animation: none;
+}
+/* Community sounds: the way to hear them on a video, in Kazi, under the heading. */
+.csound-try {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 20px;
+  margin: 20px 0 0;
+}
+.csound-try .live-go {
+  margin-top: 0;
+  font-size: clamp(20px, 2vw, 26px);
+  padding: 12px 20px 13px;
+}
+
+/* ---------- /spotlights ---------- */
+
+/* The lead spotlight big beside its prompt, the other two below side by side, each video a
+   picture until pressed. */
+.spot-hero {
+  max-width: 52rem;
+  margin-top: 8px;
+}
+.spot-hero h1 {
+  font-size: clamp(44px, 6.4vw, 112px);
+  margin-top: 12px;
+}
+.spot-hero .lede {
+  max-width: 36em;
+}
+.spot-frame {
+  display: block;
+  width: 100%;
+  height: auto;
+  aspect-ratio: 16 / 9;
+  border: 1px solid var(--rule);
+  background: #000;
+}
+.spot-poster {
+  position: relative;
+  padding: 0;
+  cursor: pointer;
+  overflow: hidden;
+}
+.spot-poster img {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.4s var(--ease);
+}
+.spot-poster:hover img {
+  transform: scale(1.03);
+}
+.spot-play {
+  position: absolute;
+  left: 16px;
+  bottom: 16px;
+  width: 64px;
+  height: 64px;
+  display: grid;
+  place-items: center;
+  padding-left: 6px;
+  border-radius: 50%;
+  background: var(--key);
+  color: #000;
+  font-size: 24px;
+  box-shadow: 0 8px 32px rgb(0 0 0 / 45%);
+  transition: transform 0.2s var(--ease);
+}
+.spot-poster:hover .spot-play {
+  transform: scale(1.08);
+}
+.spot-kind {
+  display: block;
+  margin-top: 14px;
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--key);
+}
+.spot-lead {
+  display: grid;
+  gap: clamp(20px, 3vw, 44px);
+  margin-top: clamp(28px, 4vw, 48px);
+}
+.spot-lead h2,
+.spot-more h2 {
+  margin: 6px 0 8px;
+  font-size: clamp(24px, 2.6vw, 36px);
+  line-height: 1.1;
+}
+.spot-lead p,
+.spot-more p {
+  margin: 0;
+  color: var(--mute);
+}
+.spot-more {
+  display: grid;
+  gap: clamp(32px, 4vw, 56px);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.spot-prompt {
+  margin-top: 18px;
+  padding: 16px 18px;
+  border: 1px solid var(--rule);
+  border-left: 3px solid var(--key);
+  background: var(--bg-2);
+}
+.spot-prompt p {
+  margin: 6px 0 12px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.5;
+}
+.spot-prompt.big p {
+  font-size: clamp(16px, 1.3vw, 18px);
+}
+.spot-prompt-label {
+  font-family: var(--font-mono), monospace;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--mute);
+}
+.spot-steps {
+  display: grid;
+  gap: 1px;
+  margin: 0 0 32px;
+  padding: 0;
+  list-style: none;
+  counter-reset: spot;
+  background: var(--rule);
+  border: 1px solid var(--rule);
+}
+.spot-steps li {
+  counter-increment: spot;
+  display: grid;
+  gap: 6px;
+  padding: 20px;
+  background: var(--bg);
+}
+.spot-steps li::before {
+  content: counter(spot, decimal-leading-zero);
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  color: var(--key);
+}
+.spot-steps b {
+  font-size: 20px;
+}
+.spot-steps span {
+  color: var(--mute);
+  font-size: 15px;
+}
+@media (min-width: 720px) {
+  .spot-more {
+    grid-template-columns: 1fr 1fr;
+  }
+  .spot-steps {
+    grid-template-columns: repeat(3, 1fr);
+  }
+}
+@media (min-width: 1080px) {
+  .spot-lead {
+    grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+    align-items: start;
+  }
+  .spot-lead .spot-kind {
+    margin-top: 0;
+  }
+}
+
+/* ---------- /skills/[slug]: the skill as a flow ---------- */
+
+/* Steps down the middle, skills streaming in from the left, tools out to the right, a slow
+   current along every ribbon and each step lit in turn. Narrow screens scroll the chart sideways
+   inside its frame rather than shrinking its words. */
+.flow {
+  margin: 0;
+}
+.flow-scroll {
+  overflow-x: auto;
+}
+.flow svg {
+  display: block;
+  width: 100%;
+  min-width: 720px;
+  height: auto;
+  font-family: var(--font-sans), sans-serif;
+}
+.flow-head {
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  fill: var(--mute);
+}
+.flow-river {
+  fill: none;
+  stroke-width: 44;
+}
+.flow-band {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 12;
+  stroke-opacity: 0.28;
+}
+.flow-run {
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.5;
+  stroke-linecap: round;
+  stroke-dasharray: 2 16;
+  stroke-opacity: 0.95;
+}
+.flow-run-river {
+  stroke: var(--key);
+  stroke-width: 5;
+  stroke-dasharray: 3 21;
+}
+.flow-end rect {
+  fill: var(--bg);
+  stroke: var(--key);
+  stroke-width: 1.5;
+}
+.flow-end text {
+  font-family: var(--font-mono), monospace;
+  font-size: 13px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  fill: var(--key);
+}
+.flow-done rect {
+  fill: var(--key);
+}
+.flow-done text {
+  fill: #000;
+}
+.flow .fam {
+  color: var(--fam, var(--key));
+}
+.flow-box {
+  fill: var(--bg-2);
+  stroke: var(--rule);
+  stroke-width: 1;
+}
+.flow-n {
+  font-family: var(--font-mono), monospace;
+  font-size: 14px;
+  fill: var(--key);
+}
+.flow-label {
+  font-size: 16px;
+  font-weight: 600;
+  fill: var(--ink);
+}
+.flow-side rect {
+  fill: var(--bg);
+  stroke: currentColor;
+  stroke-width: 1.5;
+}
+.flow-tool rect {
+  stroke: var(--fam, var(--key));
+}
+.flow-side text {
+  font-size: 13px;
+  fill: currentColor;
+}
+.flow-tool text {
+  font-family: var(--font-mono), monospace;
+  fill: var(--fam, var(--key));
+}
+a.flow-side:hover rect {
+  fill: var(--bg-2);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .flow-run {
+    animation: flow-run 1.4s linear infinite;
+  }
+  .flow-run-river {
+    animation-duration: 1.2s;
+  }
+  .flow-step {
+    animation: flow-in 0.6s var(--ease) both;
+  }
+  .flow-box {
+    animation: flow-lit linear infinite both;
+  }
+}
+@keyframes flow-run {
+  to {
+    stroke-dashoffset: -72;
+  }
+}
+@keyframes flow-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+@keyframes flow-lit {
+  0%,
+  100% {
+    stroke: var(--rule);
+  }
+  2%,
+  8% {
+    stroke: var(--key);
+    stroke-width: 2;
+  }
+  12% {
+    stroke: var(--rule);
+  }
+}
