@@ -178,6 +178,13 @@ describe.skipIf(!browserFound || !engineFound)('the live player', () => {
     const page = await browser.newPage();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e instanceof Error ? e.message : String(e)));
+    if (process.env.STUDIO_DEBUG) {
+      page.on('console', (m) => process.stdout.write(`[view] ${m.type()} ${m.text()}\n`));
+      page.on(
+        'response',
+        (r) => r.status() >= 400 && process.stdout.write(`[view] ${r.status()} ${r.url()}\n`),
+      );
+    }
     await page.goto(`${base}/healthz`);
     await page.setContent(HOST_PAGE);
     await page.evaluate(
@@ -202,7 +209,14 @@ describe.skipIf(!browserFound || !engineFound)('the live player', () => {
   type Live = {
     cfLive: { S: { playingRev: number; revision: number; peak: number; playing: boolean } };
   };
-  const state = (view: Frame) => view.evaluate(() => (window as unknown as Live).cfLive.S);
+  // Silence is -Infinity dB, which comes back from the page as null.
+  const state = async (view: Frame) => {
+    const S = await view.evaluate(() => {
+      const { playingRev, revision, peak, playing } = (window as unknown as Live).cfLive.S;
+      return { playingRev, revision, peak, playing };
+    });
+    return { ...S, peak: S.peak ?? Number.NEGATIVE_INFINITY };
+  };
 
   /** The loudest level over a stretch, read from the view's own meter. */
   async function loudest(view: Frame, ms: number): Promise<number> {

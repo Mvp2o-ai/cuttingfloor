@@ -322,6 +322,12 @@
       S.node.port.postMessage({ type: 'commit' });
       for (const [name, zones] of Object.entries(msg.missing_zones || {})) loadInstrument(name, zones);
       for (const id of msg.missing_media || []) loadMedia(id);
+    } else if (msg.type === 'committed') {
+      // The engine starts once it has a version to play.
+      if (S.playing && !S.started) {
+        S.started = true;
+        S.node.port.postMessage({ type: 'start' });
+      }
     } else if (msg.type === 'error') {
       say(msg.message, 'bad');
     }
@@ -423,8 +429,8 @@
     }
     S.playing = true;
     setIcon();
+    S.started = false;
     if (S.feed) applyFeed(S.feed);
-    S.node.port.postMessage({ type: 'start' });
     say(`Playing version ${S.revision}`);
   }
 
