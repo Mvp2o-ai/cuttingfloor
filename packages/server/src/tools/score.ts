@@ -219,6 +219,7 @@ async function applyAndReply(
   const rt = deps.runtime;
   const owner = deps.owner();
   const base = await rt.scores.get(owner, baseId);
+  const before = await rt.scores.latest(owner, baseId);
   const media = await scoreMedia(rt, owner, mediaIdsIn(ops));
   const { doc, outcome, results } = runScoreEdits(base, baseId, ops, media, record);
   const id = await rt.scores.put(owner, doc);
@@ -226,7 +227,13 @@ async function applyAndReply(
     score_id: id,
     parent: baseId,
     changed: scoreDiff(base, doc),
-    warnings: outcome.warnings,
+    warnings:
+      before && before.score_id !== baseId
+        ? [
+            ...outcome.warnings,
+            `${baseId} was not the latest version of this score: ${before.score_id} was (an edit made since, here or in a view), and its changes are not in this one`,
+          ]
+        : outcome.warnings,
   };
   const only = ops[0];
   return ok(
@@ -269,11 +276,20 @@ export function registerScoreTools(server: ToolHost, deps: ServerDeps): void {
       outputSchema: ScoreView,
       annotations: { ...readOnly, title: 'Get score' },
     },
-    guard(async (args) =>
-      ok(
-        toScoreView(args.score_id, await rt.scores.get(deps.owner(), args.score_id), args.include),
-      ),
-    ),
+    guard(async (args) => {
+      const owner = deps.owner();
+      const view = toScoreView(
+        args.score_id,
+        await rt.scores.get(owner, args.score_id),
+        args.include,
+      );
+      const latest = await rt.scores.latest(owner, args.score_id);
+      return ok(
+        latest && latest.score_id !== args.score_id
+          ? { ...view, latest_score_id: latest.score_id }
+          : view,
+      );
+    }),
   );
 
   server.registerTool(

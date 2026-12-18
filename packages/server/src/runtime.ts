@@ -42,6 +42,7 @@ import {
 import { METER, METER_TTL_MS, type MeterEntry, meterJob, meterJudgments } from './meter.ts';
 import { Outputs } from './outputs.ts';
 import { LEAD, leadWith } from './result.ts';
+import { LIVE_LIMITS, LIVE_LINKS } from './score-live.ts';
 import {
   MongoSoundLibrary,
   RemoteSoundLibrary,
@@ -663,6 +664,7 @@ export class Runtime {
       await records.collection(RELEASES, { owner }).expire(FUNNEL_TTL_MS);
       await records.collection(KAZI_REVIEW_COPIES, { owner }).expire(FUNNEL_TTL_MS);
     }
+    await records.collection(LIVE_LINKS).expire(LIVE_LIMITS.linkMs);
     await this.#sweepCache();
     // Hosted sign-in steps (apps/hosted funnel.ts), one folder per day.
     await records.expireParents(FUNNEL_DAYS, {}, FUNNEL_TTL_MS);

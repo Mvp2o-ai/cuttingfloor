@@ -21,6 +21,7 @@ import {
   registerRenderSoundTools,
 } from './tools/render-sound.ts';
 import { registerScoreTools } from './tools/score.ts';
+import { registerScorePlayTool } from './tools/score-play.ts';
 import { registerScoreRecordTool } from './tools/score-record.ts';
 import { registerScoreRenderTools } from './tools/score-render.ts';
 import { registerSeekTools } from './tools/seek.ts';
@@ -243,6 +244,7 @@ export function buildTools(deps: ServerDeps): ToolSet {
   registerTimelineTools(tools, deps);
   registerScoreTools(tools, deps);
   registerScoreRecordTool(tools, deps);
+  registerScorePlayTool(tools, deps);
   registerMediaTools(tools, deps);
   registerSeekTools(tools, deps);
   registerListenTools(tools, deps);

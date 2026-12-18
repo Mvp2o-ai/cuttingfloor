@@ -9,7 +9,14 @@ import {
   span,
 } from '@cuttingfloor/schema';
 import { scoreIdOf } from '../hash.ts';
-import { GONE_TTL_MS, SCORES, SCORES_GONE } from '../storage/collections.ts';
+import {
+  GONE_TTL_MS,
+  SCORE_HEADS,
+  SCORE_TRACKS,
+  SCORES,
+  SCORES_GONE,
+  type ScoreHead,
+} from '../storage/collections.ts';
 import type { Collection } from '../storage/records.ts';
 import type { Workspace } from '../workspace.ts';
 import { applyScoreEdit, type ScoreMediaResolver, type ScoreOutcome } from './edit.ts';
@@ -63,12 +70,46 @@ export class ScoreStore {
     return id;
   }
 
-  /** Stores a document and returns its id. Storing the same document twice is a no-op. */
+  /**
+   * Stores a document and returns its id. Storing the same document twice keeps one copy. Either
+   * way the document becomes its track's latest, before this returns: the track is the score
+   * its chain of edits started from (a document with no parent starts one).
+   */
   async put(owner: string, doc: ScoreDoc): Promise<string> {
     const id = this.#id(await scoreIdOf(doc));
     const created = await this.#of(owner).insertOnce(id, doc);
     if (!created) await this.#of(owner).get(id, { touch: true });
+    await this.#advance(owner, id, doc.parent);
     return id;
+  }
+
+  async #advance(owner: string, id: string, parent: string | null): Promise<void> {
+    const tracks = this.#ws.records.collection(SCORE_TRACKS, { owner });
+    const known = await tracks.get(id);
+    // A score stored before tracks were kept starts its own track at its parent.
+    const track = known?.track ?? (parent ? ((await tracks.get(parent))?.track ?? parent) : id);
+    if (!known) await tracks.insertOnce(id, { track });
+    else await tracks.touch(id);
+    const heads = this.#ws.records.collection(SCORE_HEADS, { owner });
+    const updated_at = new Date().toISOString();
+    const moved = await heads.update(track, {
+      set: { score_id: id, updated_at },
+      inc: { revision: 1 },
+    });
+    if (moved) return;
+    if (await heads.insertOnce(track, { score_id: id, revision: 1, updated_at })) return;
+    await heads.update(track, { set: { score_id: id, updated_at }, inc: { revision: 1 } });
+  }
+
+  /** The track a score belongs to and its latest score, or undefined for one never stored here. */
+  async latest(owner: string, id: string): Promise<(ScoreHead & { track_id: string }) | undefined> {
+    const tracks = this.#ws.records.collection(SCORE_TRACKS, { owner });
+    const track = (await tracks.get(this.#id(id)))?.track;
+    if (!track) return undefined;
+    const head = await this.#ws.records
+      .collection(SCORE_HEADS, { owner })
+      .get(track, { touch: true });
+    return head && { ...head, track_id: track };
   }
 
   async get(owner: string, id: string): Promise<ScoreDoc> {
@@ -105,6 +146,8 @@ export class ScoreStore {
         n += 1;
       });
       await gone.expire(GONE_DAYS * 86_400_000);
+      await this.#ws.records.collection(SCORE_TRACKS, { owner }).expire(ttlMs);
+      await this.#ws.records.collection(SCORE_HEADS, { owner }).expire(ttlMs);
     }
     return n;
   }
