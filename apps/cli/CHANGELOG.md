@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.99.1
+
+### Patch Changes
+
+- 50f9a99: The server instructions name score.play, so an agent asked to play music live finds it.
+
 ## 0.99.0
 
 ### Minor Changes
