@@ -86,7 +86,7 @@ const CORS = {
   'access-control-allow-origin': '*',
   'access-control-allow-methods': 'GET, POST, OPTIONS',
   'access-control-allow-headers':
-    'authorization, content-type, x-cuttingfloor-key-*, x-cuttingfloor-record',
+    'authorization, content-type, if-none-match, x-cuttingfloor-key-*, x-cuttingfloor-record',
   'access-control-max-age': '86400',
 };
 
@@ -391,7 +391,13 @@ export class RestApi {
           parts[1] as string,
           typeof etag === 'string' ? etag : undefined,
         );
-        const headers = { ...CORS, etag: answer.etag, 'cache-control': 'no-cache' };
+        // A view's sandbox is another origin: it reads the ETag only when it is exposed.
+        const headers = {
+          ...CORS,
+          etag: answer.etag,
+          'access-control-expose-headers': 'etag',
+          'cache-control': 'no-cache',
+        };
         if (answer.status === 304) {
           res.writeHead(304, headers).end();
           return;

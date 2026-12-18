@@ -110,7 +110,7 @@
   const S = {
     feedUrl: null, etag: null, feed: null, expired: false, playing: false,
     ctx: null, node: null, engine: null, revision: 0, playingRev: 0, position: 0,
-    instruments: new Map(), media: new Map(), pollTimer: 0, backoff: 1000, busy: new Set(), peak: -Infinity, placed: false,
+    instruments: new Map(), media: new Map(), pollTimer: 0, backoff: 1000, busy: new Set(), peak: -Infinity, placed: false, applied: 0,
   };
 
   function say(text, kind) {
@@ -183,6 +183,8 @@
   }
 
   function onFeed(feed) {
+    // The same version again (a host that hides the ETag answers 200 each time): nothing to do.
+    if (S.feed && feed.score_id === S.feed.score_id) return;
     const first = !S.feed;
     S.feed = feed;
     S.revision = feed.revision;
@@ -334,6 +336,7 @@
   }
 
   function applyFeed(feed) {
+    S.applied += 1;
     S.node.port.postMessage({ type: 'prepare', feed: JSON.stringify(feed) });
   }
 
@@ -435,8 +438,9 @@
   }
 
   function setIcon() {
-    $('#icon-play').hidden = S.playing;
-    $('#icon-stop').hidden = !S.playing;
+    // SVG elements have no hidden property: the attribute it is.
+    $('#icon-play').toggleAttribute('hidden', S.playing);
+    $('#icon-stop').toggleAttribute('hidden', !S.playing);
     $('#play').setAttribute('aria-label', S.playing ? 'Stop' : 'Play');
   }
 
