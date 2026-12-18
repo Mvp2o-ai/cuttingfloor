@@ -1,7 +1,7 @@
 ---
 name: how-to-qa-a-video-or-image-edit-before-delivery
 description: QA an edit before delivery with cuttingfloor. Check the finished cut against the request in the user's own words: write the acceptance list first, measure the edit as it plays with media.analyze on the timeline (loudness and true peak, each voice against the rest of the mix, silent and black stretches, speech at every cut, words cut through), check gaps and the export's frame count, check captions and on-screen text, look at rendered frames, and confirm nothing else changed by comparing the timeline documents; for a still image check crop and aspect, resolution, artifacts, upscaling, text legibility and colour. For music made in a score, which cannot be heard from here, read it back with measurements: clipping, the tune's notes, its hits against the picture's moments, the words under it. Use when someone asks to QA, check, review or sign off an edit before it goes out, to confirm a delivery is finished, to verify a render matches what was asked, or to find what is wrong with a cut before sending it.
-version: 6
+version: 7
 type: playbook
 source: system
 author: Ken Wiltshire
@@ -47,6 +47,7 @@ An edit is finished when the assistant has checked it against the request and ca
 | The request is ambiguous | Ask before editing. |
 | `media.analyze` returns a job | `job.get {job_id, wait_seconds}` for the result. |
 | The deliverable is a still image | Take step 9 in place of steps 2 to 6. |
+| A part made for the cut (a graphic, a title, a generated shot) is just rendered, before it goes on the timeline | QA that part now, with the lines it illustrates as its acceptance list: step 6 on its frames at each element's cue and between them, step 5 for its text and numbers. A failed part is re-rendered alone; found at the end, the same miss means re-timing the cut. |
 | The work includes music made in a score | Take step 10 as well, before the report. |
 | `clipped_samples` above 0 on a render | Lower the parts or limit the master, `score.render` again, and use the new media. |
 
