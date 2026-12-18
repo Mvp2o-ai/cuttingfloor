@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.99.3
+
+### Patch Changes
+
+- d1834cb: score.render's description leads with the file it makes and says the live player is heard without it, so agents stop rendering "check" files during a live session.
+
 ## 0.99.2
 
 ### Patch Changes

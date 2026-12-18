@@ -55,7 +55,7 @@ const INSTRUCTIONS_BODY = `Tools are primitives doing exactly what their argumen
  Overlays: a higher video track, then set_transform (keyframes animate it), set_mask, set_blend. Names: video://catalog/{name}.
  Facts: media.analyze (transcript, beats, faces, track…) to cut by words (clip.add source_words) or beats, caption (caption.add in_clip), reframe, pin to a tracked object; judge.ask answers typed questions on text, JSON and pictures, look across sampled frames; media.seek finds a moment from plain words.
 3. Look: preview "inline", render.frames; for motion and sound, export a range with mp4_h264_fast.
-4. Before anything goes to the user to review, check it against their request with the QA skill (skills.get ${QA_SKILL}). Then export.video: a download url and a browser page_url for the user (MP4, ProRes, GIF, WAV, MP3; sequence size unless overridden). export.timeline: FCPXML, OTIO, EDL, SRT, VTT.
+4. Before a finished file goes to the user, check it against their request with the QA skill (skills.get ${QA_SKILL}). Then export.video: a download url and a browser page_url for the user (MP4, ProRes, GIF, WAV, MP3; sequence size unless overridden). export.timeline: FCPXML, OTIO, EDL, SRT, VTT.
 Skills: methods for common jobs; skills.search in English, then skills.get.
 Time is seconds, snapped to frames; ranges end-exclusive.`;
 
