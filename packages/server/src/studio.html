@@ -50,6 +50,8 @@
   .bars { position: relative; height: 8px; display: flex; gap: 3px; }
   .bars i { flex: 1; border-radius: 3px; background: var(--rule-2); }
   .bars i.on { background: var(--key); }
+  .level { height: 3px; border-radius: 2px; background: var(--bg-3); overflow: hidden; }
+  .level i { display: block; height: 100%; width: 0; background: var(--key-hi); transition: width 60ms linear; }
   .mix { display: flex; flex-direction: column; gap: 2px; }
   .part { display: grid; grid-template-columns: minmax(70px, 1fr) auto auto minmax(90px, 2fr) 52px; align-items: center; gap: 8px; padding: 6px 4px; border-top: 1px solid var(--rule); }
   .part:first-child { border-top: 0; }
@@ -87,6 +89,7 @@
         <div class="now">
           <p id="say">Waiting for the score…</p>
           <div class="bars" id="bars"></div>
+          <div class="level"><i id="level"></i></div>
         </div>
       </div>
       <div class="mix" id="mix"></div>
@@ -107,7 +110,7 @@
   const S = {
     feedUrl: null, etag: null, feed: null, expired: false, playing: false,
     ctx: null, node: null, engine: null, revision: 0, playingRev: 0, position: 0,
-    instruments: new Map(), media: new Map(), pollTimer: 0, backoff: 1000, busy: new Set(),
+    instruments: new Map(), media: new Map(), pollTimer: 0, backoff: 1000, busy: new Set(), peak: -Infinity,
   };
 
   function say(text, kind) {
@@ -290,7 +293,17 @@
       await ctx.audioWorklet.addModule(`${ORIGIN}/live/cf-live-worklet.js?v=${VERSION}`);
       node = new AudioWorkletNode(ctx, 'cf-live', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { sampleRate: ctx.sampleRate } });
     }
-    node.connect(ctx.destination);
+    // The level of what plays, as the meter (and a test) reads it.
+    const analyser = new AnalyserNode(ctx, { fftSize: 2048 });
+    node.connect(analyser).connect(ctx.destination);
+    const frame = new Float32Array(analyser.fftSize);
+    setInterval(() => {
+      analyser.getFloatTimeDomainData(frame);
+      let peak = 0;
+      for (const v of frame) peak = Math.max(peak, Math.abs(v));
+      S.peak = peak > 0 ? 20 * Math.log10(peak) : -Infinity;
+      $('#level').style.width = `${Math.max(0, Math.min(100, ((S.peak + 60) / 60) * 100))}%`;
+    }, 50);
     node.port.onmessage = (e) => onEngine(e.data);
     S.node = node;
   }
