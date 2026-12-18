@@ -253,6 +253,10 @@ export const LINES: Record<string, Line> = {
     group: 'music',
     say: 'Add your own layer: tap pads or hum into the microphone while the music loops.',
   },
+  'score.play': {
+    group: 'music',
+    say: 'Hear the music play in a loop while you ask for changes, each one heard as it lands.',
+  },
   // Review
   'render.frames': {
     group: 'review',

@@ -385,6 +385,12 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'never',
   },
   {
+    name: 'score.play',
+    title: 'Play score live',
+    readOnly: false,
+    longRunning: 'never',
+  },
+  {
     name: 'media.import',
     title: 'Import media',
     readOnly: false,

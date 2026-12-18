@@ -14,6 +14,10 @@ import {
   callTool,
   compactJson,
   KAZI_CREDITS,
+  liveFeed,
+  liveMedia,
+  liveZoneFile,
+  liveZones,
   type RecordDeps,
   type RenderScoreDoc,
   type Runtime,
@@ -151,6 +155,8 @@ export class RestApi {
       return this.#floorChanges(req, res, url, authenticate);
     if (url.pathname === '/v1/record.session' || url.pathname === '/v1/record.take')
       return this.#record(req, res, url, authenticate);
+    if (url.pathname.startsWith('/v1/score.feed/') || url.pathname.startsWith('/v1/music/'))
+      return this.#live(req, res, url);
     const name = decodeURIComponent(url.pathname.slice('/v1/'.length));
     const tool = (await this.#listTools()).find((t) => t.name === name);
     if (!tool) {
@@ -363,6 +369,93 @@ export class RestApi {
           ? error
           : new CfError('engine_error', (error as Error).message ?? String(error));
       send(res, STATUS[e.code] ?? 500, e.toJSON());
+    }
+  }
+
+  /**
+   * GET /v1/score.feed/<token> (score.play's feed: the track's latest version, ETag its score_id),
+   * /v1/score.feed/<token>/media/<id>.flac, and /v1/music/<name>/zones.json with its zone files.
+   * The token is the credential; the instruments are the engine's content, open to anyone.
+   */
+  async #live(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
+    if (req.method !== 'GET' && req.method !== 'HEAD') return refuse(req, res, 'GET');
+    req.resume();
+    const head = req.method === 'HEAD';
+    const rt = this.#runtime;
+    const parts = url.pathname.split('/').slice(2).map(decodeURIComponent);
+    try {
+      if (parts[0] === 'score.feed' && parts.length === 2) {
+        const etag = req.headers['if-none-match'];
+        const answer = await liveFeed(
+          rt,
+          parts[1] as string,
+          typeof etag === 'string' ? etag : undefined,
+        );
+        const headers = { ...CORS, etag: answer.etag, 'cache-control': 'no-cache' };
+        if (answer.status === 304) {
+          res.writeHead(304, headers).end();
+          return;
+        }
+        res.writeHead(200, { ...headers, 'content-type': 'application/json' });
+        res.end(head ? undefined : JSON.stringify(answer.body));
+        return;
+      }
+      const media =
+        parts[0] === 'score.feed' &&
+        parts[2] === 'media' &&
+        /^(m_[0-9a-z]{26})\.flac$/.exec(parts[3] ?? '');
+      if (media && parts.length === 4) {
+        const stream = await liveMedia(rt, parts[1] as string, media[1] as string);
+        res.writeHead(200, {
+          ...CORS,
+          'content-type': 'audio/flac',
+          'cache-control': 'private, max-age=3600',
+        });
+        if (head) {
+          stream.destroy();
+          res.end();
+          return;
+        }
+        res.on('close', () => stream.destroy());
+        stream.pipe(res);
+        return;
+      }
+      if (parts[0] === 'music' && parts.length === 3 && parts[2] === 'zones.json') {
+        const zones = await liveZones(rt, parts[1] as string);
+        res.writeHead(200, {
+          ...CORS,
+          'content-type': 'application/json',
+          'cache-control': 'public, max-age=300',
+        });
+        res.end(head ? undefined : JSON.stringify(zones));
+        return;
+      }
+      if (parts[0] === 'music' && parts.length === 4) {
+        const bytes = await liveZoneFile(
+          parts[1] as string,
+          parts[2] as string,
+          parts[3] as string,
+        );
+        res.writeHead(200, {
+          ...CORS,
+          'content-type': 'audio/flac',
+          'content-length': String(bytes.length),
+          'cache-control': 'public, max-age=31536000, immutable',
+        });
+        res.end(head ? undefined : bytes);
+        return;
+      }
+      send(res, 404, { code: 'not_found', message: `Nothing at ${url.pathname}` });
+    } catch (error) {
+      if (!(error instanceof CfError)) {
+        process.stderr.write(`rest: ${url.pathname}: ${(error as Error).stack ?? error}\n`);
+      }
+      const e =
+        error instanceof CfError
+          ? error
+          : new CfError('engine_error', (error as Error).message ?? String(error));
+      if (!res.headersSent) send(res, STATUS[e.code] ?? 500, e.toJSON());
+      else res.destroy();
     }
   }
 

@@ -1,3 +1,5 @@
+// SPDX-License-Identifier: AGPL-3.0-only OR MIT
+// Copyright (c) 2026 Ken Wiltshire
 // Sound sources for cf-music: the synth, the sampler (user media, named instruments and drum
 // kits) and audio clips. Each instrument plays every note of its part, from the note list, at
 // the note's exact pitch (decimals included) and sample.
