@@ -21,6 +21,17 @@ const config: NextConfig = {
         destination: '/walkthroughs/cut-pauses-and-restarts',
         permanent: true,
       },
+      // The science explainer became a showcase: its demo and skill moved.
+      {
+        source: '/demos/make-a-science-explainer-video',
+        destination: '/demos/make-a-showcase-video-from-real-footage',
+        permanent: true,
+      },
+      {
+        source: '/skills/make-a-science-explainer',
+        destination: '/skills/make-a-showcase',
+        permanent: true,
+      },
       // Syncing to music is shown by its demo, not a page of its own.
       {
         source: '/guides/sync-video-to-music',
