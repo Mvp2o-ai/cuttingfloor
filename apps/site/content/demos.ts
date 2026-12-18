@@ -2506,7 +2506,7 @@ const ROMAN: Demo = {
     'Pulled only the stretches it needed and brought them in, each with its credit on screen.',
     'Wrote the script onto what it found: the countdown to the first image, how the telescope got there, what each picture shows, and what comes next.',
     'Let the real voices through: the NASA administrator’s countdown and his lines, the launch call, and the team at the briefing.',
-    'Had a natural-sounding narrator read it, picked from four voices side by side.',
+    'Had a natural-sounding narrator read it, picked from eight voices side by side.',
     'Laid labels over the footage, each on the word that says it: 1.3 billion pixels, 9 hours against more than a month, 300 million stars, a box on one galaxy in Abell 3128.',
     'Pushed in past titles and timers burned into NASA’s broadcast and films, and checked every label on its shot.',
     'Scored it with the sounds of space: a low drone, signal blips on the big moments and the real roar of the launch.',
@@ -2539,7 +2539,7 @@ const ROMAN: Demo = {
       prompt:
         'NASA just showed the first pictures from its new Roman telescope. Make me a 3-minute YouTube video about it. Use the real footage, there’s plenty out there, and make it feel like an event.',
       reply:
-        'I’ll find the footage first: the live reveal, the launch and the films of each image. Then I’ll write the story onto it. Pick a narrator from these four while I dig.',
+        'I’ll find the footage first: the live reveal, the launch and the films of each image. Then I’ll write the story onto it. Pick a narrator from these voices while I dig.',
       calls: [
         { fn: 'skills.get', note: 'make a showcase' },
         { fn: 'skills.get', note: 'footage research' },
