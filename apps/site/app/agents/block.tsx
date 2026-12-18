@@ -17,7 +17,7 @@ import { SendToSelf } from './send.tsx';
 const ORDER = ['kazi', 'chatgpt', 'claude'] as const;
 
 const ES_HOW: Record<string, string> = {
-  kazi: 'En Kazi (app.apifunnel.ai), abre Servers y agrega tu propio servidor. Pega la dirección, elige Connect e inicia sesión. O pídeselo a Kazi.',
+  kazi: 'cuttingfloor ya viene integrado en Kazi: no hay nada que conectar. Abre Kazi (app.apifunnel.ai) y pide la edición. La dirección del servidor es solo para otras apps, como ChatGPT y Claude.',
   claude:
     'En Customize → Connectors, haz clic en + y luego en Add custom connector. Pega la dirección e inicia sesión.',
   chatgpt:

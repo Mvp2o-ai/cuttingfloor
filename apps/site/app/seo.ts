@@ -25,7 +25,7 @@ export const DESCRIPTION = `The video editing MCP server for Kazi, ChatGPT, Clau
 export const FAQS = [
   {
     q: 'What is a video editing MCP server?',
-    a: `MCP (Model Context Protocol) is how AI apps such as Kazi, ChatGPT and Claude connect to outside tools. cuttingfloor is an MCP server: add its address (${MCP_ADDRESS}) to your AI app as a connector, sign in, and the AI can cut, caption, mix and export your video with ${TOOL_COUNT} editing tools.`,
+    a: `MCP (Model Context Protocol) is how AI apps such as Kazi, ChatGPT and Claude connect to outside tools. cuttingfloor is an MCP server: add its address (${MCP_ADDRESS}) to your AI app as a connector, sign in, and the AI can cut, caption, mix and export your video with ${TOOL_COUNT} editing tools. Kazi has it built in, so there is nothing to add there.`,
   },
   {
     q: 'Can I try AI video editing without signing up?',
@@ -45,7 +45,7 @@ export const FAQS = [
   },
   {
     q: 'How do I add a video editing MCP server to Cursor?',
-    a: `Add cuttingfloor to ~/.cursor/mcp.json with the address ${MCP_ADDRESS}. Cursor opens the sign-in the first time a tool runs. The same address works in Claude, VS Code, Kazi and any client that takes remote MCP servers.`,
+    a: `Add cuttingfloor to ~/.cursor/mcp.json with the address ${MCP_ADDRESS}. Cursor opens the sign-in the first time a tool runs. The same address works in Claude, VS Code and any client that takes remote MCP servers. Kazi has cuttingfloor built in and needs no address.`,
   },
   {
     q: 'What is agentic video editing?',
