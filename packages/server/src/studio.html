@@ -110,7 +110,7 @@
   const S = {
     feedUrl: null, etag: null, feed: null, expired: false, playing: false,
     ctx: null, node: null, engine: null, revision: 0, playingRev: 0, position: 0,
-    instruments: new Map(), media: new Map(), pollTimer: 0, backoff: 1000, busy: new Set(), peak: -Infinity,
+    instruments: new Map(), media: new Map(), pollTimer: 0, backoff: 1000, busy: new Set(), peak: -Infinity, placed: false,
   };
 
   function say(text, kind) {
@@ -393,8 +393,9 @@
       showPosition();
       return;
     }
-    // The gesture: the host's display mode and the audio both need it.
-    setMode('fullscreen');
+    // The gesture: the host's display mode and the audio both need it. Once the user has placed
+    // the player themselves (the pin button), Play leaves it where they put it.
+    if (!S.placed) setMode('fullscreen');
     try {
       if (!S.node) await loadEngine();
       await S.ctx.resume();
@@ -421,7 +422,10 @@
   }
 
   $('#play').addEventListener('click', play);
-  $('#pin').addEventListener('click', () => setMode(host.mode === 'fullscreen' ? 'inline' : 'fullscreen'));
+  $('#pin').addEventListener('click', () => {
+    S.placed = true;
+    setMode(host.mode === 'fullscreen' ? 'inline' : 'fullscreen');
+  });
   // Polling slows while nobody is looking and nothing is playing.
   document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
 
