@@ -1,5 +1,5 @@
 {
-  "about": "The named instruments and drum kits of the music engine. tools/music/content/build_content.py renders them at image build into /usr/share/cuttingfloor/music (one folder each: zones.json and FLAC files), and fails the build if a listed kit pitch comes out silent. packages/schema/src/device-catalog.ts reads this file for the device catalog; peak_db is the level each one's loudest note is recorded at. Sources: MuseScore General SF2 0.2.1 (MIT; its piano Public Domain, its strings and drumline samples CC0), via Debian trixie's musescore-general-soundfont-lossless 0.2.1-1, rendered by FluidSynth; kit_909 is synthesised by the build script itself; kit_lofi is kit_acoustic through the script's lo-fi chain; pluck and sub_bass are presets of the engine's own synth.",
+  "about": "The named instruments and drum kits of the music engine. tools/music/content/build_content.py renders them at image build into /usr/share/cuttingfloor/music (one folder each: zones.json and FLAC files), and fails the build if a listed kit pitch comes out silent. packages/schema/src/device-catalog.ts reads this file for the device catalog; peak_db is the level each one's loudest note is recorded at. Sources: MuseScore General SF2 0.2.1 (MIT; its piano Public Domain, its strings and drumline samples CC0), via Debian trixie's musescore-general-soundfont-lossless 0.2.1-1, rendered by FluidSynth; kit_909 is synthesised by the build script itself; kit_lofi is kit_acoustic through the script's lo-fi chain; pluck and sub_bass are presets of the engine's own synth. Instruments and kits with an sfz source are recorded multisamples read from the SFZ libraries in sfz_libraries (each pinned by the Dockerfile at a release's SHA-256 or a commit): their key ranges, velocity layers, tuning and levels come from the library played with its controllers at their defaults, first round robin only; each library's licence and credit is listed with it and its licence text ships in the image's music/licences folder.",
   "sample_rate": 48000,
   "peak_db": -12,
   "soundfont": {
@@ -318,6 +318,74 @@
       "max_seconds": 6,
       "attack_ms": 0,
       "release_ms": 400
+    },
+    "concert_grand": {
+      "description": "Concert grand piano, recorded: a Yamaha C5 at 16 velocity layers (Salamander Grand Piano by Alexander Holm, CC BY 3.0)",
+      "sfz": {
+        "library": "salamander-grand-piano",
+        "file": "Salamander Grand Piano V3.sfz"
+      },
+      "low": 21,
+      "high": 108,
+      "sustain": false,
+      "max_seconds": 10,
+      "attack_ms": 0,
+      "release_ms": 250
+    },
+    "rhodes": {
+      "description": "Rhodes electric piano, recorded: a 1977 Mark I Stage 73 at 5 velocity layers, with a light stereo chorus (jRhodes3d by Jeff Learman, CC BY 4.0)",
+      "sfz": {
+        "library": "jrhodes3d",
+        "file": "jRhodes3d-st-no-xfade.sfz"
+      },
+      "low": 21,
+      "high": 108,
+      "sustain": false,
+      "max_seconds": 8,
+      "attack_ms": 0,
+      "release_ms": 200
+    },
+    "wurlitzer": {
+      "description": "Wurlitzer electric piano, recorded: an EP200 at 4 velocity layers (Greg Sullivan, CC BY 3.0)",
+      "sfz": {
+        "library": "e-pianos",
+        "file": "Wurlitzer EP200/Wurlitzer EP200.sfz"
+      },
+      "low": 33,
+      "high": 96,
+      "sustain": false,
+      "max_seconds": 7,
+      "attack_ms": 0,
+      "release_ms": 200
+    },
+    "hollowbody_guitar": {
+      "description": "Clean hollow-body electric guitar, recorded: a Gretsch Anniversary, every note at 3 velocity layers (Karoryfer Black And Green Guitars, CC0)",
+      "sfz": {
+        "library": "black-and-green-guitars",
+        "file": "Programs/04-green_twang.sfz"
+      },
+      "low": 40,
+      "high": 86,
+      "sustain": false,
+      "max_seconds": 6,
+      "attack_ms": 0,
+      "release_ms": 150
+    },
+    "jazz_guitar": {
+      "description": "Archtop jazz guitar, recorded through its pickup at 4 velocity layers (Karoryfer Shinyguitar, CC0)",
+      "sfz": {
+        "library": "shinyguitar",
+        "file": "Programs/main.sfz",
+        "defines": {
+          "$sample_dir": "../Samples"
+        }
+      },
+      "low": 40,
+      "high": 86,
+      "sustain": false,
+      "max_seconds": 6,
+      "attack_ms": 0,
+      "release_ms": 150
     }
   },
   "kits": {
@@ -364,6 +432,18 @@
         35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57,
         58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80,
         81
+      ]
+    },
+    "kit_studio": {
+      "description": "Recorded acoustic drum kit, close and overhead mics, up to 32 velocity layers a drum (Virtuosity Drums by Versilian Studios and Karoryfer Samples, CC0)",
+      "sfz": {
+        "library": "virtuosity-drums",
+        "file": "Programs/01-basic-kit.sfz"
+      },
+      "max_seconds": 5,
+      "pitches": [
+        35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 53, 54, 55, 56, 57, 58,
+        59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81
       ]
     }
   },
@@ -416,5 +496,49 @@
     "80": "muted triangle",
     "81": "open triangle"
   },
-  "choke_groups": [[42, 44, 46]]
+  "choke_groups": [[42, 44, 46]],
+  "sfz_libraries": {
+    "salamander-grand-piano": {
+      "dir": "/src/sfz/salamander-grand-piano",
+      "name": "Salamander Grand Piano V3 (SFZ by kinwie)",
+      "by": "Alexander Holm; retuned by Markus Fiedler",
+      "source": "https://github.com/sfzinstruments/SalamanderGrandPiano",
+      "licence": "CC BY 3.0"
+    },
+    "jrhodes3d": {
+      "dir": "/src/sfz/jrhodes3d",
+      "name": "jRhodes3d",
+      "by": "Jeff Learman",
+      "source": "https://github.com/sfzinstruments/jlearman.jRhodes3d",
+      "licence": "CC BY 4.0 (samples), CC0 (mappings)"
+    },
+    "e-pianos": {
+      "dir": "/src/sfz/e-pianos",
+      "name": "E-Pianos (SFZ by kinwie)",
+      "by": "Greg Sullivan",
+      "source": "https://github.com/sfzinstruments/GregSullivan.E-Pianos",
+      "licence": "CC BY 3.0"
+    },
+    "black-and-green-guitars": {
+      "dir": "/src/sfz/black-and-green-guitars",
+      "name": "Black And Green Guitars 1.000",
+      "by": "Karoryfer Samples; recorded by Brian Wood",
+      "source": "https://github.com/sfzinstruments/karoryfer.black-and-green-guitars",
+      "licence": "CC0 1.0"
+    },
+    "shinyguitar": {
+      "dir": "/src/sfz/shinyguitar",
+      "name": "Shinyguitar 1.002",
+      "by": "Karoryfer Samples; played and mapped by D. Smolken",
+      "source": "https://github.com/sfzinstruments/karoryfer.shinyguitar",
+      "licence": "CC0 1.0"
+    },
+    "virtuosity-drums": {
+      "dir": "/src/sfz/virtuosity-drums",
+      "name": "Virtuosity Drums 0.925",
+      "by": "Versilian Studios and Karoryfer Samples",
+      "source": "https://github.com/sfzinstruments/virtuosity_drums",
+      "licence": "CC0 1.0"
+    }
+  }
 }

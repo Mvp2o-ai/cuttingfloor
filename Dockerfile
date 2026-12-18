@@ -108,19 +108,55 @@ RUN cmake -S /src/cf-music -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTE_RO
 # rendered into multisample sets by tools/music/content/build_content.py: FluidSynth plays the
 # MuseScore General SoundFont (MIT; its piano Public Domain, strings and drumline CC0; Debian's
 # lossless package, pinned by version and the file's SHA-256), kit_909 is synthesised by the
-# script, kit_lofi is the acoustic kit through its lo-fi chain. FLAC files are the same on every
+# script, kit_lofi is the acoustic kit through its lo-fi chain. The recorded instruments and kit
+# (an `sfz` source) are read from SFZ libraries in /src/sfz, each pinned here by a release's
+# SHA-256 or a git commit, under CC0, CC BY 3.0 or CC BY 4.0 (credits in device-content.json's
+# sfz_libraries; licence texts copied to /music/licences). FLAC files are the same on every
 # architecture, so this runs on the build machine's own.
 FROM --platform=$BUILDPLATFORM node:24-trixie-slim@sha256:7f486cabe892bff8fef04c0f7da8dba84a560be3e4e2740b7a86afc57ebec315 AS music-content
 ARG MUSESCORE_SF_VERSION=0.2.1-1
 RUN apt-get update \
  && apt-get install -y --no-install-recommends fluidsynth \
       "musescore-general-soundfont-lossless=$MUSESCORE_SF_VERSION" python3 python3-numpy python3-scipy flac \
+      ca-certificates curl git unzip \
  && rm -rf /var/lib/apt/lists/*
+ARG SALAMANDER_COMMIT=3382bf9496bba2486f5ab0de55a264d1dfc38404
+ARG JRHODES3D_COMMIT=4508215a0ec6613a2af19d6f4dc7b329e0e7bba0
+ARG EPIANOS_COMMIT=8c3e581acda3594b553948ff0222d4f84a698376
+ARG BLACK_AND_GREEN_SHA256=ba95221d32fb6386c5d0a0799b93904fd55520aca017c5f121da290075c140c0
+ARG SHINYGUITAR_SHA256=23cf4030cbf9ce9e2c84d7cbb1c022fbca124bfff0ad118a14eda7cf6c921d7b
+ARG VIRTUOSITY_SHA256=c6c5d0fe11a394e94be3146a950c3377ec102cb57d189d5a23cec26183d1963a
+RUN fetch() { \
+      git init -q "$1" && git -C "$1" remote add origin "$2" \
+      && for i in 1 2 3; do git -C "$1" fetch -q --depth 1 origin "$3" && break; sleep 10; done \
+      && git -C "$1" checkout -q FETCH_HEAD && test "$(git -C "$1" rev-parse HEAD)" = "$3" \
+      && rm -rf "$1/.git"; \
+    } \
+ && release() { \
+      curl -fsSL --retry 5 -o /tmp/lib.zip "$2" \
+      && echo "$3  /tmp/lib.zip" | sha256sum -c - \
+      && mkdir -p "$1" && unzip -q /tmp/lib.zip -d "$1" && rm /tmp/lib.zip; \
+    } \
+ && mkdir -p /src/sfz && cd /src/sfz \
+ && fetch salamander-grand-piano https://github.com/sfzinstruments/SalamanderGrandPiano.git "$SALAMANDER_COMMIT" \
+ && fetch jrhodes3d https://github.com/sfzinstruments/jlearman.jRhodes3d.git "$JRHODES3D_COMMIT" \
+ && fetch e-pianos https://github.com/sfzinstruments/GregSullivan.E-Pianos.git "$EPIANOS_COMMIT" \
+ && release black-and-green-guitars https://github.com/sfzinstruments/karoryfer.black-and-green-guitars/releases/download/v1.000/Karoryfer_Black_And_Green_Guitars_1000.zip "$BLACK_AND_GREEN_SHA256" \
+ && release shinyguitar-release https://github.com/sfzinstruments/karoryfer.shinyguitar/releases/download/v1.002/Karoryfer.Shinyguitar.v1.002.zip "$SHINYGUITAR_SHA256" \
+ && mv shinyguitar-release/Shinyguitar shinyguitar && rmdir shinyguitar-release \
+ && release virtuosity-drums https://github.com/sfzinstruments/virtuosity_drums/releases/download/v0.925/Virtuosity_Drums_v0.925.zip "$VIRTUOSITY_SHA256" \
+ && du -sh /src/sfz/*
 COPY packages/schema/src/device-content.json /src/music-content.json
 COPY tools/music/content/build_content.py /src/build_content.py
 RUN cd /tmp && python3 -I /src/build_content.py /src/music-content.json /music \
  && mkdir -p /music/licences \
  && cp /usr/share/doc/musescore-general-soundfont-lossless/copyright /music/licences/musescore-general-soundfont-copyright.txt \
+ && cp /src/sfz/salamander-grand-piano/LICENSE /music/licences/salamander-grand-piano-LICENSE.txt \
+ && cp /src/sfz/jrhodes3d/LICENSE /music/licences/jrhodes3d-LICENSE.txt \
+ && cp /src/sfz/e-pianos/LICENSE /music/licences/greg-sullivan-e-pianos-LICENSE.txt \
+ && cp /src/sfz/black-and-green-guitars/LICENSE /music/licences/karoryfer-black-and-green-guitars-LICENSE.txt \
+ && cp /src/sfz/shinyguitar/LICENSE /music/licences/karoryfer-shinyguitar-LICENSE.txt \
+ && cp /src/sfz/virtuosity-drums/LICENSE /music/licences/virtuosity-drums-LICENSE.txt \
  && du -sh /music
 
 # cf-live (tools/music/live): the live score player's core, C++ on cf-music's own DSP (no

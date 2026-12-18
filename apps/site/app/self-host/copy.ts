@@ -125,7 +125,7 @@ export const AGPL = [
 
 /** Third-party software and sounds whose licences ask for credit, as the image ships them. */
 export const CREDITS =
-  'Music is made with Tracktion Engine (GPL-3.0) on JUCE (AGPL-3.0), with Signalsmith Stretch and Signalsmith Linear (both MIT). Its instruments come from the MuseScore General SoundFont 0.2.1 (MIT; its piano Public Domain, its strings and drumline samples CC0), played by FluidSynth. The image includes their licence texts.';
+  'Music is made with Tracktion Engine (GPL-3.0) on JUCE (AGPL-3.0), with Signalsmith Stretch and Signalsmith Linear (both MIT). Its instruments come from the MuseScore General SoundFont 0.2.1 (MIT; its piano Public Domain, its strings and drumline samples CC0), played by FluidSynth, and from recorded SFZ libraries: Salamander Grand Piano by Alexander Holm (CC BY 3.0), jRhodes3d by Jeff Learman (CC BY 4.0), Greg Sullivan’s Wurlitzer EP200 (CC BY 3.0), and Karoryfer Samples’ Black And Green Guitars, Shinyguitar and Virtuosity Drums (CC0). The image includes their licence texts.';
 
 export const REQUIREMENTS = [
   'Docker (Docker Desktop, or Docker Engine on Linux). It’s the only thing you install: the editing engines and models are inside the image.',

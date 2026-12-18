@@ -9,7 +9,8 @@ FLAC per zone. Decaying sounds run until they fall 70 dB under their peak (at mo
 `max_seconds`); sustained sounds are held and get a loop with a baked crossfade, so the engine's
 sampler can hold them for any length. Drum kits render every pitch in their `pitches` list and
 fail the build if one comes out silent. kit_909 is synthesised here; kit_lofi is kit_acoustic
-through a lo-fi chain. Each folder gets zones.json, which cf-music reads.
+through a lo-fi chain. An instrument or kit with an `sfz` source is read from a recorded SFZ
+library instead (see sfz_zones). Each folder gets zones.json, which cf-music reads.
 
 --probe-kits prints which GM drum pitches (35-81) each SoundFont kit sounds, for filling in
 `pitches`.
@@ -17,16 +18,20 @@ through a lo-fi chain. Each folder gets zones.json, which cf-music reads.
 Runs at image build on the build machine's own architecture; nothing here runs at render time.
 """
 import hashlib
+import io
 import json
 import math
 import os
+import re
 import struct
 import subprocess
 import sys
 import tempfile
+from fractions import Fraction
 
 import numpy as np
-from scipy.signal import lfilter
+from scipy.io import wavfile
+from scipy.signal import lfilter, resample_poly
 
 SR = 48000
 GAP_SECONDS = 0.5
@@ -187,7 +192,7 @@ def save(out_dir, name, zones, extra):
     os.makedirs(folder, exist_ok=True)
     listed = []
     for z in zones:
-        file = f"{z['root']:03d}-{z['vel']:03d}.flac"
+        file = z.get("file") or f"{z['root']:03d}-{z['vel']:03d}.flac"
         channels = write_flac(os.path.join(folder, file), z["audio"])
         entry = {k: z[k] for k in ("root", "lo", "hi", "vel", "vlo", "vhi")}
         entry.update(file=file, channels=channels, frames=len(z["audio"]))
@@ -373,6 +378,331 @@ def lofi(x):
     return lfilter([1 - a], [1, -a], y, axis=0)
 
 
+# SFZ libraries: recorded multisamples ---------------------------------------------------------
+#
+# An instrument or kit with an `sfz` source is read from a pinned SFZ library (the Dockerfile
+# fetches it). The library is played as a sampler would play it with its controllers at their
+# defaults: for every key range and velocity band where the same regions sound, those regions'
+# samples are mixed (each with its volume, pan, tune and velocity curve) into one zone. Round
+# robins and random alternates keep their first take, release-triggered regions are left out.
+
+NOTE_NAMES = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11}
+
+
+def sfz_key(value):
+    """A MIDI key from a number or a note name (C4 = 60)."""
+    v = str(value).strip()
+    if v.lstrip("-").isdigit():
+        return int(v)
+    m = re.fullmatch(r"([a-gA-G])([#b]?)(-?\d+)", v)
+    if not m:
+        sys.exit(f"not a key: {value}")
+    shift = {"#": 1, "b": -1, "": 0}[m.group(2)]
+    return NOTE_NAMES[m.group(1).lower()] + shift + 12 * (int(m.group(3)) + 1)
+
+
+def sfz_text(path, defines, root=None):
+    """The file's text with comments removed, #include files (relative to the main file's
+    folder, `root`) inlined where they stand and each #define name replaced by the value it has
+    at that point."""
+    root = root or os.path.dirname(path)
+    text = open(path, encoding="utf-8", errors="replace").read()
+    text = re.sub(r"/\*.*?\*/", " ", text, flags=re.S)
+    out = []
+    for line in text.splitlines():
+        line = line.split("//")[0]
+        m = re.match(r"\s*#define\s+(\$\w+)\s+(\S+)", line)
+        if m:
+            defines[m.group(1)] = m.group(2)
+            continue
+        # Includes can sit mid-line ("<group> #include "a.txt" lovel=1"): expand in order, so a
+        # define made in an include holds for the rest of the line.
+        parts = re.split(r'#include\s+"([^"]+)"', line)
+        for i, part in enumerate(parts):
+            if i % 2:
+                out.append(sfz_text(os.path.join(root, part.replace("\\", "/")), defines, root))
+            else:
+                for name in sorted(defines, key=len, reverse=True):
+                    part = part.replace(name, defines[name])
+                out.append(part)
+    return "\n".join(out)
+
+
+def sfz_regions(path, defines=None):
+    """Every <region> with the opcodes it inherits (control, global, master, group), and the
+    control's default controller values."""
+    text = sfz_text(path, dict(defines or {}))
+    marks = list(re.finditer(r"<(\w+)>|([A-Za-z0-9_$]+)=", text))
+    order = ["global", "master", "group"]
+    # A region inherits the levels as they stood where it was declared: replay in order.
+    regions, current = [], None
+    levels = {"control": {}, "global": {}, "master": {}, "group": {}}
+    for i, m in enumerate(marks):
+        if m.group(1):
+            header = m.group(1)
+            if header in levels:
+                for h in order[order.index(header):] if header in order else []:
+                    levels[h] = {}
+                current = levels[header]
+            elif header == "region":
+                current = dict(levels["global"])
+                current.update(levels["master"])
+                current.update(levels["group"])
+                regions.append(current)
+            else:
+                current = None
+            continue
+        end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
+        value = text[m.end():end].strip()
+        if m.group(2) != "sample":
+            value = value.split()[0] if value.split() else ""
+        if current is not None:
+            current[m.group(2)] = value
+    control = levels["control"]
+    cc = {}
+    for k, v in control.items():
+        if k.startswith("set_cc"):
+            cc[int(k[6:])] = float(v)
+        elif k.startswith("set_hdcc"):
+            cc[int(k[8:])] = float(v) * 127
+    base = os.path.join(os.path.dirname(path), control.get("default_path", "").replace("\\", "/"))
+    for r in regions:
+        r["_path"] = os.path.normpath(os.path.join(base, r.get("sample", "").replace("\\", "/")))
+    return regions, cc
+
+
+def sfz_plays(r, cc, keyswitch):
+    """Whether a region sounds on a note-on with the controllers at their defaults."""
+    if r.get("trigger", "attack") not in ("attack", "first"):
+        return False
+    if "sample" not in r or r["sample"].startswith("*"):
+        return False
+    if int(r.get("seq_position", 1)) != 1:
+        return False
+    if float(r.get("lorand", 0)) > 0:
+        return False
+    if int(r.get("lochan", 1)) > 1:
+        return False
+    if any(k.startswith(("on_locc", "on_hicc")) for k in r):
+        return False
+    if "sw_last" in r:
+        chosen = keyswitch if keyswitch is not None else sfz_key(r.get("sw_default", r["sw_last"]))
+        if sfz_key(r["sw_last"]) != chosen:
+            return False
+    for k, v in r.items():
+        m = re.fullmatch(r"(lo|hi)cc(\d+)", k)
+        if m:
+            value = cc.get(int(m.group(2)), 0)
+            if (m.group(1) == "lo" and value < float(v)) or (m.group(1) == "hi" and value > float(v)):
+                return False
+    return True
+
+
+def sfz_range(r, lo_key, hi_key, default_lo, default_hi):
+    if lo_key == "lokey" and "key" in r:
+        k = sfz_key(r["key"])
+        return k, k
+    return (sfz_key(r[lo_key]) if lo_key in r else default_lo,
+            sfz_key(r[hi_key]) if hi_key in r else default_hi)
+
+
+def xfade(value, lo, hi, fading_in):
+    """SFZ crossfade gain (power curve) at value for a fade between lo and hi."""
+    if hi <= lo:
+        return 1.0 if (value >= hi if fading_in else value <= lo) else 0.0
+    t = min(1.0, max(0.0, (value - lo) / (hi - lo)))
+    return math.sqrt(t if fading_in else 1 - t)
+
+
+def cc_curve(r, opcode, n, value):
+    """A controller's value (0-127) through the opcode's curve (SFZ's built-in curves 0-6) as 0-1
+    or -1-1."""
+    x = value / 127
+    shape = int(r.get(f"{opcode}_curvecc{n}", 0))
+    return {0: x, 1: 2 * x - 1, 2: 1 - x, 3: 1 - 2 * x, 4: x * x, 5: math.sqrt(x),
+            6: math.sqrt(1 - x)}.get(shape, x)
+
+
+def sfz_gain(r, vel, cc):
+    """A region's amplitude at a velocity: volume, amplitude, velocity tracking and curve,
+    velocity and controller crossfades."""
+    cc = {**cc, 131: vel}
+    db = float(r.get("volume", 0))
+    for k, v in r.items():
+        m = re.fullmatch(r"(volume|gain)_?(?:on)?cc(\d+)", k)
+        if m:
+            db += float(v) * cc_curve(r, m.group(1), m.group(2), cc.get(int(m.group(2)), 0))
+    g = 10 ** (db / 20) * float(r.get("amplitude", 100)) / 100
+    for k, v in r.items():
+        m = re.fullmatch(r"amplitude_?(?:on)?cc(\d+)", k)
+        if m:
+            g *= float(v) / 100 * cc_curve(r, "amplitude", m.group(1), cc.get(int(m.group(1)), 0))
+    track = float(r.get("amp_veltrack", 100))
+    for k, v in r.items():
+        m = re.fullmatch(r"amp_veltrack_?(?:on)?cc(\d+)", k)
+        if m:
+            track += float(v) * cc_curve(r, "amp_veltrack", m.group(1), cc.get(int(m.group(1)), 0))
+    points = sorted((int(k[13:]), float(v)) for k, v in r.items() if re.fullmatch(r"amp_velcurve_\d+", k))
+    if points:
+        xs = [0] + [p for p, _ in points] + ([127] if points[-1][0] != 127 else [])
+        ys = [0.0] + [a for _, a in points] + ([1.0] if points[-1][0] != 127 else [])
+        curve = float(np.interp(vel, xs, ys))
+    else:
+        curve = (vel / 127) ** 2
+    g *= 1 - track / 100 + track / 100 * curve if track >= 0 else 1 + track / 100 * (1 - curve)
+    if "xfin_lovel" in r or "xfin_hivel" in r:
+        g *= xfade(vel, float(r.get("xfin_lovel", 0)), float(r.get("xfin_hivel", 0)), True)
+    if "xfout_lovel" in r or "xfout_hivel" in r:
+        g *= xfade(vel, float(r.get("xfout_lovel", 127)), float(r.get("xfout_hivel", 127)), False)
+    for k, v in r.items():
+        m = re.fullmatch(r"xf(in|out)_locc(\d+)", k)
+        if m:
+            n = m.group(2)
+            hi = float(r.get(f"xf{m.group(1)}_hicc{n}", 127))
+            g *= xfade(cc.get(int(n), 0), float(v), hi, m.group(1) == "in")
+    return g
+
+
+_SAMPLES = {}
+
+
+def read_sample(path):
+    """A WAV or FLAC as float64 [n, 2] and its rate."""
+    if path not in _SAMPLES:
+        if path.lower().endswith(".flac"):
+            wav = subprocess.run(["flac", "-d", "-s", "-c", path], check=True, capture_output=True).stdout
+            rate, data = wavfile.read(io.BytesIO(wav))
+        else:
+            rate, data = wavfile.read(path)
+        if data.dtype.kind == "i":
+            data = data.astype(np.float64) / float(2 ** (8 * data.dtype.itemsize - 1))
+        elif data.dtype == np.uint8:
+            data = (data.astype(np.float64) - 128) / 128
+        else:
+            data = data.astype(np.float64)
+        if data.ndim == 1:
+            data = np.stack([data, data], axis=1)
+        _SAMPLES.clear() if len(_SAMPLES) > 64 else None
+        _SAMPLES[path] = (data[:, :2], rate)
+    return _SAMPLES[path]
+
+
+def sfz_voice(r, root, vel, cc):
+    """A region's sample as heard when a note plays it, at 48 kHz, pitched so that `root` plays
+    it at the region's own pitch (tune and transpose applied), with its gain and pan."""
+    cc = {**cc, 131: vel}  # SFZ's extended controller 131: the note's velocity
+    data, rate = read_sample(r["_path"])
+    start = int(r.get("offset", 0))
+    end = int(r["end"]) + 1 if "end" in r else len(data)
+    x = data[start:end]
+    keycenter = sfz_key(r.get("pitch_keycenter", r.get("key", "60")))
+    track = float(r.get("pitch_keytrack", 100)) / 100
+    cents = (root - keycenter) * 100 * track + float(r.get("transpose", 0)) * 100 + float(r.get("tune", 0))
+    # Played back at 48 kHz, `ratio` input frames per output frame.
+    ratio = Fraction(2 ** (cents / 1200) * rate / SR).limit_denominator(1000)
+    if ratio != 1:
+        x = resample_poly(x, ratio.denominator, ratio.numerator, axis=0)
+    pan = float(r.get("pan", 0))
+    for k, v in r.items():
+        m = re.fullmatch(r"pan_?(?:on)?cc(\d+)", k)
+        if m:
+            pan += float(v) * cc_curve(r, "pan", m.group(1), cc.get(int(m.group(1)), 0))
+    pan = max(-100.0, min(100.0, pan)) / 100
+    if pan:
+        angle = (pan + 1) * math.pi / 4
+        x = x * np.array([math.cos(angle), math.sin(angle)]) * math.sqrt(2)
+    if r.get("fil_type", "lpf_2p") in ("lpf_1p", "lpf_2p") and "cutoff" in r:
+        # The low-pass a region's tone controls set, at their defaults (cc 131 is the velocity).
+        cents = sum(float(v) * cc_curve(r, "cutoff", m.group(1), vel if m.group(1) == "131"
+                                        else cc.get(int(m.group(1)), 0))
+                    for k, v in r.items() for m in [re.fullmatch(r"cutoff_?(?:on)?cc(\d+)", k)] if m)
+        hz = float(r["cutoff"]) * 2 ** (cents / 1200)
+        if hz < SR * 0.45:
+            if r.get("fil_type", "lpf_2p") == "lpf_1p":
+                a = math.exp(-2 * math.pi * hz / SR)
+                x = lfilter([1 - a], [1, -a], x, axis=0)
+            else:
+                x = np.stack([biquad(x[:, c], "lp", hz, 0.7071) for c in range(2)], axis=1)
+    return x * sfz_gain(r, vel, cc)
+
+
+def sfz_zones(spec, library_dir, kit):
+    """Zones for an instrument (key ranges) or a kit (one key per pitch, by `keys`)."""
+    src = spec["sfz"]
+    regions, cc = sfz_regions(os.path.join(library_dir, src["file"]), src.get("defines", {}))
+    cc.update({int(k): float(v) for k, v in src.get("cc", {}).items()})
+    keyswitch = sfz_key(str(src["keyswitch"])) if "keyswitch" in src else None
+    playing = [r for r in regions if sfz_plays(r, cc, keyswitch)]
+    for r in playing:
+        r["_keys"] = sfz_range(r, "lokey", "hikey", 0, 127)
+        r["_vels"] = sfz_range(r, "lovel", "hivel", 1, 127)
+    def layers(key):
+        """(vlo, vhi, regions) for each velocity band at a key: the bands are the edges of the
+        velocity ranges of the regions on that key."""
+        on_key = [r for r in playing if r["_keys"][0] <= key <= r["_keys"][1]]
+        edges = sorted({1, 128} | {r["_vels"][0] for r in on_key} | {r["_vels"][1] + 1 for r in on_key})
+        out = []
+        for vlo, vnext in zip(edges, edges[1:]):
+            if vlo > 127:
+                break
+            vhi = vnext - 1
+            regs = tuple(i for i, r in enumerate(on_key) if r["_vels"][0] <= vhi <= r["_vels"][1]
+                         and sfz_gain(r, vhi, cc) > 0)
+            regs = tuple(playing.index(on_key[i]) for i in regs)
+            if regs:
+                out.append((vlo, vhi, regs))
+        # Neighbouring bands the same regions play are one band.
+        merged = []
+        for vlo, vhi, regs in out:
+            if merged and merged[-1][2] == regs and merged[-1][1] == vlo - 1:
+                merged[-1] = (merged[-1][0], vhi, regs)
+            else:
+                merged.append((vlo, vhi, regs))
+        # The lowest band reaches down to velocity 1, so no soft note goes unplayed.
+        if merged:
+            merged[0] = (1, merged[0][1], merged[0][2])
+        return merged
+
+    if kit:
+        keys = {int(p): sfz_key(k) for p, k in spec.get("keys", {}).items()}
+        cells = [(p, keys.get(p, p)) for p in spec["pitches"]]
+    else:
+        cells = [(k, k) for k in range(spec["low"], spec["high"] + 1)]
+    # Consecutive keys with the same layers make one key range (instruments only).
+    runs = []
+    for pitch, source in cells:
+        lay = layers(source)
+        if not lay:
+            continue
+        if not kit and runs and runs[-1]["layers"] == lay and runs[-1]["hi"] == pitch - 1:
+            runs[-1]["hi"] = pitch
+        else:
+            runs.append({"lo": pitch, "hi": pitch, "source": source, "layers": lay})
+    zones = []
+    for run in runs:
+        for vlo, vhi, regs in run["layers"]:
+            vel = vhi
+            if kit:
+                root, play_at = run["lo"], run["source"]
+            else:
+                root = play_at = sfz_key(playing[regs[0]].get("pitch_keycenter", run["source"]))
+            parts = [sfz_voice(playing[i], play_at, vel, cc) for i in regs]
+            x = np.zeros((max(len(p) for p in parts), 2))
+            for p in parts:
+                x[:len(p)] += p
+            x = decay_cut(trim_start(x), spec["max_seconds"])
+            if not len(x) or np.max(np.abs(x)) < 1e-6:
+                sys.exit(f"{src['file']}: key {run['source']} at velocity {vel} is silent")
+            zones.append({"root": root, "lo": run["lo"], "hi": run["hi"], "vel": vel, "vlo": vlo,
+                          "vhi": vhi, "audio": x,
+                          "file": f"{run['lo']:03d}-{run['hi']:03d}-{vel:03d}.flac"})
+    if kit:
+        missing = set(spec["pitches"]) - {z["root"] for z in zones}
+        if missing:
+            sys.exit(f"{spec['sfz']['file']}: no region plays pitches {sorted(missing)}")
+    return zones
+
+
 def main():
     content_path, out_dir = sys.argv[1], sys.argv[2]
     content = json.load(open(content_path))
@@ -388,16 +718,24 @@ def main():
         return
     only = os.environ.get("CF_MUSIC_ONLY", "").split(",") if os.environ.get("CF_MUSIC_ONLY") else None
     os.makedirs(out_dir, exist_ok=True)
+    libraries = content.get("sfz_libraries", {})
     for name, spec in content["instruments"].items():
         if "synth" in spec or (only and name not in only):
             continue
-        instrument(sf2, name, spec, out_dir)
+        if "sfz" in spec:
+            zones = sfz_zones(spec, libraries[spec["sfz"]["library"]]["dir"], kit=False)
+            gain = normalise(zones)
+            save(out_dir, name, zones, {"kind": "instrument", "gain_db": round(gain, 3)})
+        else:
+            instrument(sf2, name, spec, out_dir)
     choke = content["choke_groups"]
     rendered = {}
     for name, spec in content["kits"].items():
         if only and name not in only and not (name == "kit_acoustic" and "kit_lofi" in only):
             continue
-        if "source" in spec:
+        if "sfz" in spec:
+            zones = sfz_zones(spec, libraries[spec["sfz"]["library"]]["dir"], kit=True)
+        elif "source" in spec:
             rendered[name] = kit_hits(sf2, spec, spec["pitches"])
             zones = kit_zones(rendered[name], spec)
         elif spec.get("synthesised"):
