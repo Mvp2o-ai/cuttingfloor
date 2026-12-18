@@ -2491,7 +2491,84 @@ const BARK: Demo = {
   ],
 };
 
+// Why the Moon fits the Sun in an eclipse, and when it stops (made from nothing but a question:
+// NASA's own photos and footage, the maths worked in code, a graphic for every number; made for
+// real by cuttingfloor).
+const ECLIPSE: Demo = {
+  id: 'eclipse',
+  slug: 'make-a-science-explainer-video',
+  title: 'Make a science explainer video with the math on screen',
+  description:
+    'A creator asks Kazi for a 2-minute video on why the Moon covers the Sun so exactly in an eclipse, with the math on screen. cuttingfloor works the numbers, writes and voices the script, and builds a graphic for every number over NASA’s own pictures.',
+  steps: [
+    'Followed the science explainer skill.',
+    'Worked the math first: the sizes and distances from NASA, how wide each looks from Earth, and when the Moon drifts too far to cover the Sun.',
+    'Caught its own mistake: its first answer, 435 million years, didn’t match NASA’s, because it used the Moon’s usual closest distance. With the closest it ever gets, the answer came to 617 million, in line with NASA.',
+    'Wrote a 14-line script, one idea per line, with everyday comparisons: your little finger at arm’s length, how fast your fingernails grow.',
+    'Read it in a British voice, with every word timed.',
+    'Brought in NASA’s own photos and footage, each with its credit on screen.',
+    'Built five animated graphics, each number arriving on the word that says it: the angle, the two sizes to scale, the orbit, the laser reflector on the Moon, and the curve that runs out in 600 million years.',
+    'Checked every graphic as it rendered and fixed eight slips, from a label on top of the Sun to a ring of fire shown just before the line says “total”.',
+    'Swapped a stretch of NASA’s clip that had its own title burned in for a clean frame.',
+    'Laid it all on the voice with a whoosh at each new part, no music, loud and clear.',
+  ],
+  uploaded: '2026-12-17',
+  skill: 'make-a-science-explainer',
+  moments: [
+    { name: 'An almost perfect fit', start: 0, end: 15 },
+    { name: 'Why they look the same size', start: 15, end: 36.5 },
+    { name: 'Total, or a ring of fire', start: 36.5, end: 51 },
+    { name: 'The Moon is leaving', start: 51, end: 65 },
+    { name: 'Running it forward', start: 65, end: 87 },
+    { name: 'Go see one', start: 87, end: 107.9 },
+  ],
+  agent: 'Kazi',
+  raw: {
+    src: '/demo/eclipse/raw.mp4',
+    poster: '/demo/eclipse/raw.jpg',
+    label: 'nasa-eclipse-from-space.mp4 · 0:28',
+    seconds: 28,
+    wide: true,
+  },
+  transcript: [
+    { text: 'From a million miles away…' },
+    { text: 'NASA’s Earth Polychromatic Imaging Camera (EPIC)' },
+    { text: 'watched the Moon’s shadow cross North America.' },
+  ],
+  turns: [
+    {
+      prompt:
+        'Make me a 2-minute video on why the Moon covers the Sun so exactly in an eclipse. I heard it won’t last forever. Narrated, and show the math so it actually makes sense.',
+      reply:
+        'I’ll work the numbers first and check them against NASA’s, write a short script, then build a graphic for every number over NASA’s own pictures.',
+      calls: [
+        { fn: 'skills.get', note: 'make a science explainer' },
+        { fn: 'skills.get', note: 'explainer graphics' },
+        { fn: 'create.voiceover', note: 'British voice, 14 lines, every word timed' },
+        { fn: 'media.import', note: 'NASA’s eclipse photos and footage' },
+        { fn: 'create.motion', note: 'five graphics, each number on its word' },
+        { fn: 'render.frames', note: 'checked each graphic, fixed eight slips' },
+        { fn: 'media.import', note: 'a clean frame from NASA’s clip' },
+        { fn: 'edit.batch', note: 'voice, pictures, graphics and credits' },
+        { fn: 'media.analyze', note: 'loudness, and every line read back' },
+        { fn: 'export.video', note: 'widescreen, 1:48' },
+      ],
+      status: 'Working the numbers…',
+      done: 'Here’s your 1:48 explainer. The Sun is 400 times wider than the Moon and 390 times farther away, so they look the same size, and at 3.8 cm a year the Moon is too small to cover it in about 600 million years. Every number is on screen as it’s said, with the sums under it. Want a vertical cut for Shorts?',
+      video: {
+        src: '/demo/eclipse/cut.mp4',
+        poster: '/demo/eclipse/cut.jpg',
+        label: 'why-the-moon-fits-the-sun.mp4 · 1:48',
+        seconds: 107.9,
+        captions: '/demo/eclipse/cut.vtt',
+        wide: true,
+      },
+    },
+  ],
+};
+
 export const DEMOS: Demo[] = [
+  ECLIPSE,
   SPORTS,
   KIDS,
   BROLL,
