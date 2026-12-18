@@ -296,7 +296,7 @@ export function registerScoreTools(server: ToolHost, deps: ServerDeps): void {
     'score.load',
     {
       title: 'Load score',
-      description: `Restore a score from the document score.get returned, e.g. after it expired (${KEEP} after last use). Media its samplers and audio regions use must still be here.`,
+      description: `Restore a score from the document score.get returned, e.g. after it expired (${KEEP} after last use). Pass it whole, exactly as score.get gave it: what it adds beyond this schema (seconds, frames, applied, pitches, ids) is read past, and a field taken out can make it refuse. Media its samplers and audio regions use must still be here.`,
       inputSchema: ScoreLoadInput,
       outputSchema: ScoreIdResult,
       annotations: { ...annotations, title: 'Load score' },

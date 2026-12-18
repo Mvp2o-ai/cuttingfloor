@@ -716,7 +716,7 @@ export const ScoreLoadDoc = z.object({
 });
 export type ScoreLoadDoc = z.infer<typeof ScoreLoadDoc>;
 export const ScoreLoadInput = z.object({
-  score: ScoreLoadDoc.describe('The document from score.get'),
+  score: ScoreLoadDoc.describe('The document from score.get, whole and unedited'),
 });
 
 export const ScoreHistoryInput = z.object({
