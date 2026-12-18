@@ -1,6 +1,8 @@
 import { newScore, SCORES } from '@cuttingfloor/core';
 import {
+  type DeviceParam,
   deviceParamsText,
+  devices,
   ScoreBatchResult,
   ScoreEditResults,
   type ScoreEditTool,
@@ -596,6 +598,115 @@ describe('score tools', () => {
       slices: [{ note: 36, source_in_seconds: 0, source_out_seconds: 1 }],
     });
   });
+
+  it('load every document score.get gives back as the same score', async () => {
+    // Every device the registry has, each given only what it must be, on parts with sends,
+    // mirrored and audio regions, automation, a tempo ramp, a meter change and markers: what
+    // score.get returns goes into score.load untouched and comes out the same.
+    const owner = 'roundtrip';
+    const loop = await seed(env.runtime, owner, 'loop.wav', true, 8);
+    const client = await connect(env.runtime, owner);
+    let id = await create(client, { fps: { num: 30, den: 1 } });
+    const step = async <T extends ScoreEditTool>(tool: T, args: Record<string, unknown>) => {
+      const r = await edit(client, tool, { score_id: id, ...args });
+      id = r.score_id;
+      return r;
+    };
+    const least = (params: Record<string, DeviceParam>): Record<string, unknown> => {
+      const out: Record<string, unknown> = {};
+      for (const [key, p] of Object.entries(params)) {
+        if (!('required' in p && p.required)) continue;
+        if (p.kind === 'number') out[key] = p.min;
+        else if (p.kind === 'choice') out[key] = p.values[0];
+        else if (p.kind === 'boolean') out[key] = false;
+        else if (p.kind === 'pitch') out[key] = 'C3';
+        else if (p.kind === 'media') out[key] = loop;
+        else if (p.kind === 'group') out[key] = least(p.params);
+        else out[key] = Array.from({ length: Math.max(1, p.min) }, () => least(p.item));
+      }
+      return out;
+    };
+    const effects = await step('score.add_part', { name: 'Effects' });
+    for (const [name, spec] of Object.entries(devices())) {
+      const params = least(spec.params);
+      if (name === 'sampler') params.root_note = 'C3';
+      if (name === 'delay') params.time_beats = 0.75;
+      if (spec.kind === 'instrument') {
+        const part = await step('score.add_part', { name });
+        await step('score.add_device', { part_id: part.part_id, name, params });
+        const notes = await step('score.add_region', {
+          part_id: part.part_id,
+          at_beats: 0,
+          length_beats: 4,
+          notes: [{ pitch: 60, at_beats: 0, length_beats: 1, velocity: 100 }],
+        });
+        await step('score.alias_region', { region_id: notes.region_id, at_beats: 4 });
+      } else {
+        const on = name === 'limiter' || name === 'compressor' ? { master: true } : {};
+        await step('score.add_device', {
+          ...(on.master ? on : { part_id: effects.part_id }),
+          name,
+          params,
+        });
+      }
+    }
+    const verb = await step('score.add_device', {
+      part_id: effects.part_id,
+      name: 'reverb',
+      params: { decay_seconds: 1.2, wet: 0.22 },
+    });
+    await step('score.set_automation', {
+      target: { device_id: verb.device_id, param: 'wet' },
+      points: [
+        { at_beats: 0, value: 0.1, curve: 'linear' },
+        { at_beats: 4, value: 0.4, curve: 'hold' },
+      ],
+    });
+    await step('score.add_region', {
+      part_id: effects.part_id,
+      at_beats: 2,
+      media_id: loop,
+      source_in_seconds: 1,
+      source_out_seconds: 3,
+    });
+    await step('score.add_send', {
+      from_part_id: 'p2',
+      to_part_id: effects.part_id,
+      level_db: -6,
+      before_gain: true,
+    });
+    await step('score.set_tempo', {
+      changes: [
+        { at_beats: 0, tempo: 120 },
+        { at_beats: 8, tempo: 90, ramp: true },
+      ],
+    });
+    await step('score.set_meter', { meter: { beats: 3, unit: 4 }, at_bar: 3 });
+
+    const view = ScoreView.parse(await ok(client, 'score.get', { score_id: id }));
+    const named = [...(view.parts ?? []), view.master ?? { devices: [] }].flatMap((p) =>
+      (p.devices ?? []).map((d) => d.name),
+    );
+    expect(new Set(named)).toEqual(new Set(Object.keys(devices())));
+    const roundTrip = async (doc: unknown) => {
+      const loaded = ScoreIdResult.parse(await ok(client, 'score.load', { score: doc }));
+      return ScoreView.parse(await ok(client, 'score.get', { score_id: loaded.score_id }));
+    };
+    const same = (v: z.infer<typeof ScoreView>) => ({ ...v, score_id: null, parent: null });
+    expect(same(await roundTrip(view))).toEqual(same(view));
+
+    // Markers come only from a document; they go round as well.
+    const marked = {
+      ...view,
+      markers: [
+        { marker_id: 'm900', name: 'Drop', given: 'beats', at_beats: 4, at_seconds: 2 },
+        { marker_id: 'm901', name: 'Hit', given: 'seconds', at_beats: 6, at_seconds: 3 },
+      ],
+    };
+    const withMarkers = await roundTrip(marked);
+    expect(same(await roundTrip(withMarkers))).toEqual(same(withMarkers));
+    // About 60 edits, each a stored score: seconds on a loaded machine.
+  }, 60_000);
 
   it('serve the device catalogue', async () => {
     const client = await connect(env.runtime);
