@@ -38,16 +38,16 @@ export const AGENTS: Agent[] = [
     title: 'Edit videos with Kazi',
     metaTitle: 'Edit videos with Kazi: cut, caption and export by asking | cuttingfloor',
     metaDescription:
-      'Connect cuttingfloor to Kazi and ask for the edit on the web, on your phone or by text. Kazi cuts your footage, adds captions and music, checks a preview and sends back the finished video.',
+      'cuttingfloor is built into Kazi: ask for the edit on the web, on your phone or by text. Kazi cuts your footage, adds captions and music, checks a preview and sends back the finished video.',
     answer:
-      'Kazi is an assistant that works on the web, on your phone, by text and in meetings. Connect cuttingfloor once and Kazi can edit your videos: it cuts your footage, adds captions and music, looks at a preview to check its work, and sends you back a finished MP4.',
+      'Kazi is an assistant that works on the web, on your phone, by text and in meetings. cuttingfloor is built in, so there is nothing to connect and Kazi can edit your videos: it cuts your footage, adds captions and music, looks at a preview to check its work, and sends you back a finished MP4.',
     related: [],
     prompt:
       'Cut my video to the beat of the song and add big captions. Make it vertical for Reels.',
     faqs: [
       {
         q: 'How do I connect cuttingfloor to Kazi?',
-        a: 'In Kazi (app.apifunnel.ai), ask: “Connect the cuttingfloor MCP server at https://api.cuttingfloor.ai/mcp”. Sign in when the cuttingfloor page opens, and Kazi can edit. If Kazi doesn’t connect it, open Servers, add your own server and paste the address.',
+        a: 'You don’t need to: cuttingfloor is built into Kazi. Open Kazi (app.apifunnel.ai), sign in and ask for the edit. The server address and its sign-in are only for other apps, such as ChatGPT and Claude.',
       },
       {
         q: 'Can I edit from my phone?',

@@ -54,7 +54,7 @@ export const GUIDES: Guide[] = [
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to Kazi, Claude or ChatGPT (below). It takes a minute, and you sign in the first time.',
+        body: 'Open Kazi, where cuttingfloor is built in, or add it to Claude or ChatGPT (below). Adding it takes a minute, and you sign in the first time.',
       },
       {
         title: 'Give it the video',
@@ -237,7 +237,7 @@ export const GUIDES: Guide[] = [
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
+        body: 'Open Kazi, where cuttingfloor is built in, or add it to ChatGPT or Claude (below). Adding it takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send the long video',
@@ -315,7 +315,7 @@ export const GUIDES: Guide[] = [
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
+        body: 'Open Kazi, where cuttingfloor is built in, or add it to ChatGPT or Claude (below). Adding it takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send your Short',
@@ -482,7 +482,7 @@ export const GUIDES: Guide[] = [
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
+        body: 'Open Kazi, where cuttingfloor is built in, or add it to ChatGPT or Claude (below). Adding it takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send your video',
@@ -610,7 +610,7 @@ export const GUIDES: Guide[] = [
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
+        body: 'Open Kazi, where cuttingfloor is built in, or add it to ChatGPT or Claude (below). Adding it takes a minute, and you sign in the first time.',
       },
       {
         title: 'Record the tune',
@@ -672,7 +672,7 @@ export const GUIDES: Guide[] = [
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
+        body: 'Open Kazi, where cuttingfloor is built in, or add it to ChatGPT or Claude (below). Adding it takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send the video, or just your logo',
@@ -730,7 +730,7 @@ export const GUIDES: Guide[] = [
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
+        body: 'Open Kazi, where cuttingfloor is built in, or add it to ChatGPT or Claude (below). Adding it takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send your clips',
@@ -788,7 +788,7 @@ export const GUIDES: Guide[] = [
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
+        body: 'Open Kazi, where cuttingfloor is built in, or add it to ChatGPT or Claude (below). Adding it takes a minute, and you sign in the first time.',
       },
       {
         title: 'Record on your upload page',
@@ -848,7 +848,7 @@ export const GUIDES: Guide[] = [
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
+        body: 'Open Kazi, where cuttingfloor is built in, or add it to ChatGPT or Claude (below). Adding it takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send the video and, if you have one, the song',
@@ -1101,7 +1101,7 @@ export const GUIDES: Guide[] = [
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
+        body: 'Open Kazi, where cuttingfloor is built in, or add it to ChatGPT or Claude (below). Adding it takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send your clips, or the whole game',
@@ -1183,7 +1183,7 @@ export const GUIDES: Guide[] = [
     steps: [
       {
         title: 'Connect your agent once',
-        body: 'Add cuttingfloor to Kazi, ChatGPT or Claude (below). It takes a minute, and you sign in the first time.',
+        body: 'Open Kazi, where cuttingfloor is built in, or add it to ChatGPT or Claude (below). Adding it takes a minute, and you sign in the first time.',
       },
       {
         title: 'Send your game footage',

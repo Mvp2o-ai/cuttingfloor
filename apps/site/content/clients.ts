@@ -116,21 +116,19 @@ const APPS: Client[] = [
     name: 'Kazi',
     ours: true,
     where: 'Web, phone, text and meetings',
+    // cuttingfloor is built into Kazi (12-08): there is nothing to connect. The server address and
+    // its sign-in are for the other apps below; telling Kazi users to connect it only confuses them.
     steps: [
-      'Open Kazi at app.apifunnel.ai.',
-      'Ask Kazi: “Connect the cuttingfloor MCP server at https://api.cuttingfloor.ai/mcp”.',
-      'Sign in when the cuttingfloor page opens. Kazi can now edit.',
-      'If Kazi doesn’t connect it, open Servers, add your own server, paste the address and choose Connect.',
+      'Open Kazi at app.apifunnel.ai and sign in.',
+      'cuttingfloor is already built into Kazi: there is nothing to connect and no address to paste. The server address is only for other apps, such as ChatGPT and Claude.',
+      'Ask for the edit. Kazi gives you a link to send your video from your phone or computer.',
     ],
-    snippets: [
-      { label: 'Say to Kazi', code: `Connect the cuttingfloor MCP server at ${MCP_URL}` },
-      { label: 'Server address', code: MCP_URL },
-    ],
+    snippets: [{ label: 'Open Kazi', code: 'https://app.apifunnel.ai' }],
     docs: 'https://kazi.apifunnel.ai',
     docsLabel: 'About Kazi',
     home: {
-      how: 'In Kazi (app.apifunnel.ai), ask it to connect the cuttingfloor MCP server at this address, then sign in.',
-      line: MCP_URL,
+      how: 'cuttingfloor is built into Kazi, so there is nothing to connect: open Kazi and ask for the edit. The server address is only for other apps, such as ChatGPT and Claude.',
+      line: 'https://app.apifunnel.ai',
     },
   },
   {
