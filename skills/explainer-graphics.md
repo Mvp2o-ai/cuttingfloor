@@ -1,7 +1,7 @@
 ---
 name: explainer-graphics
 description: Explainer graphics with cuttingfloor - the overlays that make an idea visible over the picture under a narration - a stat card for a number, a callout box that zooms to a detail, an outline that compares two scales, a count or clock that turns a huge number into one a person can feel, a numbered diagram for each analogy, a source with its sentence highlighted, and chapter cards - an equation built term by term, a plot or a what-if scenario drawn from numbers the assistant computed, every number checked before it is drawn. Use when a narration explains how something works or how big, small, fast or far something is (science, space, engineering, technology, medicine, money, maths), when a number or a mechanism needs to be seen to be understood, or when someone asks for "graphics", "overlays", "infographics", "show the math", "visualize the numbers" or "callouts" on a video.
-version: 4
+version: 5
 type: playbook
 source: system
 author: Ken Wiltshire
@@ -10,7 +10,7 @@ related: make-motion-graphics:prerequisite, how-to-qa-a-video-or-image-edit-befo
 
 # Explainer graphics
 
-A narration that explains needs the viewer to see what it says: the number, the scale, the mechanism, the proof. Each graphic shows one idea, arrives on the word that names it and leaves when the narration moves on. Graphics are made with `create.motion` (moving, transparent over the picture) or `create.still` (a card or a still diagram), each scene built the way make-motion-graphics builds one, and laid on video tracks above the picture.
+A narration that explains needs the viewer to see what it says: the number, the scale, the mechanism, the proof. Each graphic shows one idea, arrives on the word that names it and leaves when the narration moves on. Graphics support the footage: they ride over it wherever the picture shows what the graphic is about, and take the full frame only for what no footage can show. Graphics are made with `create.motion` (moving, transparent over the picture) or `create.still` (a card or a still diagram), each scene built the way make-motion-graphics builds one, and laid on video tracks above the picture.
 
 ## When to use
 - A narration with its word times (`media.analyze` `transcript`), and lines in it that carry a number, a comparison, a mechanism or a claim a viewer would doubt.
@@ -21,7 +21,7 @@ A narration that explains needs the viewer to see what it says: the number, the 
 - A way to compute: the assistant's own code execution for formulas, scenarios and the data a graphic draws.
 
 ## Steps
-1. The assistant should mark every line of the script that needs a graphic and pick its kind. A line needs one when it holds a number, compares two sizes, describes how something works, makes a claim the viewer might doubt, or opens a new part; a run of narration with none of these plays over the picture alone. The kinds:
+1. The assistant should mark every line of the script that needs a graphic and pick its kind. A line needs one when it holds a number, compares two sizes, describes how something works, makes a claim the viewer might doubt, or opens a new part; a run of narration with none of these plays over the picture alone. Each graphic is placed over the footage when the footage shows what it is about (a stat card over the thing measured, a callout on a frame of the footage, a plot inset beside the sky it describes), full frame only when nothing filmed shows it. The kinds:
    - Stat card: one number, its unit and a label of a few words ("1,000,000,000× dimmer than its star"); a large figure with a small label under it, in a fixed corner over the picture darkened behind it, counting up or arriving on the word.
    - Callout: where to look in a picture; a thin box drawn around the detail, then the picture pushes in until the box fills the frame, the rest darkened or blurred while the box holds.
    - Scale outline: how big one thing is beside another; the smaller thing's outline drawn to scale over the larger, each labelled; tiling the small outline across the large shows "it would take 100 of these".
