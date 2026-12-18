@@ -106,7 +106,7 @@ export async function liveFeed(
   const head = await rt.scores.latest(link.owner, link.track_id);
   if (!head) throw new CfError('expired', 'The score this link plays is no longer kept');
   const etag = `"${head.score_id}"`;
-  if (ifNoneMatch && ifNoneMatch.split(',').some((t) => t.trim() === etag)) {
+  if (ifNoneMatch?.split(',').some((t) => t.trim() === etag)) {
     return { status: 304, etag };
   }
   const doc = await rt.scores.get(link.owner, head.score_id);
@@ -120,9 +120,12 @@ export async function liveFeed(
   const instruments: ScoreFeed['instruments'] = {};
   const base = rt.config.publicUrl;
   for (const track of [...project.tracks, project.master ?? { devices: [] }])
-    for (const d of track.devices ?? [])
-      if (content.has(d.name))
+    for (const d of track.devices ?? []) {
+      const preset = content.presets[d.name];
+      if (content.sampled.has(d.name))
         instruments[d.name] = { zones_url: `${base}/v1/music/${d.name}/zones.json` };
+      else if (preset) instruments[d.name] = { synth: preset };
+    }
   const mediaOut: ScoreFeed['media'] = {};
   for (const id of media)
     mediaOut[id] = {
@@ -172,8 +175,7 @@ export async function liveMedia(rt: Runtime, token: string, mediaId: string): Pr
   const link = await linkOf(rt, token);
   const head = await rt.scores.latest(link.owner, link.track_id);
   const doc = head && (await rt.scores.find(link.owner, head.score_id));
-  if (!doc || !doc.media[mediaId])
-    throw new CfError('not_found', `This score plays no media ${mediaId}`);
+  if (!doc?.media[mediaId]) throw new CfError('not_found', `This score plays no media ${mediaId}`);
   const record = await rt.media.get(link.owner, mediaId);
   const file = await rt.media.sourceFile(record, 'export');
   const child = spawn(
@@ -200,18 +202,32 @@ export async function liveMedia(rt: Runtime, token: string, mediaId: string): Pr
 
 // ---------------------------------------------------------------------------- instruments
 
-let manifest: Promise<Set<string>> | undefined;
+interface Content {
+  /** Named instruments and kits: folders with zones.json. */
+  sampled: Set<string>;
+  /** Synth presets: the synth params each plays with, whatever params a device gives. */
+  presets: Record<string, Record<string, unknown>>;
+}
 
-/** The named instruments and kits the image holds (folders with zones.json). */
-function contentManifest(): Promise<Set<string>> {
+let manifest: Promise<Content> | undefined;
+
+/** What the image's content holds (its manifest.json). */
+function contentManifest(): Promise<Content> {
   manifest ??= readFile(join(MUSIC_CONTENT, 'manifest.json'), 'utf8')
     .then((t) => {
-      const m = JSON.parse(t) as { instruments?: string[]; kits?: string[] };
-      return new Set([...(m.instruments ?? []), ...(m.kits ?? [])]);
+      const m = JSON.parse(t) as {
+        instruments?: string[];
+        kits?: string[];
+        presets?: Record<string, Record<string, unknown>>;
+      };
+      return {
+        sampled: new Set([...(m.instruments ?? []), ...(m.kits ?? [])]),
+        presets: m.presets ?? {},
+      };
     })
     .catch(() => {
       manifest = undefined;
-      return new Set<string>();
+      return { sampled: new Set<string>(), presets: {} };
     });
   return manifest;
 }
@@ -224,7 +240,7 @@ interface Zones {
 const zonesCache = new Map<string, Promise<Zones>>();
 
 async function zonesOf(name: string): Promise<Zones> {
-  if (!/^[a-z0-9_]{1,40}$/.test(name) || !(await contentManifest()).has(name)) {
+  if (!/^[a-z0-9_]{1,40}$/.test(name) || !(await contentManifest()).sampled.has(name)) {
     throw new CfError('not_found', `No instrument ${name}`);
   }
   let z = zonesCache.get(name);

@@ -75,8 +75,19 @@ export const ScoreFeed = z.object({
       "The engine's render project for the loop (cf-music's input: tracks with devices, notes and clips, sends, master, automation; every time in seconds from the loop start). A clip's or a sampler's file is a media id in media.",
     ),
   instruments: z
-    .record(z.string(), z.object({ zones_url: z.string() }))
-    .describe("The engine's sampled instruments the project plays, by device name: their zones"),
+    .record(
+      z.string(),
+      z.object({
+        zones_url: z.string().optional().describe('A sampled instrument or kit: its zones.json'),
+        synth: z
+          .record(z.string(), z.unknown())
+          .optional()
+          .describe(
+            "A synth preset: the synth params it plays with (the device's own params are not used)",
+          ),
+      }),
+    )
+    .describe("The engine's named instruments the project plays, by device name"),
   media: z
     .record(z.string(), z.object({ url: z.string(), duration: z.number() }))
     .describe('Media the project plays, as FLAC, by media id'),
