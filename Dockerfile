@@ -159,6 +159,20 @@ RUN cd /tmp && python3 -I /src/build_content.py /src/music-content.json /music \
  && cp /src/sfz/virtuosity-drums/LICENSE /music/licences/virtuosity-drums-LICENSE.txt \
  && du -sh /music
 
+# The convolution device's recorded impulse responses (packages/schema/src/ir-content.json):
+# tools/music/content/build_irs.py reads each source file out of its Zenodo archive by HTTP range
+# requests (only those files are downloaded), checks its SHA-256, and writes irs.json and an
+# ir_<name> folder each (zones.json, ir.flac). All are CC BY 4.0 or CC BY 3.0: the licence texts
+# and the attribution it writes go to /music/licences. Merged into the music content folder.
+FROM --platform=$BUILDPLATFORM node:24-trixie-slim@sha256:7f486cabe892bff8fef04c0f7da8dba84a560be3e4e2740b7a86afc57ebec315 AS music-irs
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 python3-numpy flac ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+COPY packages/schema/src/ir-content.json /src/ir-content.json
+COPY tools/music/content/build_irs.py /src/build_irs.py
+COPY tools/music/content/licences/ /irs/licences/
+RUN cd /tmp && python3 -I /src/build_irs.py /src/ir-content.json /irs && du -sh /irs
+
 # cf-live (tools/music/live): the live score player's core, C++ on cf-music's own DSP (no
 # JUCE, no Tracktion), sounding as cf-music renders. Native: the cf-live CLI (renders through
 # the real-time path, for the parity tests) and a check that render never allocates, run here
@@ -180,6 +194,7 @@ COPY packages/schema/src/device-content.json /src/device-content.json
 COPY tools/music/src /src/music/src
 COPY tools/music/live /src/music/live
 COPY --from=music-content /music/ /tmp/music/
+COPY --from=music-irs /irs/ /tmp/music/
 RUN cmake -S /src/music/live -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTRETCH_ROOT=/src/stretch \
       -DLINEAR_ROOT=/src/linear -DCF_DEVICE_CONTENT=/src/device-content.json \
  && cmake --build /build \
@@ -523,6 +538,7 @@ RUN dest="$(dirname "$(find /usr/lib -path '*/mlt-7/libmltavformat.so' | head -1
 COPY --from=select-models /models/ /usr/share/cuttingfloor/models/
 COPY --from=music-engine /cf-music /usr/local/bin/cf-music
 COPY --from=music-content /music/ /usr/share/cuttingfloor/music/
+COPY --from=music-irs /irs/ /usr/share/cuttingfloor/music/
 COPY --from=music-engine /licences/ /usr/share/cuttingfloor/music/licences/
 COPY --from=music-live /cf-live /usr/local/bin/cf-live
 COPY --from=music-live-web /live/ /usr/share/cuttingfloor/live/
@@ -555,6 +571,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libatomi
  && rm -rf /var/lib/apt/lists/*
 COPY --from=music-engine /cf-music /usr/local/bin/cf-music
 COPY --from=music-content /music/ /usr/share/cuttingfloor/music/
+COPY --from=music-irs /irs/ /usr/share/cuttingfloor/music/
 COPY --from=music-engine /licences/ /usr/share/cuttingfloor/music/licences/
 COPY --from=music-live /cf-live /usr/local/bin/cf-live
 COPY --from=music-live-web /live/ /usr/share/cuttingfloor/live/
