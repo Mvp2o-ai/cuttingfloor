@@ -30,6 +30,15 @@ for (const name of ['grand_piano', 'kit_808']) {
   );
 }
 
+// A recorded space for the convolution device: content ir_<name>, one zone.
+await writeFile(join(content, 'irs.json'), JSON.stringify({ irs: { concert_hall: {} } }));
+await mkdir(join(content, 'ir_concert_hall'));
+await writeFile(join(content, 'ir_concert_hall', 'ir.flac'), 'fake flac of a hall');
+await writeFile(
+  join(content, 'ir_concert_hall', 'zones.json'),
+  JSON.stringify({ gain_db: -16.5, zones: [{ file: 'ir.flac' }] }),
+);
+
 const { LocalCredentialStore } = await import('@cuttingfloor/credentials');
 const { LIVE_LINKS, Runtime } = await import('@cuttingfloor/server');
 const { createHttpServer } = await import('../src/http.ts');
@@ -223,6 +232,34 @@ describe('score.play', () => {
     expect((await fetch(`${base}/v1/music/${path}`)).status).toBe(404);
     const forged = url.replace(feedUrl.slice(-32), 'x'.repeat(32));
     expect((await fetch(forged)).status).toBe(404);
+  });
+
+  it('offers a convolution’s recorded space as an instrument of one zone, under the link', async () => {
+    const { score_id } = await track();
+    const room = await tool('score.add_device', {
+      score_id,
+      master: true,
+      name: 'convolution',
+      params: { ir: 'concert_hall', wet: 0.3 },
+    });
+    const play = await tool('score.play', { score_id: room.score_id as string });
+    const feedUrl = (play.feed as { url: string }).url;
+    const feed = (await (await fetch(feedUrl)).json()) as {
+      instruments: Record<string, { zones_url: string }>;
+    };
+    expect(feed.instruments.ir_concert_hall?.zones_url).toBe(
+      `${feedUrl}/music/ir_concert_hall/zones.json`,
+    );
+    const zones = (await (await fetch(`${feedUrl}/music/ir_concert_hall/zones.json`)).json()) as {
+      gain_db: number;
+      zones: Array<{ file_url: string }>;
+    };
+    expect(zones.gain_db).toBe(-16.5);
+    const file = await fetch(zones.zones[0]?.file_url as string);
+    expect(await file.text()).toBe('fake flac of a hall');
+    // A score that plays no convolution gets no space.
+    const plain = (await tool('score.play', { score_id })).feed as { url: string };
+    expect((await fetch(`${plain.url}/music/ir_concert_hall/zones.json`)).status).toBe(404);
   });
 
   it('refuses zones to a link whose score does not play the instrument (another owner’s)', async () => {
