@@ -140,7 +140,7 @@ describe('score.play', () => {
     const { score_id, piano } = await track();
     const play = await tool('score.play', { score_id });
     expect(play.score_id).toBe(score_id);
-    expect(play.native_view).toEqual({ component: 'live_studio', version: 1 });
+    expect(play.native_view).toEqual({ component: 'live_studio', version: 2 });
     const feedUrl = (play.feed as { url: string }).url;
     expect(feedUrl).toMatch(/\/v1\/score\.feed\/[A-Za-z0-9_-]{32}$/);
 
