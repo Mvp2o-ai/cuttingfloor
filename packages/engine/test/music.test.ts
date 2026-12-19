@@ -1078,6 +1078,37 @@ describe.skipIf(!ready)('music engine', () => {
     expect(r.clipped_samples).toBe(0);
   }, 120_000);
 
+  it('plays every device of a long chain: more than four on the master, sixteen on a track', async () => {
+    const gains = (prefix: string, n: number, each: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: `${prefix}${i}`,
+        name: 'gain',
+        params: { gain_db: each },
+      }));
+    const r = await render('long-chains', {
+      sample_rate: 48000,
+      until: 1,
+      tracks: [
+        // 15 effects after the synth, and a send: the track holds more than 16 plugins.
+        tone('a', 57, 0, 1, {
+          devices: [sineSynth('a-synth', 1), ...gains('t', 15, -1)],
+          sends: [{ id: 'a-b', to: 'b', level_db: -120 }],
+        }),
+        { id: 'b', devices: [{ id: 'b-gain', name: 'gain', params: { gain_db: 0 } }] },
+      ],
+      // Eight on the master, the last a limiter that must hold its ceiling.
+      master: {
+        devices: [
+          ...gains('m', 7, 4),
+          { id: 'lim', name: 'limiter', params: { ceiling_dbtp: -3 } },
+        ],
+      },
+    });
+    // -12 dBFS, 15 dB down on the track, 28 dB up on the master: +1 dBFS into the limiter.
+    expect(r.loudness.true_peak_dbtp).toBeLessThanOrEqual(-3);
+    expect(r.sample_peak_dbfs).toBeGreaterThan(-3.5);
+  }, 120_000);
+
   it('has the same devices, params and ranges in the TypeScript catalog as in the engine', async () => {
     const { stdout } = await exec(BIN.music, ['catalog', '--content', MUSIC_CONTENT], {
       maxBuffer: 1 << 24,

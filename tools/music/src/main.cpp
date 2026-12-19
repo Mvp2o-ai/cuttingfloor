@@ -46,6 +46,15 @@ struct HeadlessEngineBehaviour : te::EngineBehaviour
     bool autoInitialiseDeviceManager() override { return false; }
     bool addSystemAudioIODeviceTypes() override { return false; }
     int getNumberOfCPUsToUseForAudio() override { return 1; }
+    /** Tracktion's defaults (4 master plugins, 16 on a track) would refuse plugins past them
+        without a word; a project's own limits are checked before it gets here (music.ts). */
+    te::EditLimits getEditLimits() override
+    {
+        te::EditLimits l;
+        l.maxPluginsOnTrack = 4096;
+        l.maxNumMasterPlugins = 4096;
+        return l;
+    }
 };
 
 /** Settings in memory, and a cache folder of this process's own (removed at exit): nothing is
@@ -978,7 +987,10 @@ int run (te::Engine& engine, const std::string& command, const juce::StringArray
         track->setName (juce::String (def.id));
         for (auto p : track->pluginList.getPlugins()) p->deleteFromParent();
         int at = 0;
-        auto insert = [&] (te::Plugin::Ptr p) { track->pluginList.insertPlugin (p, at++, nullptr); };
+        auto insert = [&] (te::Plugin::Ptr p) {
+            track->pluginList.insertPlugin (p, at++, nullptr);
+            if (track->pluginList.size() != at) fail (def.path, "the engine could not add a plugin to the track", "engine_error");
+        };
         if (busOf.count (def.id))
         {
             auto ret = edit->getPluginCache().createNewPlugin (te::AuxReturnPlugin::xmlTypeName, {});
@@ -1016,7 +1028,11 @@ int run (te::Engine& engine, const std::string& command, const juce::StringArray
                 tracks[(int) i]->getOutput().setOutputToTrack (tracks[(int) k]);
     }
     int mi = 0;
-    for (int d : masterChain) edit->getMasterPluginList().insertPlugin (plugin (d), mi++, nullptr);
+    for (int d : masterChain)
+    {
+        edit->getMasterPluginList().insertPlugin (plugin (d), mi++, nullptr);
+        if (edit->getMasterPluginList().size() != mi) fail ("master.devices", "the engine could not add a master device", "engine_error");
+    }
 
     // Render [0, end): always from the start, so a range is the same samples a full render has.
     const auto tmpFile = outFile.getSiblingFile (outFile.getFileName() + ".render.wav");
