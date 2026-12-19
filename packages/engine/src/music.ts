@@ -57,6 +57,17 @@ const MusicNote = z.strictObject({
   /** MIDI pitch, decimals allowed: 60 is middle C, 60.5 a quarter-tone above. */
   pitch: z.number().min(0).max(127),
   velocity: z.number().int().min(1).max(127),
+  /**
+   * The pitch slides to `pitch` from `start` seconds after the note's start, over `length`
+   * seconds (0 a jump), in a straight line of semitones, and holds there into the release.
+   */
+  glide: z
+    .strictObject({
+      pitch: z.number().min(0).max(127),
+      start: z.number().min(0).max(1e6),
+      length: z.number().min(0).max(1e6),
+    })
+    .optional(),
 });
 
 const MusicClip = z.strictObject({

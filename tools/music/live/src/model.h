@@ -366,8 +366,17 @@ struct Reader
 
     Note note (const json::Value& v, const std::string& path)
     {
-        onlyKeys (v, path, { "start", "length", "pitch", "velocity" });
+        onlyKeys (v, path, { "start", "length", "pitch", "velocity", "glide" });
         Note n;
+        if (v.has ("glide"))
+        {
+            const auto& g = v["glide"];
+            const auto gp = path + ".glide";
+            onlyKeys (g, gp, { "pitch", "start", "length" });
+            n.glideTo = number (g, "pitch", gp, 0, 127);
+            n.glideStart = number (g, "start", gp, 0, 1e7);
+            n.glideLength = number (g, "length", gp, 0, 1e7);
+        }
         // Live: a note sounding into the loop from before its start (negative start) belongs to
         // the pass before, whose wrap carries it; it is read and never started.
         n.start = number (v, "start", path, -1e7, 1e7);

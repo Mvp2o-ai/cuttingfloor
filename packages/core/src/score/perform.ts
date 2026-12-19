@@ -58,6 +58,11 @@ export interface PerformedNote {
   /** A MIDI number, decimals allowed (60 is middle C). */
   pitch: number;
   velocity: number;
+  /**
+   * Its pitch slides to `pitch` from `start` seconds after the note's start, over `length`
+   * seconds (0 a jump), and holds there.
+   */
+  glide?: { pitch: number; start: number; length: number };
 }
 
 export interface PerformedAudio {
@@ -91,15 +96,25 @@ export interface PerformedPart {
   devices: PerformedDevice[];
   /** Sends to parts in the performance. */
   sends: PerformedSend[];
-  /** Notes that sound in the range, by start; empty without an enabled instrument. */
+  /**
+   * Notes that sound in the range, by start; empty without an enabled instrument. A note whose
+   * end falls while the part's sustain pedal is down lasts until the pedal comes up (or the range
+   * ends).
+   */
   notes: PerformedNote[];
   /** Audio regions that sound in the range, by start. */
   audio: PerformedAudio[];
 }
 
+/** What an engine's lane moves: a part's sustain pedal is played into its notes' lengths. */
+export type PerformedTarget =
+  | { part_id: string; param: 'gain_db' | 'pan' }
+  | { send_id: string; param: 'level_db' }
+  | { device_id: string; param: string };
+
 export interface PerformedLane {
   /** A part, send or device in the performance, and the param it moves. */
-  target: AutomationTarget;
+  target: PerformedTarget;
   /**
    * The param's value over the whole range, replacing its static value: from the first point
    * (at 0) to the last (at the range's end). hold keeps a value to the next point; linear moves
@@ -247,20 +262,42 @@ export function performScore(doc: ScoreDoc, options: PerformOptions): Performanc
     );
     const notes: PerformedNote[] = [];
     const audio: PerformedAudio[] = [];
+    const pedal = doc.automation.find(
+      (l) =>
+        'part_id' in l.target && l.target.part_id === p.id && l.target.param === 'sustain_pedal',
+    )?.points;
+    // Where a note ends: its own end, or while the pedal is down, where the pedal next comes up.
+    const ends = (end: number) => {
+      if (!pedal?.length || valueAt(pedal, end) < 0.5) return end;
+      const up = pedal.find((q) => q.at > end && q.value < 0.5);
+      return up ? up.at : Math.max(end, until);
+    };
     for (const r of p.regions) {
       if (r.type === 'notes') {
         if (!instrument) continue;
         for (const n of doc.sources[r.source]?.notes ?? []) {
           if (n.at < r.offset || n.at >= r.offset + r.length) continue;
           const at = r.start + n.at - r.offset;
-          if (at >= until || at + n.length <= from) continue;
+          const end = ends(at + n.length);
+          if (at >= until || end <= from) continue;
+          const g = n.glide;
+          const gAt = at + (g?.at ?? 0);
           notes.push({
             note_id: n.id,
             region_id: r.id,
             start: rel(at),
-            length: sec(at + n.length) - sec(at),
+            length: sec(end) - sec(at),
             pitch: n.pitch,
             velocity: n.velocity,
+            ...(g
+              ? {
+                  glide: {
+                    pitch: g.pitch,
+                    start: sec(gAt) - sec(at),
+                    length: sec(gAt + (g.length ?? Math.max(0, n.length - (g.at ?? 0)))) - sec(gAt),
+                  },
+                }
+              : {}),
           });
         }
         continue;
@@ -345,6 +382,7 @@ export function performScore(doc: ScoreDoc, options: PerformOptions): Performanc
   const automation: PerformedLane[] = [];
   for (const lane of doc.automation) {
     const t = lane.target;
+    if ('part_id' in t && t.param === 'sustain_pedal') continue;
     const inPlay =
       'part_id' in t
         ? performed.has(t.part_id)
@@ -352,7 +390,10 @@ export function performScore(doc: ScoreDoc, options: PerformOptions): Performanc
           ? sends.has(t.send_id)
           : devices.has(t.device_id);
     if (!inPlay || !lane.points.length) continue;
-    automation.push({ target: t, points: lanePoints(doc, lane.points, from, until, rel) });
+    automation.push({
+      target: t as PerformedTarget,
+      points: lanePoints(doc, lane.points, from, until, rel),
+    });
   }
 
   const media: Performance['media'] = {};

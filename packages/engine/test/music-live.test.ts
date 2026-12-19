@@ -643,6 +643,80 @@ describe.skipIf(!ready)('live player', () => {
           ],
         },
       },
+      // Glides on a synth (with glide_ms from the note before), a recorded instrument and a
+      // kit; release zones on the piano and the guitar.
+      glides_and_releases: {
+        dry: false,
+        project: {
+          sample_rate: 48000,
+          until: 2,
+          tracks: [
+            {
+              id: 'lead',
+              devices: [
+                { ...sinePad('lead-synth'), params: { ...sinePad('x').params, glide_ms: 80 } },
+              ],
+              notes: [
+                {
+                  start: 0,
+                  length: 0.5,
+                  pitch: 60,
+                  velocity: 100,
+                  glide: { pitch: 67, start: 0.1, length: 0.3 },
+                },
+                {
+                  start: 0.6,
+                  length: 0.8,
+                  pitch: 64,
+                  velocity: 100,
+                  glide: { pitch: 62, start: 0, length: 0 },
+                },
+              ],
+            },
+            {
+              id: 'keys',
+              devices: [{ id: 'rh', name: 'rhodes' }],
+              notes: [
+                {
+                  start: 0,
+                  length: 1,
+                  pitch: 55,
+                  velocity: 90,
+                  glide: { pitch: 57, start: 0.2, length: 0.6 },
+                },
+              ],
+            },
+            {
+              id: 'piano',
+              devices: [{ id: 'cg', name: 'concert_grand' }],
+              notes: chord(0.25, [48, 55, 64], 0.6, 80),
+            },
+            {
+              id: 'gtr',
+              devices: [{ id: 'hb', name: 'hollowbody_guitar' }],
+              notes: [57, 59].map((pitch, i) => ({
+                start: 0.5 + i * 0.5,
+                length: 0.3,
+                pitch,
+                velocity: 110,
+              })),
+            },
+            {
+              id: 'drop',
+              devices: [{ id: 'k', name: 'kit_studio' }],
+              notes: [
+                {
+                  start: 1,
+                  length: 0.5,
+                  pitch: 36,
+                  velocity: 120,
+                  glide: { pitch: 31, start: 0, length: 0.5 },
+                },
+              ],
+            },
+          ],
+        },
+      },
       band_with_effects: { dry: false, project: band() },
       sends_groups_returns: { dry: false, project: sends() },
       automation: { dry: false, project: automation() },

@@ -97,6 +97,24 @@ export const BarPosition = z.object({
   ...scorePosition('at', 'Where the bar starts'),
 });
 
+const GlideInput = z
+  .object({
+    pitch: PitchInput.describe('The pitch it slides to, as pitch'),
+    at_beats: beats
+      .nonnegative()
+      .optional()
+      .describe("When the slide starts, beats after the note's start. Default its start"),
+    at_seconds: seconds.optional().describe('In place of at_beats'),
+    length_beats: beats
+      .nonnegative()
+      .optional()
+      .describe("How long the slide takes, in beats (0 jumps). Default to the note's end"),
+    length_seconds: seconds.optional().describe('In place of length_beats'),
+  })
+  .describe(
+    "Slides the note's pitch to another, a straight line in semitones, then holds it (a bend, a slide, an 808 drop): {pitch, at_beats, length_beats}",
+  );
+
 const NoteInput = z.object({
   pitch: PitchInput.describe(
     'A MIDI number 0–127, decimals allowed (60.5 a quarter-tone above middle C), or a name such as C3 or F#4; C4 is 60, middle C',
@@ -106,6 +124,7 @@ const NoteInput = z.object({
   length_beats: lengthBeats.optional().describe('How long it sounds, in beats'),
   length_seconds: lengthSeconds.optional().describe('How long it sounds, in seconds'),
   velocity: Velocity,
+  glide: GlideInput.optional(),
 });
 
 /** A list capped by a platform limit, refused over it with the number. */
@@ -223,8 +242,9 @@ export const ScoreEditArgs = {
         length_beats: NoteInput.shape.length_beats,
         length_seconds: NoteInput.shape.length_seconds,
         velocity: Velocity.optional(),
+        glide: GlideInput.nullable().optional().describe('As in score.add_notes; null removes it'),
       }),
-    ).describe('[{note_id, pitch, at_beats, length_beats, velocity}]'),
+    ).describe('[{note_id, pitch, at_beats, length_beats, velocity, glide}]'),
   }),
   'score.remove_notes': z.object({
     note_ids: notesPerCall(z.string()).describe('The notes'),
@@ -281,7 +301,7 @@ export const ScoreEditArgs = {
   'score.remove_region': z.object({ region_id: RegionId }),
   'score.set_automation': z.object({
     target: AutomationTarget.describe(
-      '{part_id, param: "gain_db"|"pan"} or {send_id, param: "level_db"} or {device_id, param}',
+      '{part_id, param: "gain_db"|"pan"|"sustain_pedal"} or {send_id, param: "level_db"} or {device_id, param}',
     ),
     points: z
       .array(
@@ -516,6 +536,14 @@ export const ScoreNoteView = z.object({
   length_beats: z.number(),
   length_seconds: z.number(),
   velocity: z.number().int(),
+  glide: z
+    .object({
+      pitch: z.number(),
+      at_beats: z.number().optional().describe("After the note's start; absent: its start"),
+      length_beats: z.number().optional().describe("Absent: to the note's end"),
+    })
+    .optional()
+    .describe('Its pitch slides to this one'),
   sounds: z
     .boolean()
     .describe('false: it starts outside the region’s edges, so it is stored but silent here'),
@@ -682,6 +710,13 @@ export const ScoreLoadDoc = z.object({
                       at_beats: beats,
                       length_beats: lengthBeats,
                       velocity: Velocity,
+                      glide: z
+                        .object({
+                          pitch: z.number().min(0).max(127),
+                          at_beats: beats.nonnegative().optional(),
+                          length_beats: beats.nonnegative().optional(),
+                        })
+                        .optional(),
                     }),
                   )
                   .optional(),

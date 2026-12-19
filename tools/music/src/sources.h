@@ -18,6 +18,20 @@ struct Note
 {
     double start, length, pitch;
     int velocity;
+    // A glide: the pitch slides to glideTo from glideStart seconds after the note's start, over
+    // glideLength seconds (0 a jump), and holds there. glideTo < 0: none.
+    double glideTo = -1, glideStart = 0, glideLength = 0;
+
+    bool glides() const { return glideTo >= 0; }
+    /** Semitones from `pitch` at t seconds after the note's start. */
+    double bend (double t) const
+    {
+        if (glideTo < 0 || t < glideStart) return 0;
+        if (glideLength <= 0 || t >= glideStart + glideLength) return glideTo - pitch;
+        return (glideTo - pitch) * (t - glideStart) / glideLength;
+    }
+    /** The pitch at its end (where a glide has taken it). */
+    double endPitch() const { return pitch + bend (length); }
 };
 
 /** Decoded audio: one or two channels at their own rate. */
@@ -149,7 +163,7 @@ struct Synth : Instrument<SynthVoice>
             v.amount = 1;
         }
         v.glide = glide.at (t) * 0.001;
-        v.from = index > 0 ? notes[index - 1].pitch : n.pitch;
+        v.from = index > 0 ? notes[index - 1].endPitch() : n.pitch;
         v.vel = velocityGain (n.velocity);
         if (hasFilter)
         {
@@ -182,6 +196,7 @@ struct Synth : Instrument<SynthVoice>
             const double abs = (double) k / sr;
             double p = note.pitch;
             if (v.glide > 0 && t < v.glide) p = v.from + (note.pitch - v.from) * t / v.glide;
+            if (note.glides()) p += note.bend (t);
             const double f = pitchHz (p);
             double mix = 0;
             for (size_t o = 0; o < oscs.size(); ++o)
@@ -373,7 +388,7 @@ struct Sampler : Instrument<SamplerVoice>
         for (size_t n = 0; n < notes.size(); ++n)
         {
             played[n] = choose (find (notes[n].pitch, notes[n].velocity));
-            if (anyRelease && played[n] >= 0) releases[n] = choose (find (notes[n].pitch, notes[n].velocity, true));
+            if (anyRelease && played[n] >= 0) releases[n] = choose (find (notes[n].endPitch(), notes[n].velocity, true));
         }
     }
 
@@ -406,7 +421,9 @@ struct Sampler : Instrument<SamplerVoice>
             const Zone* r = &zones[(size_t) releases[index]];
             v.rel = r;
             v.relPos = (double) r->from;
-            v.relRatio = r->exact ? r->audio->rate / sr : std::pow (2.0, (n.pitch - r->root) / 12.0) * r->audio->rate / sr;
+            const double end = n.endPitch();
+            v.relRatio = r->exact ? r->audio->rate / sr : std::pow (2.0, (end - r->root) / 12.0) * r->audio->rate / sr;
+            if (r->exact && n.glides()) v.relRatio *= std::pow (2.0, (end - n.pitch) / 12.0);
             v.relGain = (layered ? velocityGain ((double) n.velocity * 127.0 / r->vel) : velocityGain (n.velocity))
                         * dbToGain (-r->rtDecay * n.length);
         }
@@ -466,7 +483,9 @@ struct Sampler : Instrument<SamplerVoice>
                     const double g = amp * v.gain * dbToGain (gain.at ((double) k / sr));
                     L[i] += (float) (hermite (a, frames, v.pos) * g);
                     R[i] += (float) (hermite (b, frames, v.pos) * g);
-                    v.pos += v.ratio;
+                    // A glide bends the playback rate from the note's own pitch.
+                    const auto& note = notes[v.note];
+                    v.pos += note.glides() ? v.ratio * std::pow (2.0, note.bend (t) / 12.0) : v.ratio;
                 }
             }
             if (v.rel != nullptr && ! v.relDone && t >= v.length)

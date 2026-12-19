@@ -325,8 +325,17 @@ struct Reader
 
     Note note (const juce::var& v, const std::string& path)
     {
-        onlyKeys (v, path, { "start", "length", "pitch", "velocity" });
+        onlyKeys (v, path, { "start", "length", "pitch", "velocity", "glide" });
         Note n;
+        if (v.hasProperty ("glide"))
+        {
+            const auto& g = v["glide"];
+            const auto gp = path + ".glide";
+            onlyKeys (g, gp, { "pitch", "start", "length" });
+            n.glideTo = number (g, "pitch", gp, 0, 127);
+            n.glideStart = number (g, "start", gp, 0, 1e7);
+            n.glideLength = number (g, "length", gp, 0, 1e7);
+        }
         n.start = number (v, "start", path, 0, 1e7);
         n.length = number (v, "length", path, 1e-6, 1e7);
         n.pitch = number (v, "pitch", path, 0, 127);

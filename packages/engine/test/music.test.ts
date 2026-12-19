@@ -1192,6 +1192,46 @@ describe.skipIf(!ready)('music engine', () => {
     expect(report.guitar[3]).toBeLessThan(-60);
   }, 120_000);
 
+  it('slides a note’s pitch along its glide: on the synth and on a sampler', async () => {
+    // A3 (220 Hz) sliding to A4 (440 Hz) from 0.5 s in, over 1 s: halfway (E♭4) at 1 s.
+    const glide = { pitch: 69, start: 0.5, length: 1 };
+    const synth = await render('glide-synth', {
+      sample_rate: 48000,
+      until: 2.2,
+      tracks: [
+        {
+          id: 'a',
+          devices: [sineSynth('a-synth')],
+          notes: [{ start: 0, length: 2.2, pitch: 57, velocity: 127, glide }],
+        },
+      ],
+    });
+    const sine = await makeTone('glide-sine', 'sine=f=440:r=48000', 3);
+    const sampled = await render('glide-sampler', {
+      sample_rate: 48000,
+      until: 2.2,
+      tracks: [
+        {
+          id: 's',
+          devices: [
+            {
+              id: 'smp',
+              name: 'sampler',
+              params: { file: sine, source_in_seconds: 0, root_note: 69, one_shot: false },
+            },
+          ],
+          notes: [{ start: 0, length: 2.2, pitch: 57, velocity: 127, glide }],
+        },
+      ],
+    });
+    for (const r of [synth, sampled]) {
+      const x = r.wav?.left as Float64Array;
+      expect(frequency(span(x, 0.05, 0.45))).toBeCloseTo(220, 0);
+      expect(frequency(span(x, 0.98, 1.02))).toBeCloseTo(220 * 2 ** (6 / 12), -1);
+      expect(frequency(span(x, 1.6, 2.1))).toBeCloseTo(440, 0);
+    }
+  }, 120_000);
+
   it('plays an instrument’s release zones when its notes end (key-off noise, damper)', async () => {
     // Each note's own sound has faded by release_ms after its end; what follows is the
     // release zone the note played at its end.

@@ -7,6 +7,7 @@ import {
   runScoreEdits,
   type ScoreBatchOp,
   type ScoreMediaResolver,
+  toScoreView,
 } from '@cuttingfloor/core';
 import type { ScoreDoc } from '@cuttingfloor/schema';
 import { describe, expect, it } from 'vitest';
@@ -372,6 +373,83 @@ describe('performScore', () => {
         ],
       },
     ]);
+  });
+});
+
+describe('sustain pedal and glide', () => {
+  it('holds a note whose end falls while the pedal is down until it comes up', () => {
+    // At 120 bpm: n5 (A4) sounds beats 4-5, n6 beats 7.5-9.5.
+    const doc = edit(band(120), [
+      'score.set_automation',
+      {
+        target: { part_id: 'p1', param: 'sustain_pedal' },
+        points: [
+          { at_beats: 4.5, value: 1, curve: 'hold' },
+          { at_beats: 6, value: 0, curve: 'hold' },
+          { at_beats: 9, value: 1, curve: 'hold' },
+        ],
+      },
+    ]);
+    const p = performScore(doc, { from_beats: 0, until_beats: 12 });
+    const notes = partOf(p, 'p1').notes;
+    // n5 ends under the pedal: on to beat 6. n6 ends at 9.5, pedal down from 9 and never up:
+    // on to the end of what is played (beat 12).
+    expect(notes.map((n) => [n.note_id, n.start, n.length])).toEqual([
+      ['n5', 2, 1],
+      ['n6', 3.75, 2.25],
+    ]);
+    // The pedal is played into the notes: no engine lane for it.
+    expect(p.automation).toEqual([]);
+  });
+
+  it('takes a pedal of 1 (down) or 0 (up), stepping (hold) only', () => {
+    const lane = (value: number, curve: string) =>
+      edit(band(), [
+        'score.set_automation',
+        {
+          target: { part_id: 'p1', param: 'sustain_pedal' },
+          points: [{ at_beats: 0, value, curve }],
+        },
+      ]);
+    expect(() => lane(0.5, 'hold')).toThrow(/1 \(down\) or 0 \(up\)/);
+    expect(() => lane(1, 'linear')).toThrow(/curve is hold/);
+  });
+
+  it('slides a note to another pitch, from a beat into it, to its end or over a set time', () => {
+    const doc = edit(band(120), [
+      'score.add_notes',
+      {
+        region_id: 'r4',
+        notes: [
+          { ...note('C3', 1, 2), glide: { pitch: 'C4', at_beats: 0.5 } },
+          { ...note('E3', 2, 1), glide: { pitch: 40, length_seconds: 0.1 } },
+        ],
+      },
+    ]);
+    const p = performScore(doc, { from_beats: 0, until_beats: 12 });
+    const byId = new Map(partOf(p, 'p1').notes.map((n) => [n.note_id, n]));
+    // From 0.5 beats in (0.25 s) to the note's end (1.5 beats, 0.75 s).
+    expect(byId.get('n13')?.glide).toEqual({ pitch: 60, start: 0.25, length: 0.75 });
+    expect(byId.get('n14')?.glide?.pitch).toBe(40);
+    expect(byId.get('n14')?.glide?.start).toBe(0);
+    expect(byId.get('n14')?.glide?.length).toBeCloseTo(0.1, 9);
+    // score.get shows what was given; null removes it.
+    const view = toScoreView('sc_x', doc);
+    const shown = view.parts
+      ?.flatMap((x) => x.regions ?? [])
+      .flatMap((r) => ('notes' in r ? (r.notes ?? []) : []))
+      .find((n) => n.note_id === 'n13');
+    expect(shown?.glide).toEqual({ pitch: 60, at_beats: 0.5 });
+    const cleared = edit(doc, ['score.set_notes', { notes: [{ note_id: 'n13', glide: null }] }]);
+    const again = performScore(cleared, { from_beats: 0, until_beats: 12 });
+    expect(partOf(again, 'p1').notes.find((n) => n.note_id === 'n13')?.glide).toBeUndefined();
+    // A glide must start while its note sounds.
+    expect(() =>
+      edit(band(), [
+        'score.add_notes',
+        { region_id: 'r4', notes: [{ ...note('C3', 0, 1), glide: { pitch: 50, at_beats: 1 } }] },
+      ]),
+    ).toThrow(/at or after the note's end/);
   });
 });
 
