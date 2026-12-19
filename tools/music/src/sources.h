@@ -60,6 +60,31 @@ inline double hermite (const float* d, int64_t n, double pos)
 
 inline double pitchHz (double pitch) { return 440.0 * std::pow (2.0, (pitch - 69.0) / 12.0); }
 
+/** An impulse response's channels for a ConvolutionFx at rate `sr`: the audio as it is at its
+    own rate, read with the Hermite reader otherwise (as a clip is); a mono file on both; scaled
+    by gainDb (zones.json gain_db: the gain to unit energy). */
+inline std::array<std::vector<float>, 2> impulseAt (const Audio& a, double sr, double gainDb)
+{
+    std::array<std::vector<float>, 2> out;
+    for (int c = 0; c < 2; ++c)
+    {
+        const float* x = a.channel (c);
+        const auto n = a.frames();
+        const double g = dbToGain (gainDb);
+        if (a.rate == sr)
+        {
+            out[(size_t) c].resize ((size_t) n);
+            for (int64_t i = 0; i < n; ++i) out[(size_t) c][(size_t) i] = (float) (x[i] * g);
+            continue;
+        }
+        const auto m = (int64_t) std::llround ((double) n * sr / a.rate);
+        auto& y = out[(size_t) c];
+        y.resize ((size_t) m);
+        for (int64_t i = 0; i < m; ++i) y[(size_t) i] = (float) (hermite (x, n, (double) i * a.rate / sr) * g);
+    }
+    return out;
+}
+
 //==============================================================================
 /** Base for instruments: keeps the sorted note list and starts voices at their samples. */
 template <typename Voice>

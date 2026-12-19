@@ -9,7 +9,7 @@ import {
   type StoredDevice,
   type StoredPart,
 } from '@cuttingfloor/schema';
-import { findPart, regionLength } from './edit.ts';
+import { findPart, regionLength, sendReaches } from './edit.ts';
 import { beatsToSeconds, tempoAt } from './time.ts';
 
 // A performance: a score flattened into what an engine plays for a range of it. Every time is in
@@ -41,7 +41,7 @@ export interface PerformedDevice {
 
 export interface PerformedSend {
   send_id: string;
-  /** A part in the performance. */
+  /** A part in the performance, or a device whose key input (a compressor's detector) it feeds. */
   to_part_id: string;
   level_db: number;
   /** Taken before the part's own gain and pan. */
@@ -238,6 +238,7 @@ export function performScore(doc: ScoreDoc, options: PerformOptions): Performanc
   const anySolo = doc.parts.some((p) => p.solo);
   const chosen = options.parts ? new Set(options.parts) : undefined;
   const plays = (p: StoredPart) => !p.mute && (!anySolo || p.solo) && (!chosen || chosen.has(p.id));
+  const isMasterDevice = (id: string) => doc.master.devices.some((d) => d.id === id);
   const reach = new Map<string, boolean>();
   const reaches = (id: string): boolean => {
     const known = reach.get(id);
@@ -247,12 +248,24 @@ export function performScore(doc: ScoreDoc, options: PerformOptions): Performanc
     reach.set(id, false);
     let r = false;
     if (p && !p.mute) {
-      r = p.output === 'master' || reaches(p.output) || p.sends.some((s) => reaches(s.to));
+      r =
+        p.output === 'master' ||
+        reaches(p.output) ||
+        p.sends.some((s) => {
+          const to = sendReaches(doc, s.to);
+          // A key on the master reaches it; a key on a part reaches what that part does.
+          return to === null ? isMasterDevice(s.to) : reaches(to);
+        });
     }
     reach.set(id, r);
     return r;
   };
   const live = (id: string) => byId.get(id)?.mute === false && reaches(id);
+  /** A send's target still sounds: a part, a keyed device's part, or a master device. */
+  const sendLive = (to: string) => {
+    const part = sendReaches(doc, to);
+    return part === null ? isMasterDevice(to) : live(part);
+  };
 
   const performed = new Map<string, PerformedPart>();
   for (const p of doc.parts) {
@@ -331,7 +344,13 @@ export function performScore(doc: ScoreDoc, options: PerformOptions): Performanc
   const queue = [...played];
   while (queue.length) {
     const p = byId.get(queue.shift() as string) as StoredPart;
-    for (const next of [p.output, ...p.sends.map((s) => s.to)]) {
+    for (const next of [
+      p.output,
+      ...p.sends.flatMap((s) => {
+        const to = sendReaches(doc, s.to);
+        return to ? [to] : [];
+      }),
+    ]) {
       if (next === 'master' || performed.has(next) || !live(next)) continue;
       performed.set(next, partOf(byId.get(next) as StoredPart, false, [], []));
       queue.push(next);
@@ -352,7 +371,7 @@ export function performScore(doc: ScoreDoc, options: PerformOptions): Performanc
       output: p.output,
       devices: p.devices.filter((d) => d.enabled !== false).map((d) => performDevice(d, tempo)),
       sends: p.sends
-        .filter((s) => live(s.to))
+        .filter((s) => sendLive(s.to))
         .map((s) => ({
           send_id: s.id,
           to_part_id: s.to,

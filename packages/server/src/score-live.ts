@@ -203,7 +203,7 @@ export async function liveMedia(rt: Runtime, token: string, mediaId: string): Pr
 // ---------------------------------------------------------------------------- instruments
 
 interface Content {
-  /** Named instruments and kits: folders with zones.json. */
+  /** Named instruments and kits, and impulse responses (ir_<name>): folders with zones.json. */
   sampled: Set<string>;
   /** Synth presets: the synth params each plays with, whatever params a device gives. */
   presets: Record<string, Record<string, unknown>>;
@@ -211,17 +211,33 @@ interface Content {
 
 let manifest: Promise<Content> | undefined;
 
-/** What the image's content holds (its manifest.json). */
+/** The impulse responses the image's content holds (irs.json), as their folders. */
+async function impulseFolders(): Promise<string[]> {
+  try {
+    const m = JSON.parse(await readFile(join(MUSIC_CONTENT, 'irs.json'), 'utf8')) as {
+      irs?: Record<string, unknown>;
+    };
+    return Object.keys(m.irs ?? {}).map((n) => `ir_${n}`);
+  } catch {
+    return [];
+  }
+}
+
+/** What the image's content holds (its manifest.json and irs.json). */
 function contentManifest(): Promise<Content> {
   manifest ??= readFile(join(MUSIC_CONTENT, 'manifest.json'), 'utf8')
-    .then((t) => {
+    .then(async (t) => {
       const m = JSON.parse(t) as {
         instruments?: string[];
         kits?: string[];
         presets?: Record<string, Record<string, unknown>>;
       };
       return {
-        sampled: new Set([...(m.instruments ?? []), ...(m.kits ?? [])]),
+        sampled: new Set([
+          ...(m.instruments ?? []),
+          ...(m.kits ?? []),
+          ...(await impulseFolders()),
+        ]),
         presets: m.presets ?? {},
       };
     })
@@ -264,10 +280,12 @@ async function zonesOf(name: string): Promise<Zones> {
 }
 
 /** The device names a render project plays, in order. */
+/** The content a project's devices play: their names, and a convolution's ir_<name>. */
 function devicesOf(project: ReturnType<typeof musicProject>['project']): string[] {
   const names = new Set<string>();
   for (const track of [...project.tracks, project.master ?? { devices: [] }])
-    for (const d of track.devices ?? []) names.add(d.name);
+    for (const d of track.devices ?? [])
+      names.add(d.name === 'convolution' ? `ir_${String(d.params?.ir)}` : d.name);
   return [...names];
 }
 

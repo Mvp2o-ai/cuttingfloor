@@ -141,7 +141,7 @@ const EDIT_DESCRIPTIONS: Record<ScoreEditTool, { title: string; description: str
   'score.add_send': {
     title: 'Add send',
     description:
-      "Send a share of a part's sound to another part as well as its own output, at a level in dB: several parts into one shared reverb, or a parallel effect. Returns the new score_id (edit that one next) and the send_id.",
+      "Send a share of a part's sound to another part as well as its own output, at a level in dB: several parts into one shared reverb, or a parallel effect. Or to a compressor's key (to_device_id): the compressor, on another part or the master, then reacts only to what its keys send (sidechain: a kick ducking a bass), and the send's sound is heard nowhere else. Returns the new score_id (edit that one next) and the send_id.",
   },
   'score.set_send': {
     title: 'Set send',
@@ -150,7 +150,7 @@ const EDIT_DESCRIPTIONS: Record<ScoreEditTool, { title: string; description: str
   },
   'score.remove_send': {
     title: 'Remove send',
-    description: 'Remove a send between two parts. Returns the new score_id (edit that one next).',
+    description: 'Remove a send. Returns the new score_id (edit that one next).',
   },
 };
 

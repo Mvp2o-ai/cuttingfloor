@@ -505,6 +505,8 @@ struct Builder
     /** Media and instrument names the project needs that the assets lack. */
     std::set<std::string> missingMedia, missingInstruments;
     std::map<std::string, std::set<size_t>> missingZones;
+    /** Each keyed compressor's bus, by device id (main.cpp's keyBuses). */
+    std::map<std::string, std::shared_ptr<cf::KeyBus>> keyBuses;
 
     void reg (const std::string& key, Param* p, int lat) { graph.params[key].push_back ({ p, lat }); }
 
@@ -657,6 +659,15 @@ struct Builder
         }
     }
 
+    /** A convolution whose response has not arrived: passes its input at `dry` (the response
+        silent) until it does. */
+    std::unique_ptr<Processor> passThrough (cf::ConvolutionFx& x)
+    {
+        auto p = std::make_unique<cf::ConvolutionFx> (std::move (x));
+        p->ir = { std::vector<float> (1, 0.0f), std::vector<float> (1, 0.0f) };
+        return p;
+    }
+
     /** One device's processor (nullptr: an instrument that cannot play yet), its params
         registered at the latency `lat` of the clock it reads. */
     std::unique_ptr<Processor> makeDevice (const Device& d, const TrackDef* track, uint32_t seed, int lat)
@@ -793,9 +804,56 @@ struct Builder
                 auto c = std::make_unique<cf::CompressorFx>();
                 c->threshold = d.p ("threshold_db"); c->ratio = d.p ("ratio"); c->attack = d.p ("attack_ms");
                 c->release = d.p ("release_ms"); c->makeup = d.p ("makeup_db");
+                c->knee = d.p ("knee_db"); c->mix = d.p ("mix"); c->rms = d.p ("rms_ms");
+                c->useRms = d.str ("detector") == "rms";
                 reg (k + "threshold_db", &c->threshold, lat); reg (k + "ratio", &c->ratio, lat); reg (k + "attack_ms", &c->attack, lat);
                 reg (k + "release_ms", &c->release, lat); reg (k + "makeup_db", &c->makeup, lat);
+                reg (k + "knee_db", &c->knee, lat); reg (k + "mix", &c->mix, lat); reg (k + "rms_ms", &c->rms, lat);
+                if (d.numbers.count ("key_highpass_hz"))
+                {
+                    c->keyFilter = true;
+                    c->keyHz = d.p ("key_highpass_hz");
+                    reg (k + "key_highpass_hz", &c->keyHz, lat);
+                }
+                auto bus = keyBuses.find (d.id);
+                if (bus != keyBuses.end()) c->key = bus->second;
                 return c;
+            }
+            case DeviceKind::transient:
+            {
+                auto x = std::make_unique<cf::TransientFx>();
+                x->attackAmount = d.p ("attack"); x->sustainAmount = d.p ("sustain");
+                reg (k + "attack", &x->attackAmount, lat); reg (k + "sustain", &x->sustainAmount, lat);
+                return x;
+            }
+            case DeviceKind::width:
+            {
+                auto x = std::make_unique<cf::WidthFx>();
+                x->width = d.p ("width");
+                reg (k + "width", &x->width, lat);
+                if (d.numbers.count ("mono_below_hz"))
+                {
+                    x->lowMono = true;
+                    x->monoHz = d.p ("mono_below_hz");
+                    reg (k + "mono_below_hz", &x->monoHz, lat);
+                }
+                return x;
+            }
+            case DeviceKind::convolution:
+            {
+                auto x = std::make_unique<cf::ConvolutionFx>();
+                x->wet = d.p ("wet"); x->dry = d.p ("dry");
+                x->predelayMs = d.numbers.at ("predelay_ms").value;
+                reg (k + "wet", &x->wet, lat); reg (k + "dry", &x->dry, lat);
+                // The response is content the host supplies as instrument ir_<name>, one zone.
+                const auto name = "ir_" + d.str ("ir");
+                auto it = assets.instruments.find (name);
+                if (it == assets.instruments.end()) { missingInstruments.insert (name); return passThrough (*x); }
+                auto audio = it->second.audio.empty() ? nullptr : it->second.audio[0];
+                if (audio == nullptr) { missingZones[name].insert (0); return passThrough (*x); }
+                const auto& g = it->second.doc["gain_db"];
+                x->ir = cf::impulseAt (*audio, sr, g.isNumber() ? g.asNumber() : 0.0);
+                return x;
             }
             case DeviceKind::limiter:
             {
@@ -899,6 +957,12 @@ struct Builder
             for (auto& s : P.tracks[i].sends) sendRefs.push_back ({ (int) i, &s });
         graph.sends.resize (sendRefs.size());
 
+        // The track a send feeds: its `to`, or for a key send the compressor's track ("" on the master).
+        auto target = [] (const Send& s) -> const std::string& { return s.keyDevice.empty() ? s.to : s.keyTrack; };
+        for (auto& r : sendRefs)
+            if (! r.send->keyDevice.empty() && ! keyBuses.count (r.send->keyDevice))
+                keyBuses[r.send->keyDevice] = std::make_shared<cf::KeyBus>();
+
         // Processing order: every track after the tracks that output or send to it.
         std::vector<int> state (nt, 0);
         std::function<void (int)> visit = [&] (int i) {
@@ -907,7 +971,7 @@ struct Builder
             for (size_t k = 0; k < nt; ++k)
             {
                 bool feeds = P.tracks[k].output == P.tracks[(size_t) i].id;
-                for (auto& s : P.tracks[k].sends) feeds = feeds || s.to == P.tracks[(size_t) i].id;
+                for (auto& s : P.tracks[k].sends) feeds = feeds || target (s) == P.tracks[(size_t) i].id;
                 if (feeds) visit ((int) k);
             }
             graph.order.push_back (i);
@@ -960,9 +1024,9 @@ struct Builder
             // The return: this track's input and every send to it, to the latest of them.
             std::vector<size_t> incoming;
             for (size_t s = 0; s < sendRefs.size(); ++s)
-                if (sendRefs[s].send->to == def.id && graph.tracks[(size_t) sendRefs[s].from].exists) incoming.push_back (s);
+                if (target (*sendRefs[s].send) == def.id && graph.tracks[(size_t) sendRefs[s].from].exists) incoming.push_back (s);
             bool receives = false;
-            for (auto& sr2 : sendRefs) receives = receives || sr2.send->to == def.id;
+            for (auto& sr2 : sendRefs) receives = receives || target (*sr2.send) == def.id;
             t.hasReturn = receives;
             int lat = inLat;
             if (t.hasReturn)
@@ -1051,6 +1115,27 @@ struct Builder
                 for (size_t s = 0; s < sendRefs.size(); ++s)
                 {
                     if (sendRefs[s].from != ti || sendRefs[s].send->before_gain != before) continue;
+                    const auto& send = *sendRefs[s].send;
+                    if (! send.keyDevice.empty())
+                    {
+                        // The key tap (main.cpp's KeyTapFx), then a silent send to the
+                        // compressor's track: the order and alignment cf-music's aux send gives.
+                        auto key = std::make_unique<cf::KeyTapFx>();
+                        key->level = send.level;
+                        key->bus = keyBuses.at (send.keyDevice);
+                        key->prepare (sr);
+                        reg ("send:" + send.id, &key->level, lat);
+                        t.chain.push_back ({ Graph::Stage::effect, key.get(), lat, -1 });
+                        graph.owned.push_back (std::move (key));
+                        if (send.keyTrack.empty()) continue;
+                        auto& silent = graph.sends[s];
+                        silent.level = { -100.0, nullptr };
+                        silent.lat = lat;
+                        silent.gain = -1;
+                        silent.l.assign (blockSize, 0.0f); silent.r.assign (blockSize, 0.0f);
+                        t.chain.push_back ({ Graph::Stage::sendTap, nullptr, lat, (int) s });
+                        continue;
+                    }
                     auto& tap = graph.sends[s];
                     tap.level = sendRefs[s].send->level;
                     tap.lat = lat;

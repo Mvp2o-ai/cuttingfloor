@@ -116,6 +116,15 @@ Audio thread: `cf_live_render` only. Details are in `include/cf_live.h`. In shor
   order, the count picks the round-robin turn and seeds the random draw. So live chooses what
   cf-music chooses for the same project, and every pass of the loop plays the same takes (the
   loop is one render of the project, over and over); `missing` asks only for the chosen takes.
+- **Keys (sidechain).** A send whose `to` is a compressor's device id feeds that compressor's
+  detector instead of a track: a tap (`cf::KeyTapFx`) at the send's place in the source chain adds
+  the signal at the send's level into the compressor's `cf::KeyBus`, by content position, and the
+  compressor takes each position once. cf-music also gives the compressor's track a silent aux
+  send from the source (-100 dB, so exactly zero), which orders the graph and aligns the two as
+  any send is aligned; live builds the same silent send. A compressor on the master needs none.
+- **Impulse responses.** A convolution's response is content `ir_<name>` (one zone, its gain in
+  zones.json `gain_db`), asked for and supplied like a named instrument's zones; until it arrives
+  the device passes its dry sound and the graph is incomplete.
 - **Release zones.** A zone with `"trigger": "release"` (key-off noise, a damper, a release
   tail) is played by the note's own voice from the note's end, `rt_decay` dB quieter per second
   the note was held, chosen by `plan` as takes are; so it rings over the loop's wrap and a choke
@@ -209,9 +218,12 @@ third-octave band levels, integrated loudness and a null of the two.
 | sends pre and post gain to a shared reverb, a group with filter and saturation, a delay return sending on | 0.001 dB | 0 LU | -139 dB |
 | automation of gain (linear, smooth, hold), pan, a send level and a filter cutoff | 0 dB | 0 LU | identical |
 | sampler slices, a looping sampler, clips (one stretched) through a limiter | 0 dB | 0 LU | -144 dB |
+| mix tools: a kick keying a bass compressor (soft knee, RMS, parallel, key high-pass) through 24 samples of latency and a master compressor, a transient shaper, width (lows mono), a convolution room on a send, five master devices, key level and width automated | 0 dB | 0 LU | -124 dB |
 
 "Identical": every 24-bit sample the same. The rest differ in the float rounding of sums added
-in another order.
+in another order. The mix tools fixture's residual is the last 130 samples of the render, where
+cf-music and the live player end a render with latency differently (the same with only a
+saturation on a track, before the mix tools existed); everything before them is identical.
 
 ## CPU
 

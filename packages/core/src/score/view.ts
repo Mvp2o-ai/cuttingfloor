@@ -237,7 +237,9 @@ export function toScoreView(
             output: p.output,
             sends: p.sends.map((s) => ({
               send_id: s.id,
-              to_part_id: s.to,
+              ...(doc.parts.some((x) => x.id === s.to)
+                ? { to_part_id: s.to }
+                : { to_device_id: s.to }),
               level_db: s.level_db,
               before_gain: s.before_gain,
             })),
@@ -381,7 +383,7 @@ export function fromScoreView(view: ScoreLoadDoc, resolve: ScoreMediaResolver): 
       })),
       sends: p.sends.map((s) => ({
         id: s.send_id,
-        to: s.to_part_id,
+        to: (s.to_part_id ?? s.to_device_id) as string,
         level_db: s.level_db,
         before_gain: s.before_gain,
       })),

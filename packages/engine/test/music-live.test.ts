@@ -516,6 +516,121 @@ function samples(sweep: string, loop: string, clip: string): MusicProjectInput {
   };
 }
 
+/**
+ * The mix tools: a kick keying a bass compressor (soft knee, RMS, parallel, key high-pass) and a
+ * master compressor, a transient shaper on the drums, width on a pad (lows mono), a convolution
+ * room on a send, with the key level and the width automated.
+ */
+function mixTools(): MusicProjectInput {
+  return {
+    sample_rate: 48000,
+    until: 2,
+    tracks: [
+      {
+        id: 'drums',
+        devices: [
+          { id: 'kit', name: 'kit_808' },
+          { id: 'shape', name: 'transient', params: { attack: 0.6, sustain: -0.3 } },
+          // 24 samples of latency ahead of the keys: they must still line up with the bass.
+          { id: 'grit', name: 'saturation', params: { drive_db: 3, wet: 0.3 } },
+        ],
+        notes: drumPattern,
+        sends: [
+          { id: 'key-bass', to: 'bass-comp', level_db: -3, before_gain: true },
+          { id: 'key-master', to: 'm-comp', level_db: 0 },
+          { id: 'drums-room', to: 'room', level_db: -12 },
+        ],
+      },
+      {
+        id: 'bass',
+        devices: [
+          {
+            id: 'bass-synth',
+            name: 'synth',
+            params: {
+              oscillators: [{ wave: 'saw', level: 0.6 }],
+              filter: { type: 'lowpass', cutoff_hz: 700, resonance: 1, slope_db_per_octave: 24 },
+              amp_envelope: { attack_ms: 2, sustain: 1, release_ms: 40 },
+            },
+          },
+          {
+            id: 'bass-comp',
+            name: 'compressor',
+            params: {
+              threshold_db: -30,
+              ratio: 6,
+              attack_ms: 2,
+              release_ms: 90,
+              knee_db: 6,
+              mix: 0.8,
+              detector: 'rms',
+              rms_ms: 8,
+              key_highpass_hz: 60,
+            },
+          },
+        ],
+        notes: [36, 36, 43, 41].map((pitch, i) => ({
+          start: i * 0.5,
+          length: 0.48,
+          pitch,
+          velocity: 110,
+        })),
+      },
+      {
+        id: 'pad',
+        gain_db: -6,
+        devices: [
+          sinePad('pad-synth'),
+          { id: 'pad-width', name: 'width', params: { width: 1.6, mono_below_hz: 150 } },
+          { id: 'pad-chorus', name: 'chorus', params: { rate_hz: 0.5, depth: 0.6, wet: 0.5 } },
+        ],
+        notes: chord(0, [48, 55, 64], 1.9, 90),
+        sends: [{ id: 'pad-room', to: 'room', level_db: -8 }],
+      },
+      {
+        id: 'room',
+        devices: [
+          {
+            id: 'room-ir',
+            name: 'convolution',
+            params: { ir: 'chamber_hall', predelay_ms: 12, wet: 1, dry: 0 },
+          },
+        ],
+      },
+    ],
+    master: {
+      devices: [
+        // Five master devices: past Tracktion's default of four, all must play.
+        { id: 'm-eq', name: 'eq', params: { bands: [{ type: 'highpass', hz: 25 }] } },
+        {
+          id: 'm-comp',
+          name: 'compressor',
+          params: { threshold_db: -24, ratio: 2, attack_ms: 10, release_ms: 150, knee_db: 4 },
+        },
+        { id: 'm-width', name: 'width', params: { width: 1.1 } },
+        { id: 'm-gain', name: 'gain', params: { gain_db: 2 } },
+        { id: 'm-limit', name: 'limiter', params: { ceiling_dbtp: -1, release_ms: 60 } },
+      ],
+    },
+    automation: [
+      {
+        target: { send: 'key-bass', param: 'level_db' },
+        points: [
+          { time: 0, value: -12, curve: 'linear' },
+          { time: 2, value: 0, curve: 'hold' },
+        ],
+      },
+      {
+        target: { device: 'pad-width', param: 'width' },
+        points: [
+          { time: 0, value: 0.5, curve: 'smooth' },
+          { time: 1.5, value: 2, curve: 'hold' },
+        ],
+      },
+    ],
+  };
+}
+
 /** The project played twice in a row: what a loop of it must sound like, as one render. */
 function unrolled(p: MusicProjectInput, times: number): MusicProjectInput {
   const L = p.until;
@@ -721,6 +836,7 @@ describe.skipIf(!ready)('live player', () => {
       sends_groups_returns: { dry: false, project: sends() },
       automation: { dry: false, project: automation() },
       sampler_and_clips: { dry: false, project: samples(media.sweep, media.loop, media.clip) },
+      mix_tools: { dry: false, project: mixTools() },
     };
     const report: Record<string, object> = {};
     const checks: (() => void)[] = [];

@@ -85,7 +85,7 @@ const MusicClip = z.strictObject({
 
 const MusicSend = z.strictObject({
   id,
-  /** The track that receives it. */
+  /** The track that receives it, or a compressor (a device id) whose detector it feeds: a key. */
   to: id,
   level_db: z.number().min(-120).max(6),
   /** Taken before the track's own gain and pan. */

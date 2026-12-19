@@ -708,6 +708,134 @@ describe('score tools', () => {
     // About 60 edits, each a stored score: seconds on a loaded machine.
   }, 60_000);
 
+  it('key a compressor from another part, and keep the key with the score', async () => {
+    const owner = 'keyed';
+    const client = await connect(env.runtime, owner);
+    let id = await create(client);
+    const step = async <T extends ScoreEditTool>(tool: T, args: Record<string, unknown>) => {
+      const r = await edit(client, tool, { score_id: id, ...args });
+      id = r.score_id;
+      return r;
+    };
+    const kick = await step('score.add_part', { name: 'Kick' });
+    const bass = await step('score.add_part', { name: 'Bass' });
+    await step('score.add_device', { part_id: kick.part_id, name: 'kit_808' });
+    await step('score.add_device', {
+      part_id: bass.part_id,
+      name: 'synth',
+      params: { oscillators: [{ wave: 'saw' }] },
+    });
+    const duck = await step('score.add_device', {
+      part_id: bass.part_id,
+      name: 'compressor',
+      params: { threshold_db: -30, ratio: 8, attack_ms: 1, release_ms: 120, knee_db: 6 },
+    });
+    const glue = await step('score.add_device', {
+      master: true,
+      name: 'compressor',
+      params: { threshold_db: -20, ratio: 2, attack_ms: 10, release_ms: 200, mix: 0.5 },
+    });
+    const room = await step('score.add_device', {
+      master: true,
+      name: 'convolution',
+      params: { ir: 'concert_hall', wet: 0.2 },
+    });
+    const width = await step('score.add_device', {
+      master: true,
+      name: 'width',
+      params: { width: 1.3, mono_below_hz: 120 },
+    });
+    const shape = await step('score.add_device', {
+      part_id: kick.part_id,
+      name: 'transient',
+      params: { attack: 0.5 },
+    });
+    const key = await step('score.add_send', {
+      from_part_id: kick.part_id,
+      to_device_id: duck.device_id,
+      level_db: 0,
+      before_gain: true,
+    });
+    await step('score.add_send', {
+      from_part_id: kick.part_id,
+      to_device_id: glue.device_id,
+      level_db: -6,
+    });
+    await step('score.set_automation', {
+      target: { send_id: key.send_id, param: 'level_db' },
+      points: [
+        { at_beats: 0, value: -12, curve: 'linear' },
+        { at_beats: 4, value: 0, curve: 'hold' },
+      ],
+    });
+    const view = ScoreView.parse(await ok(client, 'score.get', { score_id: id }));
+    const sends = view.parts?.find((p) => p.part_id === kick.part_id)?.sends;
+    expect(sends).toEqual([
+      { send_id: key.send_id, to_device_id: duck.device_id, level_db: 0, before_gain: true },
+      expect.objectContaining({ to_device_id: glue.device_id, level_db: -6 }),
+    ]);
+    expect(
+      view.master?.devices?.map((d) => [d.name, d.params]).filter(([n]) => n !== 'compressor'),
+    ).toEqual([
+      ['convolution', { ir: 'concert_hall', wet: 0.2 }],
+      ['width', { width: 1.3, mono_below_hz: 120 }],
+    ]);
+    expect(view.parts?.[0]?.devices?.find((d) => d.device_id === shape.device_id)?.params).toEqual({
+      attack: 0.5,
+    });
+    expect([room.device_id, width.device_id]).toEqual(
+      view.master?.devices?.slice(1).map((d) => d.device_id),
+    );
+    // The document loads back as the same score, keys and all.
+    const loaded = ScoreIdResult.parse(await ok(client, 'score.load', { score: view }));
+    const again = ScoreView.parse(await ok(client, 'score.get', { score_id: loaded.score_id }));
+    expect({ ...again, score_id: null, parent: null }).toEqual({
+      ...view,
+      score_id: null,
+      parent: null,
+    });
+
+    // A key goes to a device with a key input, never to its own part, and one target at a time.
+    const onEffect = await refusal(client, 'score.add_send', {
+      score_id: id,
+      from_part_id: kick.part_id,
+      to_device_id: room.device_id,
+      level_db: 0,
+    });
+    expect(onEffect.message).toMatch(/no key input/);
+    const own = await refusal(client, 'score.add_send', {
+      score_id: id,
+      from_part_id: bass.part_id,
+      to_device_id: duck.device_id,
+      level_db: 0,
+    });
+    expect(own.message).toMatch(/its own part/);
+    const both = await refusal(client, 'score.add_send', {
+      score_id: id,
+      from_part_id: kick.part_id,
+      to_part_id: bass.part_id,
+      to_device_id: duck.device_id,
+      level_db: 0,
+    });
+    expect(both.message).toMatch(/one of to_part_id or to_device_id/);
+    // A loop through a key is a loop: the bass sending to the kick, which keys the bass.
+    const loop = await refusal(client, 'score.add_send', {
+      score_id: id,
+      from_part_id: bass.part_id,
+      to_part_id: kick.part_id,
+      level_db: 0,
+    });
+    expect(loop.message).toMatch(/loop/);
+
+    // Removing the compressor takes its key and the key's automation with it.
+    await step('score.remove_device', { device_id: duck.device_id });
+    const after = ScoreView.parse(await ok(client, 'score.get', { score_id: id }));
+    expect(after.parts?.find((p) => p.part_id === kick.part_id)?.sends).toEqual([
+      expect.objectContaining({ to_device_id: glue.device_id }),
+    ]);
+    expect(after.automation).toEqual([]);
+  });
+
   it('serve the device catalogue', async () => {
     const client = await connect(env.runtime);
     const res = await client.readResource({ uri: 'video://catalog/devices' });
@@ -726,5 +854,17 @@ describe('score tools', () => {
       default: 0,
     });
     expect(body.instruments.kit_acoustic.pitches['36']).toBe('kick (C2)');
+    expect(body.effects.convolution.params.ir.one_of).toEqual([
+      'studio_live_room',
+      'theatre',
+      'chamber_hall',
+      'concert_hall',
+      'concert_hall_long',
+      'church',
+    ]);
+    expect(Object.keys(body.effects.compressor.params)).toEqual(
+      expect.arrayContaining(['knee_db', 'mix', 'detector', 'rms_ms', 'key_highpass_hz']),
+    );
+    expect(Object.keys(body.effects)).toEqual(expect.arrayContaining(['transient', 'width']));
   });
 });

@@ -4,7 +4,13 @@ import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { availableParallelism, cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { CfError, musicContent, musicDevices, type ParamDef } from '@cuttingfloor/schema';
+import {
+  CfError,
+  musicContent,
+  musicDevices,
+  musicImpulses,
+  type ParamDef,
+} from '@cuttingfloor/schema';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   BIN,
@@ -1108,6 +1114,208 @@ describe.skipIf(!ready)('music engine', () => {
     expect(r.loudness.true_peak_dbtp).toBeLessThanOrEqual(-3);
     expect(r.sample_peak_dbfs).toBeGreaterThan(-3.5);
   }, 120_000);
+
+  it('keys a compressor from another part (sidechain), on a part and on the master', async () => {
+    const kicks = [0.5, 1.5].map((start) => ({ start, length: 0.1, pitch: 36, velocity: 127 }));
+    const comp = (id: string) => ({
+      id,
+      name: 'compressor',
+      params: { threshold_db: -40, ratio: 10, attack_ms: 1, release_ms: 80 },
+    });
+    const project = (keyed: boolean, onMaster: boolean): MusicProjectInput => ({
+      sample_rate: 48000,
+      until: 2,
+      tracks: [
+        tone('bass', 45, 0, 2, {
+          devices: [sineSynth('bass-synth', 1), ...(onMaster ? [] : [comp('duck')])],
+        }),
+        {
+          id: 'kick',
+          // Silent itself: only its key (taken before its gain) reaches the compressor.
+          gain_db: -120,
+          devices: [{ id: 'kit', name: 'kit_808' }],
+          notes: kicks,
+          sends: keyed ? [{ id: 'key', to: 'duck', level_db: 0, before_gain: true }] : [],
+        },
+      ],
+      master: { devices: onMaster ? [comp('duck')] : [] },
+    });
+    for (const onMaster of [false, true]) {
+      const where = onMaster ? 'master' : 'part';
+      const keyed = (await render(`key-${where}`, project(true, onMaster))).wav as Wav;
+      const level = (a: number, b: number) => rmsDb(span(keyed.left, a, b));
+      // Between kicks the bass passes untouched (the key is silent there); under a kick it ducks.
+      expect(level(0.2, 0.45), where).toBeCloseTo(-12 - 3.01, 1);
+      expect(level(0.52, 0.6), where).toBeLessThan(level(0.2, 0.45) - 10);
+      expect(level(1.52, 1.6), where).toBeLessThan(level(1.2, 1.45) - 10);
+    }
+    // Unkeyed, the same compressor hears the bass itself and holds it down all the time.
+    const own = (await render('key-none', project(false, false))).wav as Wav;
+    expect(rmsDb(span(own.left, 0.2, 0.45))).toBeLessThan(-12 - 3.01 - 10);
+    // A key goes only to a compressor.
+    await expect(
+      render('key-wrong', {
+        ...project(true, false),
+        tracks: [
+          tone('bass', 45, 0, 2, {
+            devices: [
+              sineSynth('bass-synth', 1),
+              { id: 'duck', name: 'gain', params: { gain_db: 0 } },
+            ],
+          }),
+          ...(project(true, false).tracks?.slice(1) ?? []),
+        ],
+      }),
+    ).rejects.toThrow(/no key input/);
+  }, 180_000);
+
+  it('compresses in parallel (mix), with a soft knee and an RMS detector', async () => {
+    // A 220 Hz sine peaking at -12.04 dBFS (RMS -15.05): attack 1 ms, release 500 ms, so the
+    // gain settles at the reduction for the detector's level.
+    const run = async (name: string, params: Record<string, unknown>) => {
+      const r = await render(`comp-${name}`, {
+        sample_rate: 48000,
+        until: 1.5,
+        tracks: [
+          tone('a', 57, 0, 1.5, {
+            devices: [
+              sineSynth('a-synth', 1),
+              {
+                id: 'c',
+                name: 'compressor',
+                params: { ratio: 4, attack_ms: 1, release_ms: 500, ...params },
+              },
+            ],
+          }),
+        ],
+      });
+      return rmsDb(span((r.wav as Wav).left, 0.8, 1.4));
+    };
+    // Within 0.3 dB of the static curve: the gain recovers a little between peaks.
+    const near = (got: number, want: number) => expect(Math.abs(got - want)).toBeLessThan(0.3);
+    const dry = -12.04 - 3.01;
+    // Peak detector, hard knee: 8.04 dB over a -20 dB threshold at 4:1 takes 6.03 dB off.
+    near(await run('peak', { threshold_db: -20 }), dry - 6.03);
+    // RMS detector: 5.05 dB over takes 3.79 dB off.
+    near(await run('rms', { threshold_db: -20, detector: 'rms', rms_ms: 50 }), dry - 3.79);
+    // Half wet: 0.5 + 0.5 x 0.501 = -2.49 dB.
+    near(await run('mix', { threshold_db: -20, mix: 0.5 }), dry - 2.49);
+    expect(await run('dry', { threshold_db: -20, mix: 0 })).toBeCloseTo(dry, 1);
+    // 6.04 dB under a -6 dB threshold: a hard knee does nothing, a 20 dB knee already 0.29 dB.
+    const hard = await run('hard', { threshold_db: -6 });
+    expect(hard).toBeCloseTo(dry, 1);
+    expect(hard - (await run('soft', { threshold_db: -6, knee_db: 20 }))).toBeCloseTo(0.29, 1);
+  }, 180_000);
+
+  it('shapes transients: attack lifts or softens onsets, sustain lifts tails', async () => {
+    const plucks = [0, 0.5, 1, 1.5].map((start) => ({
+      start,
+      length: 0.45,
+      pitch: 57,
+      velocity: 127,
+    }));
+    const run = async (name: string, params?: Record<string, number>) => {
+      const r = await render(`transient-${name}`, {
+        sample_rate: 48000,
+        until: 2,
+        tracks: [
+          {
+            id: 'p',
+            devices: [
+              {
+                id: 'p-synth',
+                name: 'synth',
+                params: {
+                  oscillators: [{ wave: 'saw', level: 1 }],
+                  amp_envelope: { attack_ms: 0, decay_ms: 250, sustain: 0.1, release_ms: 20 },
+                },
+              },
+              ...(params ? [{ id: 't', name: 'transient', params }] : []),
+            ],
+            notes: plucks,
+          },
+        ],
+      });
+      const x = (r.wav as Wav).left;
+      return {
+        onset: 20 * Math.log10(peak(span(x, 0.5, 0.505))),
+        tail: rmsDb(span(x, 0.8, 0.95)),
+      };
+    };
+    const plain = await run('none');
+    const punch = await run('attack', { attack: 1 });
+    const soft = await run('soft', { attack: -1 });
+    const long = await run('sustain', { sustain: 1 });
+    expect(punch.onset - punch.tail).toBeGreaterThan(plain.onset - plain.tail + 3);
+    expect(soft.onset - soft.tail).toBeLessThan(plain.onset - plain.tail - 3);
+    expect(long.tail).toBeGreaterThan(plain.tail + 3);
+    // Neutral settings change nothing.
+    const zero = await run('zero', { attack: 0, sustain: 0 });
+    expect(zero.tail).toBeCloseTo(plain.tail, 6);
+  }, 180_000);
+
+  it('sets stereo width by mid and side, the lows mono below mono_below_hz', async () => {
+    const run = async (name: string, params: Record<string, number>) => {
+      const r = await render(`width-${name}`, {
+        sample_rate: 48000,
+        until: 1,
+        tracks: [
+          tone('low', 45, 0, 1, { pan: -0.6, output: 'bus' }),
+          tone('high', 84, 0, 1, { pan: 0.6, output: 'bus' }),
+          { id: 'bus', devices: [{ id: 'w', name: 'width', params }] },
+        ],
+      });
+      const { left, right } = r.wav as Wav;
+      const mid = left.map((l, i) => (l + (right[i] as number)) / 2).subarray(9600, 43200);
+      const side = left.map((l, i) => (l - (right[i] as number)) / 2).subarray(9600, 43200);
+      return { mid, side };
+    };
+    const same = await run('one', { width: 1 });
+    const mono = await run('zero', { width: 0 });
+    const wide = await run('two', { width: 2 });
+    const lows = await run('lows', { width: 2, mono_below_hz: 300 });
+    expect(rmsDb(mono.side)).toBeLessThan(-140);
+    expect(rmsDb(wide.side) - rmsDb(same.side)).toBeCloseTo(6.02, 1);
+    expect(rmsDb(wide.mid)).toBeCloseTo(rmsDb(same.mid), 3);
+    // 110 Hz: its side is gone; 1047 Hz: twice as wide.
+    expect(toneDb(lows.side, 110)).toBeLessThan(toneDb(same.side, 110) - 25);
+    expect(toneDb(lows.side, 1046.5) - toneDb(same.side, 1046.5)).toBeCloseTo(6.02, 0);
+  }, 180_000);
+
+  it('plays each recorded space by convolution, with no latency and unit energy', async () => {
+    const built = JSON.parse(await readFile(join(MUSIC_CONTENT, 'irs.json'), 'utf8')) as {
+      irs: Record<string, { decay_seconds: number }>;
+    };
+    const catalog = musicImpulses().irs;
+    expect(Object.keys(built.irs).sort()).toEqual(Object.keys(catalog).sort());
+    const click = await makeTone('click', "aevalsrc='if(lt(t,1/48000),0.5,0)':s=48000", 0.1);
+    for (const [name, spec] of Object.entries(catalog)) {
+      expect(built.irs[name]?.decay_seconds, name).toBeCloseTo(spec.decay_seconds, 0);
+      const r = await render(`ir-${name}`, {
+        sample_rate: 48000,
+        until: 0.5 + spec.decay_seconds * 2,
+        tracks: [
+          {
+            id: 'c',
+            clips: [{ file: click, at: 0.5 }],
+            devices: [{ id: 'cv', name: 'convolution', params: { ir: name, wet: 1, dry: 0 } }],
+          },
+        ],
+      });
+      const { left, right } = r.wav as Wav;
+      // Nothing before the click; the space answers at once.
+      expect(rmsDb(span(left, 0.3, 0.4995)), name).toBeLessThan(-140);
+      expect(peak(span(left, 0.5, 0.52)), name).toBeGreaterThan(1e-3);
+      // Unit energy: the response passes the click's energy (0.25), within 1 dB.
+      let e = 0;
+      for (const ch of [left, right]) for (const v of ch) e += (v * v) / 2;
+      expect(10 * Math.log10(e / 0.25), name).toBeCloseTo(0, 0);
+      // It rings on: 30 dB down by about the stated decay's half.
+      const start = rmsDb(span(left, 0.5, 0.55));
+      const later = rmsDb(span(left, 0.5 + spec.decay_seconds, 0.55 + spec.decay_seconds));
+      expect(start - later, name).toBeGreaterThan(30);
+    }
+  }, 300_000);
 
   it('has the same devices, params and ranges in the TypeScript catalog as in the engine', async () => {
     const { stdout } = await exec(BIN.music, ['catalog', '--content', MUSIC_CONTENT], {

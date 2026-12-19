@@ -75,6 +75,7 @@ export interface DeviceSpec {
 const NO_DEFAULT = new Set([
   'reverb.decay_seconds',
   'reverb.wet',
+  'convolution.wet',
   'delay.wet',
   'chorus.rate_hz',
   'chorus.depth',

@@ -72,6 +72,28 @@ export function musicContent(): ContentSpec {
   return content;
 }
 
+export interface ImpulseSpec {
+  description: string;
+  source: string;
+  /** T30 of the response as built, seconds. */
+  decay_seconds: number;
+}
+
+interface ImpulseContent {
+  sources: Record<string, { title: string; licence: string; record: string }>;
+  irs: Record<string, ImpulseSpec>;
+}
+
+let impulses: ImpulseContent | undefined;
+
+/** packages/schema/src/ir-content.json: the recorded impulse responses convolution plays. */
+export function musicImpulses(): ImpulseContent {
+  impulses ??= JSON.parse(
+    readFileSync(new URL('./ir-content.json', import.meta.url), 'utf8'),
+  ) as ImpulseContent;
+  return impulses;
+}
+
 const ms = (description: string, d?: number): NumberParam => ({
   kind: 'number',
   min: 0,
@@ -185,15 +207,79 @@ function effects(): DeviceDef[] {
     {
       name: 'compressor',
       kind: 'effect',
-      description: 'Compressor: feed-forward, stereo-linked peak detector, hard knee',
+      description:
+        "Compressor: feed-forward, stereo-linked. Its detector hears its own input, or, when parts send to this device (a send's to_device_id), only those sends: a key (sidechain). mix blends with the input for parallel compression",
       params: {
         threshold_db: db('Level above which it compresses', -96, 0),
         ratio: amount('Input dB over the threshold per output dB', 1, 100),
         attack_ms: { ...ms('How fast gain reduction rises', 10), max: 2000 },
         release_ms: { ...ms('How fast gain reduction falls', 100), max: 10000 },
-        makeup_db: db('Gain after compressing', -48, 48, 0),
+        makeup_db: db('Gain after compressing (on the compressed sound, before mix)', -48, 48, 0),
+        knee_db: db('Width of the soft knee centred on the threshold: 0 is a hard knee', 0, 48, 0),
+        mix: amount(
+          'Share of the compressed sound: 1 only it, 0.5 half and half with the input',
+          0,
+          1,
+          1,
+        ),
+        detector: {
+          kind: 'choice',
+          choices: ['peak', 'rms'],
+          default: 'peak',
+          description:
+            "What the detector reads: the louder channel's peak, or the mean power over rms_ms",
+        },
+        rms_ms: { ...amount('Window the rms detector averages over', 0.1, 1000, 10), unit: 'ms' },
+        key_highpass_hz: {
+          ...amount(
+            'High-pass (12 dB per octave) on what the detector hears, so lows trigger it less',
+            10,
+            2000,
+          ),
+          unit: 'Hz',
+          optional: true,
+        },
       },
     },
+    {
+      name: 'transient',
+      kind: 'effect',
+      description:
+        'Transient shaper: lifts or softens each onset (attack) and each tail (sustain) by how far the level moves, not how loud it is; stereo-linked, no latency',
+      params: {
+        attack: amount(
+          'Onsets: 1 doubles how far each hit jumps above what came before (in dB), -1 flattens it',
+          -1,
+          2,
+          0,
+        ),
+        sustain: amount(
+          'Tails: 1 holds a decaying tail up by as much as it has fallen since the hit (within 400 ms), -1 lets it fall twice as far',
+          -1,
+          2,
+          0,
+        ),
+      },
+    },
+    {
+      name: 'width',
+      kind: 'effect',
+      description:
+        'Stereo width by mid and side: the side (L - R) scaled, the mid (L + R) unchanged',
+      params: {
+        width: amount('Side level: 0 mono, 1 unchanged, 2 twice as wide', 0, 4, 1),
+        mono_below_hz: {
+          ...amount(
+            'The side high-passed here (24 dB per octave): the lows mono at any width',
+            10,
+            1000,
+          ),
+          unit: 'Hz',
+          optional: true,
+        },
+      },
+    },
+    convolution(),
     {
       name: 'limiter',
       kind: 'effect',
@@ -257,6 +343,29 @@ function effects(): DeviceDef[] {
       params: { gain_db: db('Level', -96, 48) },
     },
   ];
+}
+
+function convolution(): DeviceDef {
+  const irs = musicImpulses().irs;
+  const names = Object.keys(irs);
+  return {
+    name: 'convolution',
+    kind: 'effect',
+    description: `Convolution reverb: the sound played in a recorded space (an impulse response), each channel through its channel of the response, no latency. Responses (decay = time to fall 60 dB): ${names
+      .map((n) => `${n}: ${irs[n]?.description} (${irs[n]?.decay_seconds} s)`)
+      .join('; ')}`,
+    params: {
+      ir: { kind: 'choice', choices: names, description: 'The recorded space' },
+      predelay_ms: fixed('Delay before the response, read once', 0, 500, 'ms', 0),
+      wet: amount(
+        'Level of the reverb (1 passes as much power as it takes in, for noise)',
+        0,
+        4,
+        0.25,
+      ),
+      dry: amount('Level of the input', 0, 4, 1),
+    },
+  };
 }
 
 function instruments(): DeviceDef[] {
@@ -389,6 +498,9 @@ function instruments(): DeviceDef[] {
   }
   return list;
 }
+
+/** Devices with a key input: a send may feed their detector (score.add_send to_device_id). */
+export const KEY_INPUT_DEVICES: readonly string[] = ['compressor'];
 
 let catalog: Map<string, DeviceDef> | undefined;
 

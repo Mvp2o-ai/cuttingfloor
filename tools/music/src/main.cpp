@@ -171,12 +171,23 @@ struct Content
 {
     juce::File dir;
     juce::var manifest;
-    std::vector<std::string> instruments, kits, presets;
+    std::vector<std::string> instruments, kits, presets, impulses;
     std::map<std::string, juce::var> zones;
+
+    /** The content folder of an impulse response (convolution's `ir`). */
+    static std::string impulseFolder (const std::string& name) { return "ir_" + name; }
 
     void load (const juce::File& d)
     {
         dir = d;
+        // irs.json: the impulse responses (tools/music/content/build_irs.py), by name.
+        auto irs = d.getChildFile ("irs.json");
+        if (irs.existsAsFile())
+        {
+            const auto doc = juce::JSON::parse (irs.loadFileAsString());
+            if (auto* o = doc["irs"].getDynamicObject())
+                for (auto& p : o->getProperties()) impulses.push_back (p.name.toString().toStdString());
+        }
         auto file = d.getChildFile ("manifest.json");
         if (! file.existsAsFile()) return;
         manifest = juce::JSON::parse (file);
@@ -235,7 +246,7 @@ struct Loader
     std::map<std::string, DeviceDef> defs;
     Project project;
 
-    Loader (Content& c, AudioFiles& f) : content (c), files (f), defs (deviceDefs (c.instruments, c.kits, c.presets)) {}
+    Loader (Content& c, AudioFiles& f) : content (c), files (f), defs (deviceDefs (c.instruments, c.kits, c.presets, c.impulses)) {}
 
     void load (const juce::var& root)
     {
@@ -363,7 +374,18 @@ struct Loader
             for (auto& s : t.sends)
             {
                 if (s.to == t.id) fail (s.path + ".to", "a track cannot send to itself");
-                if (track (s.to) == nullptr) fail (s.path + ".to", "no track " + s.to);
+                if (track (s.to) != nullptr) continue;
+                // Not a track: a compressor, whose key the send feeds.
+                const Device* d = nullptr;
+                for (auto& other : project.tracks)
+                    for (auto& dv : other.devices)
+                        if (dv.id == s.to) { d = &dv; s.keyTrack = other.id; }
+                for (auto& dv : project.master)
+                    if (dv.id == s.to) { d = &dv; s.keyTrack.clear(); }
+                if (d == nullptr) fail (s.path + ".to", "no track or device " + s.to);
+                if (d->def->kind != DeviceKind::compressor) fail (s.path + ".to", d->name + " " + s.to + " has no key input (a compressor has)");
+                if (s.keyTrack == t.id) fail (s.path + ".to", "a track cannot key a compressor of its own");
+                s.keyDevice = s.to;
             }
             bool instrument = false;
             for (auto& d : t.devices) instrument = instrument || (d.def->instrument() && d.enabled);
@@ -379,17 +401,24 @@ struct Loader
             if (s == 1) fail (t.path, "routing loops back: " + chain);
             s = 1;
             if (t.output != "master") visit (*track (t.output), chain + " -> " + t.output);
-            for (auto& send : t.sends) visit (*track (send.to), chain + " -> " + send.to);
+            for (auto& send : t.sends)
+            {
+                const auto& to = send.keyDevice.empty() ? send.to : send.keyTrack;
+                if (! to.empty()) visit (*track (to), chain + " -> " + to);
+            }
             s = 2;
         };
         for (auto& t : project.tracks) visit (t, t.id);
-        // One aux bus per track that receives sends.
+        // One aux bus per track that receives sends. A key send makes its compressor's track a
+        // receiver too (a silent send), so the graph runs the key before the compressor.
         std::map<std::string, int> bus;
         for (auto& t : project.tracks)
             for (auto& s : t.sends)
             {
-                if (! bus.count (s.to)) { const int b = (int) bus.size(); bus[s.to] = b; }
-                s.bus = bus[s.to];
+                const auto& to = s.keyDevice.empty() ? s.to : s.keyTrack;
+                if (to.empty()) continue;
+                if (! bus.count (to)) { const int b = (int) bus.size(); bus[to] = b; }
+                s.bus = bus[to];
             }
     }
 
@@ -611,6 +640,9 @@ std::unique_ptr<Synth> makeSynth (const Device& d, const juce::var& params, bool
     return s;
 }
 
+/** Each keyed compressor's bus, by device id: its key sends add into it. */
+std::map<std::string, std::shared_ptr<KeyBus>> keyBuses;
+
 std::unique_ptr<Processor> makeDevice (const Device& d, const TrackDef* track, const Project& project, Content& content, AudioFiles& files, uint32_t seed)
 {
     const auto notes = track != nullptr ? playedNotes (*track, project) : std::vector<Note> {};
@@ -726,6 +758,11 @@ std::unique_ptr<Processor> makeDevice (const Device& d, const TrackDef* track, c
             auto c = std::make_unique<CompressorFx>();
             c->threshold = d.p ("threshold_db"); c->ratio = d.p ("ratio"); c->attack = d.p ("attack_ms");
             c->release = d.p ("release_ms"); c->makeup = d.p ("makeup_db");
+            c->knee = d.p ("knee_db"); c->mix = d.p ("mix"); c->rms = d.p ("rms_ms");
+            c->useRms = d.str ("detector") == "rms";
+            if (d.numbers.count ("key_highpass_hz")) { c->keyFilter = true; c->keyHz = d.p ("key_highpass_hz"); }
+            auto bus = keyBuses.find (d.id);
+            if (bus != keyBuses.end()) c->key = bus->second;
             return c;
         }
         case DeviceKind::limiter: { auto l = std::make_unique<LimiterFx> ((double) project.sampleRate); l->ceiling = d.p ("ceiling_dbtp"); l->release = d.p ("release_ms"); return l; }
@@ -738,6 +775,26 @@ std::unique_ptr<Processor> makeDevice (const Device& d, const TrackDef* track, c
         case DeviceKind::delay: { auto x = std::make_unique<DelayFx>(); x->time = d.p ("time_ms"); x->feedback = d.p ("feedback"); x->wet = d.p ("wet"); return x; }
         case DeviceKind::chorus: { auto x = std::make_unique<ChorusFx>(); x->rate = d.p ("rate_hz"); x->depth = d.p ("depth"); x->wet = d.p ("wet"); return x; }
         case DeviceKind::saturation: { auto x = std::make_unique<SaturationFx>(); x->drive = d.p ("drive_db"); x->wet = d.p ("wet"); return x; }
+        case DeviceKind::transient: { auto x = std::make_unique<TransientFx>(); x->attackAmount = d.p ("attack"); x->sustainAmount = d.p ("sustain"); return x; }
+        case DeviceKind::width:
+        {
+            auto x = std::make_unique<WidthFx>();
+            x->width = d.p ("width");
+            if (d.numbers.count ("mono_below_hz")) { x->lowMono = true; x->monoHz = d.p ("mono_below_hz"); }
+            return x;
+        }
+        case DeviceKind::convolution:
+        {
+            auto x = std::make_unique<ConvolutionFx>();
+            x->wet = d.p ("wet"); x->dry = d.p ("dry");
+            x->predelayMs = d.numbers.at ("predelay_ms").value;
+            const auto folder = Content::impulseFolder (d.str ("ir"));
+            const auto& doc = content.zonesFor (folder);
+            const auto file = content.dir.getChildFile (juce::String (folder)).getChildFile (doc["zones"][0]["file"].toString());
+            auto a = files.load (file.getFullPathName().toStdString(), d.path + ".params.ir");
+            x->ir = impulseAt (*a, (double) project.sampleRate, isNumber (doc["gain_db"]) ? (double) doc["gain_db"] : 0.0);
+            return x;
+        }
     }
     fail (d.path, "device " + d.name + " cannot be built", "engine_error");
 }
@@ -871,7 +928,7 @@ int catalog (const juce::File& contentDir)
     Content content;
     content.load (contentDir);
     auto* root = new juce::DynamicObject();
-    for (auto& [name, def] : deviceDefs (content.instruments, content.kits, content.presets))
+    for (auto& [name, def] : deviceDefs (content.instruments, content.kits, content.presets, content.impulses))
     {
         auto* params = new juce::DynamicObject();
         for (auto& s : def.params) params->setProperty (juce::Identifier (s.key), specJson (s));
@@ -918,6 +975,9 @@ int run (te::Engine& engine, const std::string& command, const juce::StringArray
     std::vector<int> masterChain;
     uint32_t seed = 1;
     auto add = [] (std::unique_ptr<Processor> p) { processors.push_back (std::move (p)); return (int) processors.size() - 1; };
+    for (auto& t : project.tracks)
+        for (auto& s : t.sends)
+            if (! s.keyDevice.empty() && ! keyBuses.count (s.keyDevice)) keyBuses[s.keyDevice] = std::make_shared<KeyBus>();
     for (size_t i = 0; i < project.tracks.size(); ++i)
     {
         auto& t = project.tracks[i];
@@ -978,7 +1038,10 @@ int run (te::Engine& engine, const std::string& command, const juce::StringArray
         return p;
     };
     std::map<std::string, int> busOf;
-    for (auto& t : project.tracks) for (auto& s : t.sends) busOf[s.to] = s.bus;
+    for (auto& t : project.tracks)
+        for (auto& s : t.sends)
+            if (s.keyDevice.empty()) busOf[s.to] = s.bus;
+            else if (! s.keyTrack.empty()) busOf[s.keyTrack] = s.bus;
 
     for (size_t i = 0; i < project.tracks.size(); ++i)
     {
@@ -1004,6 +1067,24 @@ int run (te::Engine& engine, const std::string& command, const juce::StringArray
             for (auto& s : def.sends)
             {
                 if (s.before_gain != before) continue;
+                if (! s.keyDevice.empty())
+                {
+                    // The key: a tap into the compressor's bus, then (when the compressor is on a
+                    // track) a silent aux send to that track, which makes the graph run this
+                    // track's tap before it and aligns the two as any send is aligned.
+                    auto tap = std::make_unique<KeyTapFx>();
+                    tap->level = s.level;
+                    tap->bus = keyBuses.at (s.keyDevice);
+                    tap->prepare (sr);
+                    insert (plugin (add (std::move (tap))));
+                    if (s.keyTrack.empty()) continue;
+                    auto sp = edit->getPluginCache().createNewPlugin (te::AuxSendPlugin::xmlTypeName, {});
+                    auto* send = dynamic_cast<te::AuxSendPlugin*> (sp.get());
+                    send->busNumber = s.bus;
+                    send->setGainDb (-100.0f);
+                    insert (sp);
+                    continue;
+                }
                 auto sp = edit->getPluginCache().createNewPlugin (te::AuxSendPlugin::xmlTypeName, {});
                 auto* send = dynamic_cast<te::AuxSendPlugin*> (sp.get());
                 send->busNumber = s.bus;
@@ -1161,6 +1242,7 @@ int main (int argc, char* argv[])
             rc = 1;
         }
         cf::processors.clear();
+        cf::keyBuses.clear();
     }
     juce::Logger::setCurrentLogger (nullptr);
     return rc;

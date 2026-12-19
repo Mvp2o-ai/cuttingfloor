@@ -324,7 +324,13 @@ export const ScoreEditArgs = {
   }),
   'score.add_send': z.object({
     from_part_id: z.string().describe('The part sent from'),
-    to_part_id: z.string().describe('The part that receives it'),
+    to_part_id: z.string().optional().describe('The part that receives it'),
+    to_device_id: z
+      .string()
+      .optional()
+      .describe(
+        "Instead of a part: a compressor (on another part or the master) whose detector it feeds, a key (sidechain); the compressor then reacts only to its keys, and the send's sound is heard nowhere else",
+      ),
     level_db: Gain.describe('How much is sent'),
     before_gain: z
       .boolean()
@@ -592,7 +598,8 @@ export const ScorePartView = z.object({
   sends: z.array(
     z.object({
       send_id: z.string(),
-      to_part_id: z.string(),
+      to_part_id: z.string().optional(),
+      to_device_id: z.string().optional().describe("A compressor's key the send feeds"),
       level_db: z.number(),
       before_gain: z.boolean(),
     }),
@@ -686,7 +693,8 @@ export const ScoreLoadDoc = z.object({
         sends: z.array(
           z.object({
             send_id: z.string(),
-            to_part_id: z.string(),
+            to_part_id: z.string().optional(),
+            to_device_id: z.string().optional(),
             level_db: Gain,
             before_gain: z.boolean(),
           }),

@@ -405,20 +405,93 @@ struct EqFx : Processor
 };
 
 //==============================================================================
-/** Feed-forward compressor, stereo-linked peak detector, hard knee; attack and release smooth
-    the gain reduction in dB. */
+/** A compressor's key input: what other parts send it, by content sample position. Taps
+    (KeyTapFx) add into it; the compressor reads a position once and clears it, so the next pass
+    of a loop starts that slot afresh. The graph runs every tap of a position before the
+    compressor reads it (the engine makes them its inputs), and the ring holds far more than
+    any latency between them. Sized at construction: nothing allocates while it plays. */
+struct KeyBus
+{
+    static constexpr int64_t size = 1 << 15, mask = size - 1;
+    std::vector<float> l = std::vector<float> ((size_t) size, 0.0f), r = std::vector<float> ((size_t) size, 0.0f);
+    std::vector<int64_t> stamp = std::vector<int64_t> ((size_t) size, std::numeric_limits<int64_t>::min());
+
+    void add (int64_t p, double x, double y)
+    {
+        const auto s = (size_t) (p & mask);
+        if (stamp[s] != p) { stamp[s] = p; l[s] = 0; r[s] = 0; }
+        l[s] = (float) (l[s] + x);
+        r[s] = (float) (r[s] + y);
+    }
+
+    /** The key at p (silence when nothing was sent there), then cleared. */
+    void take (int64_t p, double& x, double& y)
+    {
+        const auto s = (size_t) (p & mask);
+        if (stamp[s] == p) { x = l[s]; y = r[s]; stamp[s] = std::numeric_limits<int64_t>::min(); }
+        else { x = 0; y = 0; }
+    }
+};
+
+/** A send to a compressor's key: adds the signal at `level` dB into the bus, and passes the
+    audio on unchanged. */
+struct KeyTapFx : Processor
+{
+    Param level;
+    std::shared_ptr<KeyBus> bus;
+    double sr = 48000;
+    void prepare (double s) override { sr = s; }
+    void process (float* L, float* R, int n, int64_t pos) override
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            const double g = dbToGain (level.at ((double) (pos + i) / sr));
+            bus->add (pos + i, L[i] * g, R[i] * g);
+        }
+    }
+};
+
+/** Feed-forward compressor, stereo-linked. The detector hears the input, or the key when other
+    parts send to it (KeyBus), optionally high-passed (12 dB per octave); it reads the peak (the
+    larger channel) or the RMS (the channels' mean power over rms_ms). Gain reduction over the
+    threshold is (1 - 1/ratio) per dB, with a quadratic knee knee_db wide centred on the
+    threshold; attack and release smooth it in dB. mix blends the compressed sound with the
+    input (parallel compression); makeup applies to the compressed sound. With knee 0, mix 1, a
+    peak detector and no key it is the plain compressor it always was. */
 struct CompressorFx : Processor
 {
     Param threshold, ratio, attack, release, makeup;
-    double sr = 48000, gr = 0;
+    Param knee { 0, nullptr }, mix { 1, nullptr }, rms { 10, nullptr }, keyHz { 0, nullptr };
+    bool useRms = false, keyFilter = false;
+    std::shared_ptr<KeyBus> key;
+    double sr = 48000, gr = 0, power = 0;
+    SlopeFilter hp;
 
-    void prepare (double s) override { sr = s; gr = 0; }
+    void prepare (double s) override
+    {
+        sr = s; gr = 0; power = 0;
+        hp = {};
+        hp.configure (FilterType::highpass, 12);
+        if (keyFilter) hp.set (keyHz.at (0), 0.70710678, sr);
+    }
 
     static double coeff (double ms, double sr) { return ms <= 0 ? 0.0 : std::exp (-1.0 / (ms * 0.001 * sr)); }
 
+    /** dB of gain reduction for a detector level, threshold, ratio and knee width. */
+    static double reduction (double level, double thr, double rat, double w)
+    {
+        const double slope = 1.0 - 1.0 / rat;
+        if (w <= 0) return level > thr ? (level - thr) * slope : 0.0;
+        const double over = level - thr;
+        if (2 * over <= -w) return 0.0;
+        if (2 * over >= w) return over * slope;
+        const double x = over + w / 2;
+        return slope * x * x / (2 * w);
+    }
+
     void process (float* L, float* R, int n, int64_t pos) override
     {
-        double ca = 0, cr = 0, thr = 0, rat = 1, mk = 0;
+        double ca = 0, cr = 0, thr = 0, rat = 1, mk = 0, w = 0, wet = 1, cp = 0;
         for (int i = 0; i < n; ++i)
         {
             if (i == 0 || ((pos + i) & 31) == 0)
@@ -429,15 +502,346 @@ struct CompressorFx : Processor
                 thr = threshold.at (t);
                 rat = std::max (1.0, ratio.at (t));
                 mk = makeup.at (t);
+                w = knee.at (t);
+                wet = std::clamp (mix.at (t), 0.0, 1.0);
+                if (useRms) cp = coeff (rms.at (t), sr);
+                if (keyFilter && keyHz.moves()) hp.set (keyHz.at (t), 0.70710678, sr);
             }
-            const double peak = std::max (std::abs ((double) L[i]), std::abs ((double) R[i]));
-            const double level = peak > 1e-12 ? 20 * std::log10 (peak) : -240.0;
-            const double target = level > thr ? (level - thr) * (1.0 - 1.0 / rat) : 0.0;
+            double dl = L[i], dr = R[i];
+            if (key) key->take (pos + i, dl, dr);
+            if (keyFilter) { dl = hp.tick (0, dl); dr = hp.tick (1, dr); }
+            double level;
+            if (useRms)
+            {
+                power = 0.5 * (dl * dl + dr * dr) + (power - 0.5 * (dl * dl + dr * dr)) * cp;
+                level = power > 1e-24 ? 10 * std::log10 (power) : -240.0;
+            }
+            else
+            {
+                const double peak = std::max (std::abs (dl), std::abs (dr));
+                level = peak > 1e-12 ? 20 * std::log10 (peak) : -240.0;
+            }
+            const double target = reduction (level, thr, rat, w);
             const double c = target > gr ? ca : cr;
             gr = target + (gr - target) * c;
             const double g = dbToGain (mk - gr);
+            if (wet >= 1.0)
+            {
+                L[i] = (float) (L[i] * g);
+                R[i] = (float) (R[i] * g);
+            }
+            else
+            {
+                const double m = (1.0 - wet) + wet * g;
+                L[i] = (float) (L[i] * m);
+                R[i] = (float) (R[i] * m);
+            }
+        }
+    }
+};
+
+//==============================================================================
+/** Transient shaper: attack lifts (or, negative, softens) each onset, sustain lifts (or cuts)
+    each tail, by how far the level moves rather than how loud it is. Three stereo-linked peak
+    followers: fast (1 ms up, 50 ms down), slow to rise (25 ms up, 50 ms down) and slow to fall
+    (1 ms up, 400 ms down). At an onset the fast one leads the slow-rising one by d dB, and the
+    gain moves attack x d; in a tail the slow-falling one stays above the fast one by d dB, and
+    the gain moves sustain x d. So attack 1 doubles how far a hit jumps above what came before,
+    -1 flattens it; sustain 1 holds a decaying tail up by as much as it has fallen since the hit
+    (within 400 ms), -1 lets it fall twice as far. The gain stays within -48 to +24 dB. */
+struct TransientFx : Processor
+{
+    Param attackAmount, sustainAmount;
+    double sr = 48000;
+    double fast = 0, slowUp = 0, slowDown = 0;
+    double fa = 0, fr = 0, sa = 0, sd = 0;
+
+    void prepare (double s) override
+    {
+        sr = s;
+        fast = slowUp = slowDown = 0;
+        fa = CompressorFx::coeff (1, sr);
+        fr = CompressorFx::coeff (50, sr);
+        sa = CompressorFx::coeff (25, sr);
+        sd = CompressorFx::coeff (400, sr);
+    }
+
+    static double follow (double e, double x, double up, double down) { return x + (e - x) * (x > e ? up : down); }
+    static double db (double v) { return 20 * std::log10 (std::max (v, 1e-6)); }
+
+    void process (float* L, float* R, int n, int64_t pos) override
+    {
+        double a = 0, s = 0;
+        for (int i = 0; i < n; ++i)
+        {
+            if (i == 0 || ((pos + i) & 31) == 0)
+            {
+                const double t = (double) (pos + i) / sr;
+                a = attackAmount.at (t);
+                s = sustainAmount.at (t);
+            }
+            const double x = std::max (std::abs ((double) L[i]), std::abs ((double) R[i]));
+            fast = follow (fast, x, fa, fr);
+            slowUp = follow (slowUp, x, sa, fr);
+            slowDown = follow (slowDown, x, fa, sd);
+            const double onset = std::max (0.0, db (fast) - db (slowUp));
+            const double tail = std::max (0.0, db (slowDown) - db (fast));
+            const double g = dbToGain (std::clamp (a * onset + s * tail, -48.0, 24.0));
             L[i] = (float) (L[i] * g);
             R[i] = (float) (R[i] * g);
+        }
+    }
+};
+
+//==============================================================================
+/** Stereo width by mid and side: side = (L - R) / 2 times width (0 mono, 1 unchanged, 2 twice
+    as wide), mid = (L + R) / 2 unchanged. With mono_below_hz the side is high-passed there
+    (24 dB per octave), so the lows are mono whatever the width. */
+struct WidthFx : Processor
+{
+    Param width, monoHz { 0, nullptr };
+    bool lowMono = false;
+    SlopeFilter hp;
+    double sr = 48000;
+
+    void prepare (double s) override
+    {
+        sr = s;
+        hp = {};
+        hp.configure (FilterType::highpass, 24);
+        if (lowMono) hp.set (monoHz.at (0), 0.70710678, sr);
+    }
+
+    void process (float* L, float* R, int n, int64_t pos) override
+    {
+        double w = 1;
+        for (int i = 0; i < n; ++i)
+        {
+            if (i == 0 || ((pos + i) & 31) == 0)
+            {
+                const double t = (double) (pos + i) / sr;
+                w = width.at (t);
+                if (lowMono && monoHz.moves()) hp.set (monoHz.at (t), 0.70710678, sr);
+            }
+            const double m = 0.5 * ((double) L[i] + (double) R[i]);
+            double sd = 0.5 * ((double) L[i] - (double) R[i]);
+            if (lowMono) sd = hp.tick (0, sd);
+            sd *= w;
+            L[i] = (float) (m + sd);
+            R[i] = (float) (m - sd);
+        }
+    }
+};
+
+//==============================================================================
+/** In-place iterative radix-2 FFT of n complex doubles (n a power of two), twiddles made once. */
+struct Fft
+{
+    int n = 0;
+    std::vector<double> cosT, sinT;
+    std::vector<int> rev;
+
+    void setup (int size)
+    {
+        n = size;
+        cosT.resize ((size_t) n / 2);
+        sinT.resize ((size_t) n / 2);
+        for (int k = 0; k < n / 2; ++k)
+        {
+            cosT[(size_t) k] = std::cos (2 * pi * k / n);
+            sinT[(size_t) k] = std::sin (2 * pi * k / n);
+        }
+        rev.resize ((size_t) n);
+        int bits = 0;
+        while ((1 << bits) < n) ++bits;
+        for (int i = 0; i < n; ++i)
+        {
+            int r = 0;
+            for (int b = 0; b < bits; ++b) if (i & (1 << b)) r |= 1 << (bits - 1 - b);
+            rev[(size_t) i] = r;
+        }
+    }
+
+    /** inverse: the unscaled inverse transform. */
+    void run (double* re, double* im, bool inverse) const
+    {
+        for (int i = 0; i < n; ++i)
+        {
+            const int j = rev[(size_t) i];
+            if (j > i) { std::swap (re[i], re[j]); std::swap (im[i], im[j]); }
+        }
+        for (int len = 2; len <= n; len <<= 1)
+        {
+            const int half = len / 2, step = n / len;
+            for (int s = 0; s < n; s += len)
+                for (int k = 0; k < half; ++k)
+                {
+                    const double c = cosT[(size_t) (k * step)];
+                    const double sn = inverse ? sinT[(size_t) (k * step)] : -sinT[(size_t) (k * step)];
+                    const int a = s + k, b = a + half;
+                    const double tr = re[b] * c - im[b] * sn, ti = re[b] * sn + im[b] * c;
+                    re[b] = re[a] - tr; im[b] = im[a] - ti;
+                    re[a] += tr; im[a] += ti;
+                }
+        }
+    }
+};
+
+/** One uniformly partitioned stage of a convolution (overlap-save): the impulse response cut
+    into `block`-sample pieces, pieces 1 to `count` (piece p sounds p x block samples late; piece
+    0 is played by another stage, or directly). When a block of input is complete it makes the
+    next block's output from that block and the ones before it, so the stage adds no latency.
+    All memory is sized in setup. */
+struct ConvStage
+{
+    int block = 0, count = 0;
+    Fft fft;
+    std::vector<std::vector<double>> hr, hi;  // piece k + 1's spectrum, 2 x block bins
+    std::vector<std::vector<double>> xr, xi;  // input spectra, a ring of `count` (newest at `ring`)
+    std::vector<double> in, outBuf, ar, ai;
+    int ring = 0, pos = 0;
+
+    /** h: the whole impulse response; pieces 1 to `pieces` of it are this stage's. */
+    void setup (const float* h, int64_t length, int blockSize, int pieces)
+    {
+        block = blockSize;
+        count = std::max (0, pieces);
+        const int N = 2 * block;
+        fft.setup (N);
+        hr.assign ((size_t) count, std::vector<double> ((size_t) N, 0.0));
+        hi.assign ((size_t) count, std::vector<double> ((size_t) N, 0.0));
+        for (int k = 0; k < count; ++k)
+        {
+            const int64_t from = (int64_t) (k + 1) * block;
+            for (int j = 0; j < block && from + j < length; ++j) hr[(size_t) k][(size_t) j] = h[from + j];
+            fft.run (hr[(size_t) k].data(), hi[(size_t) k].data(), false);
+        }
+        xr.assign ((size_t) std::max (count, 1), std::vector<double> ((size_t) N, 0.0));
+        xi.assign ((size_t) std::max (count, 1), std::vector<double> ((size_t) N, 0.0));
+        in.assign ((size_t) N, 0.0);
+        outBuf.assign ((size_t) block, 0.0);
+        ar.assign ((size_t) N, 0.0); ai.assign ((size_t) N, 0.0);
+        ring = 0; pos = 0;
+    }
+
+    /** Takes one input sample and gives this stage's output for the same sample. */
+    double tick (double x)
+    {
+        const double y = outBuf[(size_t) pos];
+        in[(size_t) (block + pos)] = x;
+        if (++pos == block)
+        {
+            pos = 0;
+            if (count > 0) next();
+        }
+        return y;
+    }
+
+    /** A block of input is complete (block j): its spectrum (of blocks j - 1 and j) joins the
+        ring, and block j + 1's output is the sum over pieces p of the spectrum of block j + 1 - p
+        times piece p's: the newest spectrum with piece 1, the one before with piece 2, and so on.
+        Spectra older than the first block are of silence (the ring starts zeroed). */
+    void next()
+    {
+        const int N = 2 * block;
+        ring = (ring + 1) % count;
+        auto& sr_ = xr[(size_t) ring];
+        auto& si_ = xi[(size_t) ring];
+        for (int j = 0; j < N; ++j) { sr_[(size_t) j] = in[(size_t) j]; si_[(size_t) j] = 0; }
+        fft.run (sr_.data(), si_.data(), false);
+        for (int j = 0; j < block; ++j) in[(size_t) j] = in[(size_t) (block + j)];
+        std::fill (ar.begin(), ar.end(), 0.0);
+        std::fill (ai.begin(), ai.end(), 0.0);
+        for (int k = 0; k < count; ++k)
+        {
+            const int idx = ((ring - k) % count + count) % count;
+            const auto& xR = xr[(size_t) idx];
+            const auto& xI = xi[(size_t) idx];
+            const auto& hR = hr[(size_t) k];
+            const auto& hI = hi[(size_t) k];
+            // Real signals: bins above N/2 mirror those below, so only the lower half is summed.
+            for (int j = 0; j <= N / 2; ++j)
+            {
+                ar[(size_t) j] += xR[(size_t) j] * hR[(size_t) j] - xI[(size_t) j] * hI[(size_t) j];
+                ai[(size_t) j] += xR[(size_t) j] * hI[(size_t) j] + xI[(size_t) j] * hR[(size_t) j];
+            }
+        }
+        for (int j = N / 2 + 1; j < N; ++j) { ar[(size_t) j] = ar[(size_t) (N - j)]; ai[(size_t) j] = -ai[(size_t) (N - j)]; }
+        fft.run (ar.data(), ai.data(), true);
+        for (int j = 0; j < block; ++j) outBuf[(size_t) j] = ar[(size_t) (block + j)] / N;
+    }
+};
+
+/** Convolution reverb: each channel convolved with its channel of a recorded impulse response
+    (a mono one on both), with no latency. The first 128 samples of the response are a direct
+    FIR; the rest to 2048 samples a 128-sample partitioned stage; the rest 2048-sample pieces.
+    predelay_ms delays what goes into the response (fixed for the device). Output = dry x input
+    + wet x the convolved sound. */
+struct ConvolutionFx : Processor
+{
+    Param wet, dry;
+    double predelayMs = 0;
+    std::array<std::vector<float>, 2> ir;  // per channel, at the project's rate
+    double sr = 48000;
+    static constexpr int head = 128, small = 128, big = 2048;
+    struct Channel
+    {
+        std::vector<double> hrev, hist; // the head reversed; input history written twice
+        ConvStage a, b;
+    };
+    std::array<Channel, 2> ch;
+    std::vector<float> pre;  // predelay rings, interleaved L R
+    int64_t count = 0;
+    int delay = 0;
+
+    void prepare (double s) override
+    {
+        sr = s;
+        count = 0;
+        delay = (int) std::lround (predelayMs * 0.001 * sr);
+        pre.assign ((size_t) (2 * (delay + 1)), 0.0f);
+        for (int c = 0; c < 2; ++c)
+        {
+            const auto& h = ir[(size_t) c];
+            const auto n = (int64_t) h.size();
+            auto& C = ch[(size_t) c];
+            C.hrev.assign (head, 0.0);
+            for (int t = 0; t < head && t < n; ++t) C.hrev[(size_t) (head - 1 - t)] = h[(size_t) t];
+            C.hist.assign (2 * head, 0.0);
+            const int64_t inSmall = std::min<int64_t> (n, big);
+            C.a.setup (h.data(), inSmall, small, (int) ((inSmall + small - 1) / small) - 1);
+            C.b.setup (h.data(), n, big, (int) ((n + big - 1) / big) - 1);
+        }
+    }
+
+    void process (float* L, float* R, int n, int64_t pos) override
+    {
+        double w = 0, d = 1;
+        for (int i = 0; i < n; ++i)
+        {
+            if (i == 0 || ((pos + i) & 31) == 0)
+            {
+                const double t = (double) (pos + i) / sr;
+                w = wet.at (t);
+                d = dry.at (t);
+            }
+            const int64_t k = count++;
+            float* io[2] = { L + i, R + i };
+            for (int c = 0; c < 2; ++c)
+            {
+                const double x0 = *io[c];
+                // The predelay: a ring of delay + 1 samples, read delay samples back.
+                const auto slot = (size_t) (2 * (k % (delay + 1)) + c);
+                const auto from = (size_t) (2 * ((k + 1) % (delay + 1)) + c);
+                pre[slot] = (float) x0;
+                const double x = delay == 0 ? x0 : (double) pre[from];
+                auto& C = ch[(size_t) c];
+                const auto at = (size_t) (k % head);
+                C.hist[at] = C.hist[at + head] = x;
+                const double y = dot (C.hrev.data(), C.hist.data() + (size_t) ((k + 1) % head), head)
+                                 + C.a.tick (x) + C.b.tick (x);
+                *io[c] = (float) (d * x0 + w * y);
+            }
         }
     }
 };
