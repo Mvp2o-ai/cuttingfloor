@@ -14,7 +14,9 @@
 // The output starts at the loop's start: the graph's latency is dropped from the front, as
 // Tracktion's renderer drops it, its first-block offset included (--exact-trim drops it
 // cleanly; --no-trim keeps it: what the live player itself outputs). --apply prepares and commits another
-// version when the output reaches <seconds>. Prints one JSON line of facts.
+// version when the output reaches <seconds>. Prints one JSON line of facts, content among them:
+// the zones the player asked for and the bytes of their FLAC files and zones.json (what a page
+// playing the same feed downloads).
 #include "../include/cf_live.h"
 
 #define DR_FLAC_IMPLEMENTATION
@@ -26,6 +28,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstring>
+#include <filesystem>
 #include <fstream>
 #include <iostream>
 #include <map>
@@ -129,6 +132,10 @@ struct Loaded
     std::map<std::string, bool> instruments;
 };
 
+/** What supply read from the content folder: zones, and bytes of their files and zones.json. */
+static size_t contentZones = 0;
+static uintmax_t contentBytes = 0;
+
 /** Gives the engine everything its prepared version is missing, from the content folder and
     the file system. */
 void supply (cf_live* live, const std::string& contentDir, std::map<std::string, bool>& docs)
@@ -147,13 +154,17 @@ void supply (cf_live* live, const std::string& contentDir, std::map<std::string,
             {
                 if (cf_live_add_instrument (live, name.c_str(), doc.data(), doc.size(), err, sizeof (err)) != 0) die (err);
                 docs[name] = true;
+                contentBytes += doc.size();
                 continue;
             }
             const auto parsed = cflive::json::parse (doc);
             for (auto& z : zones.arr)
             {
                 const auto i = (size_t) z.num;
-                const auto pcm = decode (folder + "/" + parsed["zones"][i]["file"].asString());
+                const auto file = folder + "/" + parsed["zones"][i]["file"].asString();
+                const auto pcm = decode (file);
+                ++contentZones;
+                contentBytes += std::filesystem::file_size (file);
                 cf_live_add_zone (live, name.c_str(), (int) i, pcm.left.data(), pcm.right.empty() ? nullptr : pcm.right.data(), (int) pcm.left.size(), pcm.rate);
             }
         }
@@ -306,7 +317,8 @@ int render (int argc, char** argv)
       << ",\"loop_frames\":" << loopFrames << ",\"latency\":" << lead << ",\"sample_peak_dbfs\":";
     if (peak > 0) o << 20 * std::log10 (peak); else o << "null";
     o << ",\"clipped_samples\":" << clipped << ",\"load_ms\":" << loadMs << ",\"render_ms\":" << renderMs
-      << ",\"cpu_share\":" << (renderMs / 1000.0) / std::max (1e-9, seconds) << ",\"events\":" << events << "}";
+      << ",\"cpu_share\":" << (renderMs / 1000.0) / std::max (1e-9, seconds)
+      << ",\"content\":{\"zones\":" << contentZones << ",\"bytes\":" << contentBytes << "},\"events\":" << events << "}";
     std::cout << o.str() << std::endl;
     return 0;
 }
