@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   BEATS_RATE,
   beatsOf,
+  dynamicsMeter,
   KEY_RATE,
   keyMeter,
   LEVEL_RATE,
@@ -9,9 +10,11 @@ import {
   NOTES_RATE,
   noteName,
   notesOf,
+  onGrid,
   onsetsOf,
   spectrumMeter,
   stepMeter,
+  stereoMeter,
   THIRD_OCTAVE_HZ,
 } from '../src/index.ts';
 
@@ -295,6 +298,124 @@ describe('spectrum', () => {
     expect(loudest(steps[3] ?? null) ?? 0).toBeGreaterThanOrEqual(10000);
     expect(steps[3]?.[band(100)] ?? -999).toBeLessThan((steps[3]?.[band(16000)] ?? 0) - 30);
     expect(s.steps?.start).toBe(5);
+  });
+});
+
+describe('stereo', () => {
+  const rate = LEVEL_RATE;
+  const band = (hz: number) => THIRD_OCTAVE_HZ.indexOf(hz as never);
+  const run = (l: Float32Array, r?: Float32Array) => {
+    const meter = stereoMeter(rate);
+    // In blocks of odd sizes, as a stream comes.
+    for (let i = 0; i < l.length; i += 7777)
+      meter.push(
+        r ? [l.subarray(i, i + 7777), r.subarray(i, i + 7777)] : [l.subarray(i, i + 7777)],
+      );
+    return meter.finish();
+  };
+
+  it('reads one channel as left and right alike: no side, correlation 1', () => {
+    const x = new Float32Array(rate * 2);
+    sine(x, rate, 1000, 0, 2, 0.5);
+    const s = run(x);
+    expect(s.channels).toBe(1);
+    expect(s.whole.correlation).toBe(1);
+    expect(s.whole.side_db).toBeNull();
+    expect(s.whole.width_db).toBeNull();
+    expect(s.whole.mid_db).toBeCloseTo(dbOfAmp(0.5), 0);
+    expect(s.bands.correlation[band(1000)]).toBe(1);
+  });
+
+  it('gives each band its own width and correlation', () => {
+    // 100 Hz the same in both, 1 kHz opposite (all side), 8 kHz unrelated noise in each.
+    const l = new Float32Array(rate * 3);
+    const r = new Float32Array(rate * 3);
+    sine(l, rate, 100, 0, 3, 0.3);
+    sine(r, rate, 100, 0, 3, 0.3);
+    sine(l, rate, 1000, 0, 3, 0.3);
+    sine(r, rate, 1000, 0, 3, -0.3);
+    const a = noise(11);
+    const b = noise(12);
+    for (let i = 0; i < l.length; i++) {
+      l[i] = (l[i] as number) + 0.01 * a();
+      r[i] = (r[i] as number) + 0.01 * b();
+    }
+    const s = run(l, r);
+    expect(s.channels).toBe(2);
+    expect(s.bands.correlation[band(100)]).toBeGreaterThan(0.99);
+    expect(s.bands.width_db[band(100)] ?? 0).toBeLessThan(-30);
+    expect(s.bands.correlation[band(1000)]).toBeLessThan(-0.99);
+    expect(s.bands.width_db[band(1000)] ?? 0).toBeGreaterThan(30);
+    expect(Math.abs(s.bands.correlation[band(8000)] ?? 1)).toBeLessThan(0.1);
+    expect(Math.abs(s.bands.width_db[band(8000)] ?? 9)).toBeLessThan(1);
+    // Over the whole band the two tones cancel out: mid and side alike, correlation near 0.
+    expect(Math.abs(s.whole.width_db ?? 9)).toBeLessThan(0.5);
+    expect(Math.abs(s.whole.correlation ?? 1)).toBeLessThan(0.05);
+    expect(s.whole.left_db).toBeCloseTo(s.whole.right_db ?? 0, 0);
+  });
+
+  it('gives no correlation when one side is silent', () => {
+    const l = new Float32Array(rate);
+    sine(l, rate, 440, 0, 1, 0.5);
+    const s = run(l, new Float32Array(rate));
+    expect(s.whole.correlation).toBeNull();
+    expect(s.whole.right_db).toBeNull();
+    // One side only: mid and side alike.
+    expect(s.whole.width_db).toBe(0);
+  });
+});
+
+describe('dynamics', () => {
+  const rate = LEVEL_RATE;
+  const band = (hz: number) => THIRD_OCTAVE_HZ.indexOf(hz as never);
+
+  it('gives a steady tone a crest of 3 dB, whole and in its band', () => {
+    const x = new Float32Array(rate * 2);
+    sine(x, rate, 1000, 0, 2, 0.5);
+    const meter = dynamicsMeter(rate);
+    for (let i = 0; i < x.length; i += 5000) meter.push([x.subarray(i, i + 5000)]);
+    const d = meter.finish();
+    expect(d.whole.peak_db).toBeCloseTo(20 * Math.log10(0.5), 1);
+    expect(d.whole.rms_db).toBeCloseTo(dbOfAmp(0.5), 1);
+    expect(d.whole.crest_db).toBeCloseTo(3, 0);
+    expect(d.bands.crest_db[band(1000)]).toBeCloseTo(3, 0);
+    expect(d.bands.rms_db[band(1000)] ?? -999).toBeGreaterThan(dbOfAmp(0.5) - 1);
+    expect(d.bands.rms_db[band(100)] ?? -999).toBeLessThan(dbOfAmp(0.5) - 30);
+  });
+
+  it('gives short hits a higher crest than a held tone, in their own band', () => {
+    // A held 100 Hz tone, and 5 ms clicks of 4 kHz every half second.
+    const x = new Float32Array(rate * 4);
+    sine(x, rate, 100, 0, 4, 0.2);
+    for (let t = 0.25; t < 4; t += 0.5) sine(x, rate, 4000, t, 0.005, 0.5);
+    const meter = dynamicsMeter(rate);
+    meter.push([x]);
+    const d = meter.finish();
+    expect(d.bands.crest_db[band(100)]).toBeCloseTo(3, 0);
+    expect(d.bands.crest_db[band(4000)] ?? 0).toBeGreaterThan(15);
+    expect(d.whole.crest_db ?? 0).toBeGreaterThan(6);
+  });
+});
+
+describe('beat grid', () => {
+  it('places a time on an even grid from a tempo, early as negative', () => {
+    // 120 BPM: a beat every 0.5 s from 1 s; sixteenths every 0.125 s.
+    const grid = { tempo: 120, first: 1, division: 4 };
+    expect(onGrid(1.5, grid)).toEqual({ beats: 1, off_ms: 0 });
+    expect(onGrid(1.64, grid)).toEqual({ beats: 1.25, off_ms: 15 });
+    expect(onGrid(1.61, grid)).toEqual({ beats: 1.25, off_ms: -15 });
+    expect(onGrid(0.75, grid)).toEqual({ beats: -0.5, off_ms: 0 });
+  });
+
+  it('splits each two beat times evenly, and gives nothing past them', () => {
+    // Beats that speed up: 0.6 s, then 0.4 s apart.
+    const grid = { beats: [1, 1.6, 2], division: 2 };
+    expect(onGrid(1.31, grid)).toEqual({ beats: 0.5, off_ms: 10 });
+    expect(onGrid(1.79, grid)).toEqual({ beats: 1.5, off_ms: -10 });
+    expect(onGrid(2.05, grid)).toEqual({ beats: 2, off_ms: 50 });
+    expect(onGrid(0.9, grid)).toEqual({ beats: 0, off_ms: -100 });
+    expect(onGrid(0.6, grid)).toBeNull();
+    expect(onGrid(2.2, grid)).toBeNull();
   });
 });
 

@@ -1,21 +1,26 @@
 import {
+  type BeatGrid,
   findNotes,
   levelsDb,
+  measureDynamics,
   measureKey,
   measureSpectrum,
   measureSteps,
+  measureStereo,
   NOTES_METHOD,
+  onGrid,
   onsetsOf,
 } from '@cuttingfloor/engine';
 import { CfError, HEARING_LIMITS } from '@cuttingfloor/schema';
 import type { Sound } from '../sound.ts';
 
-// media.analyze onsets, notes, key and spectrum, and loudness's level on steps: measured facts
+// media.analyze onsets (on a beat grid too), notes, key, spectrum, stereo and dynamics, and
+// loudness's level on steps: measured facts
 // about any sound, returned whole in the result on the source's own clock. Every threshold is
 // the caller's; the only numbers here are the limits that protect the server (HEARING_LIMITS),
 // each refused with its number.
 
-export const HEARING_KINDS = ['onsets', 'notes', 'key', 'spectrum'] as const;
+export const HEARING_KINDS = ['onsets', 'notes', 'key', 'spectrum', 'stereo', 'dynamics'] as const;
 type HearingKind = (typeof HEARING_KINDS)[number];
 
 export function isHearingKind(kind: string): kind is HearingKind {
@@ -30,6 +35,8 @@ export interface HearingArgs {
   split_cents?: number | undefined;
   tempo?: number | undefined;
   first_bar_seconds?: number | undefined;
+  beat_seconds?: number[] | undefined;
+  beat_division?: number | undefined;
 }
 
 const r3 = (x: number) => Math.round(x * 1000) / 1000;
@@ -51,6 +58,49 @@ export function checkHearingArgs(args: HearingArgs): void {
         hint: 'every_seconds is the step levels are measured on; threshold_db the rise in dB over the step before that counts',
       });
     }
+  }
+  if ((args.kind === 'stereo' || args.kind === 'dynamics') && step !== undefined) {
+    throw new CfError('bad_request', `${args.kind} measures over the range; it takes no steps`, {
+      hint: 'start_seconds and end_seconds set the range',
+    });
+  }
+  if (args.beat_seconds !== undefined || args.beat_division !== undefined) {
+    if (args.kind !== 'onsets') {
+      throw new CfError('bad_request', 'beat_seconds and beat_division set a grid for onsets');
+    }
+    if (args.beat_division === undefined) {
+      throw new CfError('bad_request', 'onsets on a grid needs beat_division', {
+        hint: 'beat_division is how many grid points a beat has (1 beats, 4 sixteenths of a quarter-note beat)',
+      });
+    }
+    if ((args.tempo === undefined) === (args.beat_seconds === undefined)) {
+      throw new CfError(
+        'bad_request',
+        'onsets with beat_division needs one of tempo or beat_seconds',
+        { hint: 'tempo (with first_bar_seconds) is an even grid; beat_seconds are beat times' },
+      );
+    }
+    const beats = args.beat_seconds;
+    if (beats?.some((t, i) => i > 0 && t <= (beats[i - 1] as number))) {
+      throw new CfError('bad_request', 'beat_seconds must rise: each beat after the one before');
+    }
+  }
+  if (args.kind === 'onsets' && args.beat_division === undefined) {
+    if (args.tempo !== undefined || args.first_bar_seconds !== undefined) {
+      throw new CfError(
+        'bad_request',
+        'onsets takes tempo and first_bar_seconds with beat_division',
+        {
+          hint: 'beat_division is how many grid points a beat has',
+        },
+      );
+    }
+  }
+  if (args.kind === 'onsets' && args.first_bar_seconds !== undefined && args.tempo === undefined) {
+    throw new CfError(
+      'bad_request',
+      'first_bar_seconds counts beats; onsets needs a tempo with it',
+    );
   }
   if (args.kind === 'notes') {
     if (args.split_cents === undefined || args.min_seconds === undefined) {
@@ -116,7 +166,7 @@ function tooMany(kind: string, found: number, cap: number, why: string): CfError
   });
 }
 
-/** onsets, notes, key or spectrum of a sound, on the source's own clock. */
+/** onsets, notes, key, spectrum, stereo or dynamics of a sound, on the source's own clock. */
 export async function measureHearing(
   sound: Sound,
   args: HearingArgs,
@@ -146,11 +196,36 @@ export async function measureHearing(
     if (onsets.length > HEARING_LIMITS.onsets) {
       throw tooMany('onsets', onsets.length, HEARING_LIMITS.onsets, 'a higher threshold_db');
     }
+    const division = args.beat_division;
+    const grid: BeatGrid | null =
+      division === undefined
+        ? null
+        : args.beat_seconds
+          ? { beats: args.beat_seconds, division }
+          : { tempo: args.tempo as number, first: args.first_bar_seconds ?? 0, division };
     return {
       onsets: {
         every_seconds: step,
         threshold_db: threshold,
-        onsets: onsets.map((o) => ({ ...o, at_seconds: at(o.at_seconds) })),
+        onsets: onsets.map((o) => {
+          const t = at(o.at_seconds);
+          if (!grid) return { ...o, at_seconds: t };
+          const g = onGrid(t, grid);
+          return {
+            ...o,
+            at_seconds: t,
+            grid_beats: g ? g.beats : null,
+            grid_offset_ms: g ? g.off_ms : null,
+          };
+        }),
+        ...(grid
+          ? {
+              beat_division: division,
+              ...('tempo' in grid
+                ? { tempo: grid.tempo, first_bar_seconds: grid.first }
+                : { beat_count: grid.beats.length }),
+            }
+          : {}),
       },
     };
   }
@@ -211,6 +286,8 @@ export async function measureHearing(
       },
     };
   }
+  if (args.kind === 'stereo') return { stereo: await measureStereo(sound.file, range) };
+  if (args.kind === 'dynamics') return { dynamics: await measureDynamics(sound.file, range) };
   const spectrum = await measureSpectrum(sound.file, {
     ...range,
     ...(args.every_seconds !== undefined ? { step: args.every_seconds } : {}),

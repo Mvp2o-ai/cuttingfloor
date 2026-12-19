@@ -26,22 +26,27 @@ if (process.env.CUTTINGFLOOR_REQUIRE_ENGINES && !melt) {
 
 const ff = (args: string[]) => exec('ffmpeg', ['-v', 'error', '-y', ...args]);
 
-/** Mono 32-bit float WAV of `x` at `rate`. */
-function wav(x: Float32Array, rate: number): Buffer {
-  const out = Buffer.alloc(44 + x.length * 4);
+/** 32-bit float WAV at `rate` of one channel `x`, or of `x` left and `right`. */
+function wav(x: Float32Array, rate: number, right?: Float32Array): Buffer {
+  const ch = right ? 2 : 1;
+  const bytes = x.length * 4 * ch;
+  const out = Buffer.alloc(44 + bytes);
   out.write('RIFF', 0, 'latin1');
-  out.writeUInt32LE(36 + x.length * 4, 4);
+  out.writeUInt32LE(36 + bytes, 4);
   out.write('WAVEfmt ', 8, 'latin1');
   out.writeUInt32LE(16, 16);
   out.writeUInt16LE(3, 20);
-  out.writeUInt16LE(1, 22);
+  out.writeUInt16LE(ch, 22);
   out.writeUInt32LE(rate, 24);
-  out.writeUInt32LE(rate * 4, 28);
-  out.writeUInt16LE(4, 32);
+  out.writeUInt32LE(rate * 4 * ch, 28);
+  out.writeUInt16LE(4 * ch, 32);
   out.writeUInt16LE(32, 34);
   out.write('data', 36, 'latin1');
-  out.writeUInt32LE(x.length * 4, 40);
-  for (let i = 0; i < x.length; i++) out.writeFloatLE(x[i] as number, 44 + i * 4);
+  out.writeUInt32LE(bytes, 40);
+  for (let i = 0; i < x.length; i++) {
+    out.writeFloatLE(x[i] as number, 44 + i * 4 * ch);
+    if (right) out.writeFloatLE(right[i] as number, 48 + i * 8);
+  }
   return out;
 }
 
@@ -121,6 +126,14 @@ describe.skipIf(!ffmpeg)('sound facts', () => {
     });
     sine(scale, RATE, 1000, 4, 1, 0.5);
     await writeFile(join(m, 'scale.wav'), wav(scale, RATE));
+    // Stereo: 100 Hz the same in both channels, 1 kHz opposite in each (all side).
+    const left = new Float32Array(RATE * 3);
+    const right = new Float32Array(RATE * 3);
+    sine(left, RATE, 100, 0, 3, 0.3);
+    sine(right, RATE, 100, 0, 3, 0.3);
+    sine(left, RATE, 1000, 0, 3, 0.2);
+    sine(right, RATE, 1000, 0, 3, -0.2);
+    await writeFile(join(m, 'wide.wav'), wav(left, RATE, right));
     // A click track at 120 BPM accented every fourth beat, as a compressed file.
     await ff([
       '-f',
@@ -141,7 +154,14 @@ describe.skipIf(!ffmpeg)('sound facts', () => {
       'flac',
       join(m, 'long.flac'),
     ]);
-    for (const name of ['clicks.wav', 'tune.wav', 'scale.wav', 'beat.flac', 'long.flac']) {
+    for (const name of [
+      'clicks.wav',
+      'tune.wav',
+      'scale.wav',
+      'wide.wav',
+      'beat.flac',
+      'long.flac',
+    ]) {
       ids[name.replace(/\..*/, '')] = await importFile(join(m, name));
     }
   }, 240_000);
@@ -188,6 +208,88 @@ describe.skipIf(!ffmpeg)('sound facts', () => {
     });
     const times = (ranged.structured.onsets as { onsets: Array<{ at_seconds: number }> }).onsets;
     expect(times.map((x) => x.at_seconds)).toEqual([1.2, 1.9]);
+  });
+
+  it('onsets on a beat grid: the nearest point and the offset, from a tempo or beat times', async () => {
+    const res = await analyze({
+      media_id: ids.clicks,
+      kind: 'onsets',
+      every_seconds: 0.01,
+      threshold_db: 10,
+      tempo: 120,
+      beat_division: 4,
+    });
+    const o = res.structured.onsets as {
+      beat_division: number;
+      tempo: number;
+      first_bar_seconds: number;
+      onsets: Array<{ grid_beats: number; grid_offset_ms: number; level_db: number }>;
+    };
+    expect(o).toMatchObject({ beat_division: 4, tempo: 120, first_bar_seconds: 0 });
+    // Clicks at 0.5, 1.2 and 1.9 s against sixteenths of 0.125 s.
+    expect(o.onsets.map((x) => [x.grid_beats, x.grid_offset_ms])).toEqual([
+      [1, 0],
+      [2.5, -50],
+      [3.75, 25],
+    ]);
+    const timed = await analyze({
+      media_id: ids.clicks,
+      kind: 'onsets',
+      every_seconds: 0.01,
+      threshold_db: 10,
+      beat_seconds: [0.4, 1, 2],
+      beat_division: 2,
+    });
+    const t = timed.structured.onsets as {
+      beat_count: number;
+      onsets: Array<{ grid_beats: number; grid_offset_ms: number }>;
+    };
+    expect(t.beat_count).toBe(3);
+    expect(t.onsets.map((x) => [x.grid_beats, x.grid_offset_ms])).toEqual([
+      [0, 100],
+      [1, 200],
+      [2, -100],
+    ]);
+    // Without a grid, onsets carry none of it.
+    const plain = await analyze({
+      media_id: ids.clicks,
+      kind: 'onsets',
+      every_seconds: 0.01,
+      threshold_db: 10,
+    });
+    expect(plain.structured.onsets).not.toHaveProperty('beat_division');
+    expect((plain.structured.onsets as { onsets: object[] }).onsets[0]).not.toHaveProperty(
+      'grid_beats',
+    );
+  });
+
+  it('stereo and dynamics: whole and per third-octave band', async () => {
+    const res = await analyze({ media_id: ids.wide, kind: 'stereo' });
+    expect(res.isError).toBe(false);
+    const s = res.structured.stereo as {
+      channels: number;
+      bands_hz: number[];
+      whole: { correlation: number; width_db: number };
+      bands: { correlation: number[]; width_db: number[] };
+    };
+    const at = (hz: number) => s.bands_hz.indexOf(hz);
+    expect(s.channels).toBe(2);
+    expect(s.bands.correlation[at(100)]).toBeGreaterThan(0.99);
+    expect(s.bands.correlation[at(1000)]).toBeLessThan(-0.99);
+    expect(s.bands.width_db[at(1000)]).toBeGreaterThan(30);
+    // 0.3 the same and 0.2 opposite: side less mid is 20·log10(0.2 / 0.3).
+    expect(s.whole.width_db).toBeCloseTo(20 * Math.log10(0.2 / 0.3), 0);
+    const mono = await analyze({ media_id: ids.scale, kind: 'stereo' });
+    expect(mono.structured.stereo).toMatchObject({ channels: 1, whole: { correlation: 1 } });
+    const dyn = await analyze({ media_id: ids.scale, kind: 'dynamics', start_seconds: 4 });
+    const d = dyn.structured.dynamics as {
+      bands_hz: number[];
+      whole: { crest_db: number; peak_db: number };
+      bands: { crest_db: number[] };
+    };
+    expect(d.whole.crest_db).toBeCloseTo(3, 0);
+    expect(d.whole.peak_db).toBeCloseTo(20 * Math.log10(0.5), 0);
+    expect(d.bands.crest_db[d.bands_hz.indexOf(1000)]).toBeCloseTo(3, 0);
   });
 
   it('notes: pitch, name, cents and beats of a tune', async () => {
@@ -355,6 +457,22 @@ describe.skipIf(!ffmpeg)('sound facts', () => {
       new RegExp(`${HEARING_LIMITS.minStep.spectrum} s or more`),
     );
     await refused({ kind: 'silence', threshold_db: 6, min_seconds: 1 }, 'bad_request', /-100 to 0/);
+    const onsets = { kind: 'onsets', every_seconds: 0.01, threshold_db: 10 };
+    await refused({ ...onsets, tempo: 120 }, 'bad_request', /with beat_division/);
+    await refused({ ...onsets, beat_seconds: [1, 2] }, 'bad_request', /needs beat_division/);
+    await refused({ ...onsets, beat_division: 4 }, 'bad_request', /one of tempo or beat_seconds/);
+    await refused(
+      { ...onsets, beat_division: 4, tempo: 120, beat_seconds: [1, 2] },
+      'bad_request',
+      /one of tempo or beat_seconds/,
+    );
+    await refused(
+      { ...onsets, beat_division: 2, beat_seconds: [1, 2, 1.5] },
+      'bad_request',
+      /must rise/,
+    );
+    await refused({ kind: 'spectrum', beat_division: 2 }, 'bad_request', /for onsets/);
+    await refused({ kind: 'stereo', every_seconds: 1 }, 'bad_request', /no steps/);
     await refused({ kind: 'colour', every_seconds: 0.01 }, 'bad_request', /0.04/);
   });
 
@@ -436,6 +554,15 @@ describe.skipIf(!ffmpeg)('sound facts', () => {
       ).onsets;
       expect(found.map((x) => x.at_seconds)).toEqual([2, 2.5, 3.2]);
       expect(found[0]?.rise_db).toBeNull();
+      // The mix's stereo image and dynamics: the clicks sit in the middle.
+      const image = await analyze({ timeline_id: added.timeline_id, kind: 'stereo' });
+      expect(image.isError).toBe(false);
+      expect(
+        (image.structured.stereo as { whole: { correlation: number } }).whole.correlation,
+      ).toBeGreaterThan(0.99);
+      const dyn = await analyze({ timeline_id: added.timeline_id, kind: 'dynamics' });
+      expect(dyn.isError).toBe(false);
+      expect((dyn.structured.dynamics as { bands_hz: number[] }).bands_hz).toHaveLength(31);
     });
   });
 });

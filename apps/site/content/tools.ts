@@ -606,6 +606,8 @@ export const ANALYSES = [
   'notes',
   'key',
   'spectrum',
+  'stereo',
+  'dynamics',
 ];
 export const EXPORT_PRESETS = [
   'mp4_h264',
