@@ -171,7 +171,9 @@ def normalise(zones, peak_db=None):
     that share audio (a take borrowed from another layer) keep sharing it."""
     if peak_db is None:
         peak_db = PEAK_DB
-    peak = max(float(np.max(np.abs(z["audio"]))) for z in zones if len(z["audio"]))
+    # Release samples follow the notes they end: the gain is set by what the notes play.
+    peak = max(float(np.max(np.abs(z["audio"]))) for z in zones
+               if len(z["audio"]) and z.get("trigger") != "release")
     gain = 10 ** (peak_db / 20) / peak
     scaled = {}
     for z in zones:
@@ -204,7 +206,7 @@ def save(out_dir, name, zones, extra):
             written[file] = write_flac(os.path.join(folder, file), z["audio"])
         entry = {k: z[k] for k in ("root", "lo", "hi", "vel", "vlo", "vhi")}
         entry.update(file=file, channels=written[file], frames=len(z["audio"]))
-        for k in ("loop", "seq", "rand"):
+        for k in ("loop", "seq", "rand", "trigger", "rt_decay"):
             if z.get(k):
                 entry[k] = z[k]
         listed.append(entry)
@@ -399,7 +401,9 @@ def lofi(x):
 # band and carry "seq": [position, length] and "rand": [from, to]; the engines choose one per
 # note (src/sources.h, Sampler::plan). A kit with "alternate_layers": n gives a drum with no
 # recorded takes its n velocity layers either side as further takes of each band (played at the
-# note's velocity, as any layer is), as drum samplers vary a repeated hit.
+# note's velocity, as any layer is), as drum samplers vary a repeated hit. Release-triggered
+# regions (key-off noise, release tails) become zones of their own, "trigger": "release", which
+# the engines play when a note ends.
 
 NOTE_NAMES = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11}
 
@@ -486,10 +490,14 @@ def sfz_regions(path, defines=None):
     return regions, cc
 
 
-def sfz_plays(r, cc, keyswitch):
-    """Whether a region sounds on a note-on with the controllers at their defaults, on some turn
-    of its round robin or in some share of the random range."""
-    if r.get("trigger", "attack") not in ("attack", "first"):
+def sfz_plays(r, cc, keyswitch, trigger="attack"):
+    """Whether a region sounds on a note-on (trigger "attack") or a note-off ("release") with the
+    controllers at their defaults, on some turn of its round robin or in some share of the random
+    range."""
+    on_release = r.get("trigger", "attack") == "release"
+    if on_release != (trigger == "release"):
+        return False
+    if not on_release and r.get("trigger", "attack") not in ("attack", "first"):
         return False
     if "sample" not in r or r["sample"].startswith("*"):
         return False
@@ -665,12 +673,24 @@ def sfz_takes(regions):
 
 
 def sfz_zones(spec, library_dir, kit):
-    """Zones for an instrument (key ranges) or a kit (one key per pitch, by `keys`)."""
+    """Zones for an instrument (key ranges) or a kit (one key per pitch, by `keys`): those a
+    note-on plays, then those its note-off plays (release-triggered regions: key-off noise,
+    release tails), marked "trigger": "release" with the region's rt_decay (dB less per second
+    the note was held)."""
     src = spec["sfz"]
     regions, cc = sfz_regions(os.path.join(library_dir, src["file"]), src.get("defines", {}))
     cc.update({int(k): float(v) for k, v in src.get("cc", {}).items()})
     keyswitch = sfz_key(str(src["keyswitch"])) if "keyswitch" in src else None
-    playing = [r for r in regions if sfz_plays(r, cc, keyswitch)]
+    zones = sfz_trigger_zones(spec, kit, src, regions, cc, keyswitch, "attack")
+    if kit:
+        missing = set(spec["pitches"]) - {z["root"] for z in zones}
+        if missing:
+            sys.exit(f"{spec['sfz']['file']}: no region plays pitches {sorted(missing)}")
+    return zones + sfz_trigger_zones(spec, kit, src, regions, cc, keyswitch, "release")
+
+
+def sfz_trigger_zones(spec, kit, src, regions, cc, keyswitch, trigger):
+    playing = [r for r in regions if sfz_plays(r, cc, keyswitch, trigger)]
     for r in playing:
         r["_keys"] = sfz_range(r, "lokey", "hikey", 0, 127)
         r["_vels"] = sfz_range(r, "lovel", "hivel", 1, 127)
@@ -733,18 +753,25 @@ def sfz_zones(spec, library_dir, kit):
                     x[:len(p)] += p
                 x = decay_cut(trim_start(x), spec["max_seconds"])
                 if not len(x) or np.max(np.abs(x)) < 1e-6:
+                    if trigger == "release":
+                        continue
                     sys.exit(f"{src['file']}: key {run['source']} at velocity {vel} is silent")
-                name = f"{run['lo']:03d}-{run['hi']:03d}-{vel:03d}" + (f"-{n + 1}" if n else "")
+                name = ("rel-" if trigger == "release" else "") + \
+                    f"{run['lo']:03d}-{run['hi']:03d}-{vel:03d}" + (f"-{n + 1}" if n else "")
                 zone = {"root": root, "lo": run["lo"], "hi": run["hi"], "vel": vel, "vlo": vlo,
                         "vhi": vhi, "audio": x, "file": name + ".flac"}
+                if trigger == "release":
+                    zone["trigger"] = "release"
+                    zone["rt_decay"] = max(float(r.get("rt_decay", 0)) for r in take)
                 if seq:
                     zone["seq"] = list(seq)
                 if rand:
                     zone["rand"] = [round(rand[0], 6), round(rand[1], 6)]
                 takes.append(zone)
-            bands.append(takes)
+            if takes:
+                bands.append(takes)
         around = int(spec.get("alternate_layers", 0))
-        if kit and around and all(len(t) == 1 for t in bands):
+        if kit and trigger == "attack" and around and all(len(t) == 1 for t in bands):
             # No recorded takes: the layers either side, nearest first, are this band's takes.
             for i, takes in enumerate(bands):
                 own = takes[0]
@@ -759,10 +786,6 @@ def sfz_zones(spec, library_dir, kit):
                         t["seq"] = [k + 1, len(takes)]
         for takes in bands:
             zones.extend(takes)
-    if kit:
-        missing = set(spec["pitches"]) - {z["root"] for z in zones}
-        if missing:
-            sys.exit(f"{spec['sfz']['file']}: no region plays pitches {sorted(missing)}")
     return zones
 
 

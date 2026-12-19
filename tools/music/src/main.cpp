@@ -675,7 +675,7 @@ std::unique_ptr<Processor> makeDevice (const Device& d, const TrackDef* track, c
                     const auto& v = zv[key];
                     if (i < 0) return isNumber (v) ? (double) v : fallback;
                     return v.isArray() && i < v.size() && isNumber (v[i]) ? (double) v[i] : fallback;
-                }, s->oneShot));
+                }, s->oneShot, zv["trigger"].toString() == "release"));
             s->notes = notes;
             s->plan();
             // Zones no note plays stay unloaded.

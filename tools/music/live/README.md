@@ -111,6 +111,10 @@ Audio thread: `cf_live_render` only. Details are in `include/cf_live.h`. In shor
   order, the count picks the round-robin turn and seeds the random draw. So live chooses what
   cf-music chooses for the same project, and every pass of the loop plays the same takes (the
   loop is one render of the project, over and over); `missing` asks only for the chosen takes.
+- **Release zones.** A zone with `"trigger": "release"` (key-off noise, a damper, a release
+  tail) is played by the note's own voice from the note's end, `rt_decay` dB quieter per second
+  the note was held, chosen by `plan` as takes are; so it rings over the loop's wrap and a choke
+  stops it with the note.
 
 ## The worklet
 

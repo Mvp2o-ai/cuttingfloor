@@ -1192,6 +1192,33 @@ describe.skipIf(!ready)('music engine', () => {
     expect(report.guitar[3]).toBeLessThan(-60);
   }, 120_000);
 
+  it('plays an instrument’s release zones when its notes end (key-off noise, damper)', async () => {
+    // Each note's own sound has faded by release_ms after its end; what follows is the
+    // release zone the note played at its end.
+    const r = await render('release-zones', {
+      sample_rate: 48000,
+      until: 6,
+      tracks: [
+        {
+          id: 'piano',
+          devices: [{ id: 'p', name: 'concert_grand', params: { release_ms: 100 } }],
+          notes: [{ start: 0, length: 1, pitch: 60, velocity: 100 }],
+        },
+        {
+          id: 'guitar',
+          devices: [{ id: 'g', name: 'hollowbody_guitar', params: { release_ms: 100 } }],
+          notes: [{ start: 3, length: 1, pitch: 57, velocity: 120 }],
+        },
+      ],
+    });
+    const x = r.wav?.left as Float64Array;
+    const piano = rmsDb(span(x, 1.15, 2));
+    const guitar = rmsDb(span(x, 4.15, 5));
+    console.log('release zones after the notes end, dBFS', JSON.stringify({ piano, guitar }));
+    expect(piano).toBeGreaterThan(-90);
+    expect(guitar).toBeGreaterThan(-110);
+  }, 120_000);
+
   it('renders 10 s and 60 s of a song fast enough (numbers in the log)', async () => {
     const times: Record<string, number> = {};
     for (const seconds of [10, 60]) {

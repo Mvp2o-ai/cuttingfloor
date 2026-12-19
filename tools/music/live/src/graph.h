@@ -67,7 +67,7 @@ inline cf::Zone zoneOf (const json::Value& zv, bool exact)
     return cf::readZone ([&] (const char* key, int i, double fallback) {
         const auto& v = i < 0 ? zv[key] : zv[key][(size_t) i];
         return v.isNumber() ? v.asNumber() : fallback;
-    }, exact);
+    }, exact, zv["trigger"].isString() && zv["trigger"].str == "release");
 }
 
 //==============================================================================
