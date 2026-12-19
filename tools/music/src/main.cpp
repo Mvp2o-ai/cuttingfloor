@@ -648,6 +648,7 @@ std::unique_ptr<Processor> makeDevice (const Device& d, const TrackDef* track, c
                 s->zones.push_back (z);
             }
             s->notes = notes;
+            s->plan();
             return s;
         }
         case DeviceKind::named:
@@ -667,34 +668,22 @@ std::unique_ptr<Processor> makeDevice (const Device& d, const TrackDef* track, c
                     for (auto& p : *g.getArray()) group.push_back ((int) p);
                     s->chokeGroups.push_back (group);
                 }
-            // Load only the zones these notes play.
+            // Load only the zones these notes play (each note's take is chosen here).
             const auto& all = *doc["zones"].getArray();
-            std::vector<Zone> zones;
             for (auto& zv : all)
-            {
-                Zone z;
-                z.root = (double) zv["root"]; z.lo = (double) zv["lo"]; z.hi = (double) zv["hi"];
-                z.exact = s->oneShot;
-                z.vel = (int) zv["vel"]; z.vlo = (int) zv["vlo"]; z.vhi = (int) zv["vhi"];
-                z.from = 0;
-                z.until = (int64_t) (double) zv["frames"];
-                if (zv["loop"].isArray()) { z.loopFrom = (int64_t) (double) zv["loop"][0]; z.loopUntil = (int64_t) (double) zv["loop"][1]; }
-                zones.push_back (z);
-            }
-            s->zones = zones;
-            std::set<size_t> used;
-            for (auto& n : notes)
-                if (auto* z = s->find (n.pitch, n.velocity)) used.insert ((size_t) (z - s->zones.data()));
-            for (auto i : used)
+                s->zones.push_back (readZone ([&] (const char* key, int i, double fallback) {
+                    const auto& v = zv[key];
+                    if (i < 0) return isNumber (v) ? (double) v : fallback;
+                    return v.isArray() && i < v.size() && isNumber (v[i]) ? (double) v[i] : fallback;
+                }, s->oneShot));
+            s->notes = notes;
+            s->plan();
+            // Zones no note plays stay unloaded.
+            for (auto i : s->used())
             {
                 s->zones[i].audio = zoneAudio (content, files, d.name, all[(int) i]);
                 s->zones[i].until = std::min (s->zones[i].until, s->zones[i].audio->frames());
             }
-            // Zones no note plays stay unloaded and are dropped.
-            std::vector<Zone> kept;
-            for (auto& z : s->zones) if (z.audio) kept.push_back (z);
-            s->zones = kept;
-            s->notes = notes;
             return s;
         }
         case DeviceKind::gain: { auto g = std::make_unique<GainFx>(); g->gain = d.p ("gain_db"); return g; }

@@ -1144,6 +1144,54 @@ describe.skipIf(!ready)('music engine', () => {
       expect(rmsDb(span(x, i, i + 0.9)), d.name).toBeGreaterThan(-45);
   }, 120_000);
 
+  it('plays a band’s takes in turn: repeated hits at one velocity differ, the cycle comes round', async () => {
+    // kit_studio's snare has no recorded round robins: its layers either side are its takes
+    // (3 at velocity 100); hollowbody_guitar's notes have 4 recorded round robins.
+    const at = [0, 2, 4, 6, 8];
+    const hit = (track: string, name: string, pitch: number) => ({
+      id: track,
+      devices: [{ id: `${track}-dev`, name }],
+      notes: at.map((start) => ({ start, length: 0.3, pitch, velocity: 100 })),
+    });
+    const a = await render('takes-snare', {
+      sample_rate: 48000,
+      until: 10,
+      tracks: [hit('snare', 'kit_studio', 38)],
+    });
+    const b = await render('takes-guitar', {
+      sample_rate: 48000,
+      until: 10,
+      tracks: [hit('guitar', 'hollowbody_guitar', 57)],
+    });
+    // The residual of one hit against another, dB under the first (its first 100 ms).
+    const nullOf = (x: Float64Array, i: number, j: number) => {
+      const n = 0.1 * SR;
+      let d = 0;
+      let e = 0;
+      for (let k = 0; k < n; k++) {
+        const p = x[(at[i] as number) * SR + k] as number;
+        const q = x[(at[j] as number) * SR + k] as number;
+        d += (p - q) ** 2;
+        e += p ** 2;
+      }
+      return 10 * Math.log10(d / e);
+    };
+    const snare = a.wav?.left as Float64Array;
+    const guitar = b.wav?.left as Float64Array;
+    const report = {
+      snare: [1, 2, 3, 4].map((j) => +nullOf(snare, 0, j).toFixed(1)),
+      guitar: [1, 2, 3, 4].map((j) => +nullOf(guitar, 0, j).toFixed(1)),
+    };
+    console.log('takes: null of each hit against the first, dB', JSON.stringify(report));
+    // Snare: takes 2 and 3 differ from take 1; the 4th hit is take 1 again.
+    expect(report.snare[0]).toBeGreaterThan(-20);
+    expect(report.snare[1]).toBeGreaterThan(-20);
+    expect(report.snare[2]).toBeLessThan(-60);
+    // Guitar: four takes, then the first again.
+    for (const k of [0, 1, 2]) expect(report.guitar[k]).toBeGreaterThan(-20);
+    expect(report.guitar[3]).toBeLessThan(-60);
+  }, 120_000);
+
   it('renders 10 s and 60 s of a song fast enough (numbers in the log)', async () => {
     const times: Record<string, number> = {};
     for (const seconds of [10, 60]) {

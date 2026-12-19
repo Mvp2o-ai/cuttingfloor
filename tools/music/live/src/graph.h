@@ -61,6 +61,15 @@ struct Assets
     std::map<std::string, std::shared_ptr<const Audio>> media;
 };
 
+/** A zones.json entry as cf-music reads it (cf::readZone). */
+inline cf::Zone zoneOf (const json::Value& zv, bool exact)
+{
+    return cf::readZone ([&] (const char* key, int i, double fallback) {
+        const auto& v = i < 0 ? zv[key] : zv[key][(size_t) i];
+        return v.isNumber() ? v.asNumber() : fallback;
+    }, exact);
+}
+
 //==============================================================================
 /** cf-music's LimiterFx with its running maximum in a fixed ring instead of a std::deque (whose
     blocks are allocated and freed as the window slides). Same arithmetic, same samples. */
@@ -703,6 +712,7 @@ struct Builder
                     s->zones.push_back (z);
                 }
                 s->notes = notes;
+                s->plan();
                 return s;
             }
             case DeviceKind::named:
@@ -730,24 +740,12 @@ struct Builder
                     for (auto& p : g.arr) group.push_back ((int) p.asNumber());
                     s->chokeGroups.push_back (group);
                 }
-                const auto& all = doc["zones"].arr;
-                for (auto& zv : all)
-                {
-                    cf::Zone z;
-                    z.root = zv["root"].asNumber(); z.lo = zv["lo"].asNumber(); z.hi = zv["hi"].asNumber();
-                    z.exact = s->oneShot;
-                    z.vel = (int) zv["vel"].asNumber(); z.vlo = (int) zv["vlo"].asNumber(); z.vhi = (int) zv["vhi"].asNumber();
-                    z.from = 0;
-                    z.until = (int64_t) zv["frames"].asNumber();
-                    if (zv["loop"].isArray()) { z.loopFrom = (int64_t) zv["loop"][0].asNumber(); z.loopUntil = (int64_t) zv["loop"][1].asNumber(); }
-                    s->zones.push_back (z);
-                }
-                // Only the zones these notes play, as cf-music loads them.
-                std::set<size_t> used;
-                for (auto& n : notes)
-                    if (auto* z = s->find (n.pitch, n.velocity)) used.insert ((size_t) (z - s->zones.data()));
+                for (auto& zv : doc["zones"].arr) s->zones.push_back (zoneOf (zv, s->oneShot));
+                s->notes = notes;
+                s->plan();
+                // Only the zones these notes play (each note's take chosen as cf-music chooses it).
                 bool ready = true;
-                for (auto i : used)
+                for (auto i : s->used())
                 {
                     auto audio = i < it->second.audio.size() ? it->second.audio[i] : nullptr;
                     if (audio == nullptr) { missingZones[d.name].insert (i); ready = false; continue; }
@@ -755,10 +753,6 @@ struct Builder
                     s->zones[i].until = std::min (s->zones[i].until, audio->frames());
                 }
                 if (! ready) return nullptr;
-                std::vector<cf::Zone> kept;
-                for (auto& z : s->zones) if (z.audio) kept.push_back (z);
-                s->zones = kept;
-                s->notes = notes;
                 return s;
             }
             case DeviceKind::gain: { auto g = std::make_unique<cf::GainFx>(); g->gain = d.p ("gain_db"); reg (k + "gain_db", &g->gain, lat); return g; }

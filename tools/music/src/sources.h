@@ -8,7 +8,9 @@
 #include "dsp.h"
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
+#include <tuple>
 
 namespace cf
 {
@@ -233,7 +235,30 @@ struct Zone
     int vel = 127, vlo = 1, vhi = 127;
     int64_t from = 0, until = 0; // source frames
     int64_t loopFrom = -1, loopUntil = -1;
+    // A take of a band with several (zones.json "seq" and "rand"): the turn of a round robin it
+    // plays on, and the share of the random range it plays in.
+    int seqPosition = 1, seqLength = 1;
+    double randFrom = 0, randTo = 1;
 };
+
+/** A zones.json entry: `at (key, index, fallback)` reads a number (index -1) or a list's item. */
+template <typename At>
+Zone readZone (At&& at, bool exact)
+{
+    Zone z;
+    z.root = at ("root", -1, 60); z.lo = at ("lo", -1, 0); z.hi = at ("hi", -1, 127);
+    z.exact = exact;
+    z.vel = (int) at ("vel", -1, 127); z.vlo = (int) at ("vlo", -1, 1); z.vhi = (int) at ("vhi", -1, 127);
+    z.from = 0;
+    z.until = (int64_t) at ("frames", -1, 0);
+    z.loopFrom = (int64_t) at ("loop", 0, -1);
+    z.loopUntil = (int64_t) at ("loop", 1, -1);
+    z.seqPosition = (int) at ("seq", 0, 1);
+    z.seqLength = (int) at ("seq", 1, 1);
+    z.randFrom = at ("rand", 0, 0);
+    z.randTo = at ("rand", 1, 1);
+    return z;
+}
 
 struct SamplerVoice
 {
@@ -277,11 +302,73 @@ struct Sampler : Instrument<SamplerVoice>
         return best;
     }
 
+    /** Per note, the zone it plays (-1: none); made by plan(). */
+    std::vector<int> played;
+
+    /** The take a band's k-th note (from 0) plays: of the takes whose round-robin turn it is
+        (k % length + 1), the one whose share of the random range holds a number drawn from k and
+        the band; the first of them where none does. */
+    size_t take (const std::vector<size_t>& band, uint64_t k, size_t which) const
+    {
+        int length = 1;
+        for (auto m : band) length = std::max (length, zones[m].seqLength);
+        const int turn = (int) (k % (uint64_t) length) + 1;
+        uint64_t x = (k + 1) * 0x9E3779B97F4A7C15ull ^ ((uint64_t) which + 1) * 0xBF58476D1CE4E5B9ull;
+        x ^= x >> 31; x *= 0x94D049BB133111EBull; x ^= x >> 29;
+        const double u = (double) (x >> 11) * 0x1.0p-53;
+        size_t first = band[0];
+        bool any = false;
+        for (auto m : band)
+        {
+            const auto& z = zones[m];
+            if (length > 1 && z.seqPosition != turn) continue;
+            if (! any) { first = m; any = true; }
+            if (u >= z.randFrom && u < z.randTo) return m;
+        }
+        return first;
+    }
+
+    /** Chooses the zone every note plays: the band find() gives (zones with the same keys and
+        velocities are takes of one band), then the take, counting each band's notes in the note
+        list's order. The same notes always play the same takes, in cf-music and cf-live alike. */
+    void plan()
+    {
+        played.assign (notes.size(), -1);
+        std::map<std::tuple<double, double, int, int, bool, double>, size_t> index;
+        std::vector<std::vector<size_t>> bands;
+        std::vector<size_t> bandOf (zones.size());
+        for (size_t i = 0; i < zones.size(); ++i)
+        {
+            const auto& z = zones[i];
+            auto [it, added] = index.emplace (std::make_tuple (z.lo, z.hi, z.vlo, z.vhi, z.exact, z.exact ? z.root : 0.0), bands.size());
+            if (added) bands.emplace_back();
+            bands[it->second].push_back (i);
+            bandOf[i] = it->second;
+        }
+        std::vector<uint64_t> count (bands.size(), 0);
+        for (size_t n = 0; n < notes.size(); ++n)
+        {
+            const Zone* z = find (notes[n].pitch, notes[n].velocity);
+            if (z == nullptr) continue;
+            const size_t b = bandOf[(size_t) (z - zones.data())];
+            played[n] = (int) take (bands[b], count[b]++, b);
+        }
+    }
+
+    /** The zones plan() chose for some note. */
+    std::set<size_t> used() const
+    {
+        std::set<size_t> out;
+        for (auto p : played) if (p >= 0) out.insert ((size_t) p);
+        return out;
+    }
+
     bool start (SamplerVoice& v, size_t index, int64_t s) override
     {
         const auto& n = notes[index];
-        const Zone* z = find (n.pitch, n.velocity);
-        if (z == nullptr) return false; // a pitch with no slice is silent
+        if (index >= played.size() || played[index] < 0) return false; // a pitch with no slice is silent
+        const Zone* z = &zones[(size_t) played[index]];
+        if (z->audio == nullptr) return false;
         v.zone = z;
         v.note = index;
         v.start = s;

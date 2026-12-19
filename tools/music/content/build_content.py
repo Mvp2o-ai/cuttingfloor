@@ -167,13 +167,18 @@ PEAK_DB = -12.0
 
 def normalise(zones, peak_db=None):
     """One gain for the whole instrument so that its loudest zone peaks at peak_db: instruments
-    sit at comparable levels and keep the SoundFont's balance between their own notes."""
+    sit at comparable levels and keep the SoundFont's balance between their own notes. Zones
+    that share audio (a take borrowed from another layer) keep sharing it."""
     if peak_db is None:
         peak_db = PEAK_DB
     peak = max(float(np.max(np.abs(z["audio"]))) for z in zones if len(z["audio"]))
     gain = 10 ** (peak_db / 20) / peak
+    scaled = {}
     for z in zones:
-        z["audio"] = z["audio"] * gain
+        key = id(z["audio"])
+        if key not in scaled:
+            scaled[key] = z["audio"] * gain
+        z["audio"] = scaled[key]
     return 20 * math.log10(gain)
 
 
@@ -191,19 +196,23 @@ def save(out_dir, name, zones, extra):
     folder = os.path.join(out_dir, name)
     os.makedirs(folder, exist_ok=True)
     listed = []
+    written = {}
     for z in zones:
         file = z.get("file") or f"{z['root']:03d}-{z['vel']:03d}.flac"
-        channels = write_flac(os.path.join(folder, file), z["audio"])
+        # A take borrowed from another layer names that layer's file: written once.
+        if file not in written:
+            written[file] = write_flac(os.path.join(folder, file), z["audio"])
         entry = {k: z[k] for k in ("root", "lo", "hi", "vel", "vlo", "vhi")}
-        entry.update(file=file, channels=channels, frames=len(z["audio"]))
-        if z.get("loop"):
-            entry["loop"] = z["loop"]
+        entry.update(file=file, channels=written[file], frames=len(z["audio"]))
+        for k in ("loop", "seq", "rand"):
+            if z.get(k):
+                entry[k] = z[k]
         listed.append(entry)
     doc = {"name": name, "sample_rate": SR, "zones": listed, **extra}
     with open(os.path.join(folder, "zones.json"), "w") as f:
         json.dump(doc, f, indent=1, sort_keys=True)
-    size = sum(os.path.getsize(os.path.join(folder, e["file"])) for e in listed)
-    print(f"{name}: {len(listed)} zones, {size / 1e6:.1f} MB", flush=True)
+    size = sum(os.path.getsize(os.path.join(folder, f)) for f in written)
+    print(f"{name}: {len(listed)} zones, {len(written)} files, {size / 1e6:.1f} MB", flush=True)
 
 
 def instrument(sf2, name, spec, out_dir):
@@ -383,8 +392,14 @@ def lofi(x):
 # An instrument or kit with an `sfz` source is read from a pinned SFZ library (the Dockerfile
 # fetches it). The library is played as a sampler would play it with its controllers at their
 # defaults: for every key range and velocity band where the same regions sound, those regions'
-# samples are mixed (each with its volume, pan, tune and velocity curve) into one zone. Round
-# robins and random alternates keep their first take, release-triggered regions are left out.
+# samples are mixed (each with its volume, pan, tune and velocity curve) into one zone. Where a
+# band has round robins (seq_length, seq_position) or random alternates (lorand, hirand), each
+# take is its own zone: the regions that sound on that turn or in that share of the random range,
+# mixed with those that sound every time. Takes of one band share its key range and velocity
+# band and carry "seq": [position, length] and "rand": [from, to]; the engines choose one per
+# note (src/sources.h, Sampler::plan). A kit with "alternate_layers": n gives a drum with no
+# recorded takes its n velocity layers either side as further takes of each band (played at the
+# note's velocity, as any layer is), as drum samplers vary a repeated hit.
 
 NOTE_NAMES = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11}
 
@@ -472,14 +487,16 @@ def sfz_regions(path, defines=None):
 
 
 def sfz_plays(r, cc, keyswitch):
-    """Whether a region sounds on a note-on with the controllers at their defaults."""
+    """Whether a region sounds on a note-on with the controllers at their defaults, on some turn
+    of its round robin or in some share of the random range."""
     if r.get("trigger", "attack") not in ("attack", "first"):
         return False
     if "sample" not in r or r["sample"].startswith("*"):
         return False
-    if int(r.get("seq_position", 1)) != 1:
+    # A position past the length never comes round.
+    if int(r.get("seq_position", 1)) > int(r.get("seq_length", 1)):
         return False
-    if float(r.get("lorand", 0)) > 0:
+    if float(r.get("lorand", 0)) >= float(r.get("hirand", 1)):
         return False
     if int(r.get("lochan", 1)) > 1:
         return False
@@ -626,6 +643,27 @@ def sfz_voice(r, root, vel, cc):
     return x * sfz_gain(r, vel, cc)
 
 
+def sfz_takes(regions):
+    """The takes of a band: [(seq, rand, regions)], seq (position, length) and rand (from, to)
+    None where the band has none. Take k of a round robin of length L plays each region whose
+    own turn it is, (k - 1) % its length + 1 == its position; a share of the random range plays
+    the regions whose range covers it."""
+    length = max(int(r.get("seq_length", 1)) for r in regions)
+    edges = sorted({0.0, 1.0} | {min(1.0, max(0.0, float(r.get(k, d))))
+                                 for r in regions for k, d in (("lorand", 0), ("hirand", 1))})
+    shares = [(a, b) for a, b in zip(edges, edges[1:]) if b > a]
+    out = []
+    for k in range(1, length + 1):
+        for a, b in shares:
+            regs = [r for r in regions
+                    if (k - 1) % int(r.get("seq_length", 1)) + 1 == int(r.get("seq_position", 1))
+                    and float(r.get("lorand", 0)) <= a and b <= float(r.get("hirand", 1))]
+            if regs:
+                out.append(((k, length) if length > 1 else None,
+                            (a, b) if len(shares) > 1 else None, regs))
+    return out
+
+
 def sfz_zones(spec, library_dir, kit):
     """Zones for an instrument (key ranges) or a kit (one key per pitch, by `keys`)."""
     src = spec["sfz"]
@@ -680,22 +718,47 @@ def sfz_zones(spec, library_dir, kit):
             runs.append({"lo": pitch, "hi": pitch, "source": source, "layers": lay})
     zones = []
     for run in runs:
+        bands = []
         for vlo, vhi, regs in run["layers"]:
             vel = vhi
-            if kit:
-                root, play_at = run["lo"], run["source"]
-            else:
-                root = play_at = sfz_key(playing[regs[0]].get("pitch_keycenter", run["source"]))
-            parts = [sfz_voice(playing[i], play_at, vel, cc) for i in regs]
-            x = np.zeros((max(len(p) for p in parts), 2))
-            for p in parts:
-                x[:len(p)] += p
-            x = decay_cut(trim_start(x), spec["max_seconds"])
-            if not len(x) or np.max(np.abs(x)) < 1e-6:
-                sys.exit(f"{src['file']}: key {run['source']} at velocity {vel} is silent")
-            zones.append({"root": root, "lo": run["lo"], "hi": run["hi"], "vel": vel, "vlo": vlo,
-                          "vhi": vhi, "audio": x,
-                          "file": f"{run['lo']:03d}-{run['hi']:03d}-{vel:03d}.flac"})
+            takes = []
+            for n, (seq, rand, take) in enumerate(sfz_takes([playing[i] for i in regs])):
+                if kit:
+                    root, play_at = run["lo"], run["source"]
+                else:
+                    root = play_at = sfz_key(take[0].get("pitch_keycenter", run["source"]))
+                parts = [sfz_voice(r, play_at, vel, cc) for r in take]
+                x = np.zeros((max(len(p) for p in parts), 2))
+                for p in parts:
+                    x[:len(p)] += p
+                x = decay_cut(trim_start(x), spec["max_seconds"])
+                if not len(x) or np.max(np.abs(x)) < 1e-6:
+                    sys.exit(f"{src['file']}: key {run['source']} at velocity {vel} is silent")
+                name = f"{run['lo']:03d}-{run['hi']:03d}-{vel:03d}" + (f"-{n + 1}" if n else "")
+                zone = {"root": root, "lo": run["lo"], "hi": run["hi"], "vel": vel, "vlo": vlo,
+                        "vhi": vhi, "audio": x, "file": name + ".flac"}
+                if seq:
+                    zone["seq"] = list(seq)
+                if rand:
+                    zone["rand"] = [round(rand[0], 6), round(rand[1], 6)]
+                takes.append(zone)
+            bands.append(takes)
+        around = int(spec.get("alternate_layers", 0))
+        if kit and around and all(len(t) == 1 for t in bands):
+            # No recorded takes: the layers either side, nearest first, are this band's takes.
+            for i, takes in enumerate(bands):
+                own = takes[0]
+                near = sorted((j for j in range(len(bands)) if j != i and abs(j - i) <= around),
+                              key=lambda j: (abs(j - i), j))
+                for j in near:
+                    other = bands[j][0]
+                    takes.append({**own, "vel": other["vel"], "audio": other["audio"],
+                                  "file": other["file"]})
+                if len(takes) > 1:
+                    for k, t in enumerate(takes):
+                        t["seq"] = [k + 1, len(takes)]
+        for takes in bands:
+            zones.extend(takes)
     if kit:
         missing = set(spec["pitches"]) - {z["root"] for z in zones}
         if missing:

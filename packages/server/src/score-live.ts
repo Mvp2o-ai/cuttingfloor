@@ -250,6 +250,8 @@ async function zonesOf(name: string): Promise<Zones> {
       const doc = JSON.parse(await readFile(join(dir, 'zones.json'), 'utf8')) as Zones['doc'];
       const hashes = new Map<string, string>();
       for (const zone of doc.zones) {
+        // Takes borrowed from another velocity layer name that layer's file.
+        if (hashes.has(zone.file)) continue;
         const bytes = await readFile(join(dir, zone.file));
         hashes.set(zone.file, createHash('sha256').update(bytes).digest('hex').slice(0, 16));
       }

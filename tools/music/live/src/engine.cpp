@@ -113,24 +113,15 @@ static void needs (const Project& p, const Assets& a, std::map<std::string, std:
             auto it = a.instruments.find (d.name);
             if (it == a.instruments.end()) { instruments[d.name] = std::nullopt; continue; }
             cf::Sampler s;
-            for (auto& zv : it->second.doc["zones"].arr)
-            {
-                cf::Zone z;
-                z.root = zv["root"].asNumber(); z.lo = zv["lo"].asNumber(); z.hi = zv["hi"].asNumber();
-                z.exact = d.def->kind == DeviceKind::kit;
-                z.vel = (int) zv["vel"].asNumber(); z.vlo = (int) zv["vlo"].asNumber(); z.vhi = (int) zv["vhi"].asNumber();
-                s.zones.push_back (z);
-            }
-            for (auto& n : notes)
-                if (auto* z = s.find (n.pitch, n.velocity))
+            for (auto& zv : it->second.doc["zones"].arr) s.zones.push_back (zoneOf (zv, d.def->kind == DeviceKind::kit));
+            s.notes = notes;
+            s.plan();
+            for (auto i : s.used())
+                if (i >= it->second.audio.size() || it->second.audio[i] == nullptr)
                 {
-                    const auto i = (size_t) (z - s.zones.data());
-                    if (i >= it->second.audio.size() || it->second.audio[i] == nullptr)
-                    {
-                        auto& entry = instruments[d.name];
-                        if (! entry) entry.emplace();
-                        entry->insert (i);
-                    }
+                    auto& entry = instruments[d.name];
+                    if (! entry) entry.emplace();
+                    entry->insert (i);
                 }
         }
     }

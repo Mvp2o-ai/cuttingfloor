@@ -105,6 +105,12 @@ Audio thread: `cf_live_render` only. Details are in `include/cf_live.h`. In shor
 - **Determinism.** The same feeds and calls give the same samples: noise is seeded per device
   and note as in cf-music, and processing runs in 128-sample blocks of the graph's own clock
   whatever the host's block size.
+- **Takes.** Where a band of an instrument has several takes (round robins, random alternates,
+  zones.json `seq` and `rand`), each note's take is chosen from the note list before anything
+  plays (`cf::Sampler::plan`, shared with cf-music): a band's notes are counted in the list's
+  order, the count picks the round-robin turn and seeds the random draw. So live chooses what
+  cf-music chooses for the same project, and every pass of the loop plays the same takes (the
+  loop is one render of the project, over and over); `missing` asks only for the chosen takes.
 
 ## The worklet
 

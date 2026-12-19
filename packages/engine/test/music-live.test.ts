@@ -602,6 +602,47 @@ describe.skipIf(!ready)('live player', () => {
           tracks: [{ id: 'd', devices: [{ id: 'k', name: 'kit_acoustic' }], notes: drumPattern }],
         },
       },
+      // Takes: repeated snares at one velocity (the layers either side), a guitar phrase whose
+      // notes come round their four round robins. Live must choose what cf-music chooses.
+      kit_studio_takes: {
+        dry: true,
+        project: {
+          sample_rate: 48000,
+          until: 2,
+          tracks: [
+            {
+              id: 'd',
+              devices: [{ id: 'k', name: 'kit_studio' }],
+              notes: hits(
+                [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75].map((t): [number, number, number] => [
+                  t,
+                  38,
+                  100,
+                ]),
+              ),
+            },
+          ],
+        },
+      },
+      hollowbody_takes: {
+        dry: true,
+        project: {
+          sample_rate: 48000,
+          until: 2,
+          tracks: [
+            {
+              id: 'g',
+              devices: [{ id: 'gtr', name: 'hollowbody_guitar' }],
+              notes: [57, 60, 57, 62, 57, 60, 57, 64].map((pitch, i) => ({
+                start: i * 0.25,
+                length: 0.2,
+                pitch,
+                velocity: 90,
+              })),
+            },
+          ],
+        },
+      },
       band_with_effects: { dry: false, project: band() },
       sends_groups_returns: { dry: false, project: sends() },
       automation: { dry: false, project: automation() },
