@@ -198,6 +198,8 @@ third-octave band levels, integrated loudness and a null of the two.
 | piano chords (grand_piano) | 0 dB | 0 LU | identical |
 | kit_808 pattern | 0 dB | 0 LU | identical |
 | kit_acoustic pattern | 0 dB | 0 LU | identical |
+| kit_studio snares at one velocity (takes), hollowbody_guitar phrase (round robins, release zones) | 0 dB | 0 LU | identical |
+| glides (synth, rhodes, kit_studio), concert_grand and hollowbody_guitar release zones | 0 dB | 0 LU | identical |
 | bass (eq, compressor, saturation), strings (chorus, delay, reverb), piano with a limiter, pluck preset; master eq, compressor, limiter | 0 dB | 0 LU | -138 dB |
 | sends pre and post gain to a shared reverb, a group with filter and saturation, a delay return sending on | 0.001 dB | 0 LU | -139 dB |
 | automation of gain (linear, smooth, hold), pan, a send level and a filter cutoff | 0 dB | 0 LU | identical |
