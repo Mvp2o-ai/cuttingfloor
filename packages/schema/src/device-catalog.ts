@@ -306,7 +306,7 @@ function instruments(): DeviceDef[] {
       name: 'synth',
       kind: 'instrument',
       description:
-        'Subtractive synth: oscillators (band-limited, every phase starts at 0), an optional filter with its own envelope, an amp envelope, glide from the note before',
+        'Subtractive synth: oscillators (band-limited, every phase starts at 0), an optional filter with its own envelope, an amp envelope, glide from the note before. Sounds 12 dB down, as the recorded instruments: one oscillator at level 1, velocity 127, gain_db 0 peaks at -12 dBFS',
       params: {
         oscillators: {
           kind: 'list',

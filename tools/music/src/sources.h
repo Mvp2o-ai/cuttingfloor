@@ -135,9 +135,13 @@ struct SynthVoice
 };
 
 /** Oscillators (band-limited saw and square, sine, triangle, seeded noise), an optional filter
-    with its envelope, the amp envelope, glide from the note before. Every phase starts at 0. */
+    with its envelope, the amp envelope, glide from the note before. Every phase starts at 0.
+    The mix sounds 12 dB down (`headroom`), the level the sampled instruments are recorded at
+    (device-content.json peak_db): one oscillator at level 1, velocity 127 and gain_db 0 peaks
+    at -12 dBFS, so a few parts at gain 0 leave room before the master. */
 struct Synth : Instrument<SynthVoice>
 {
+    static constexpr double headroom = 0.25118864315095801; // -12 dB
     std::vector<Oscillator> oscs;
     bool hasFilter = false;
     FilterType filterType = FilterType::lowpass;
@@ -231,7 +235,7 @@ struct Synth : Instrument<SynthVoice>
                 }
                 mix = v.filter.tick (0, mix);
             }
-            const double y = mix * v.amp.at (t, v.length) * v.vel * dbToGain (gain.at (abs));
+            const double y = mix * v.amp.at (t, v.length) * v.vel * dbToGain (gain.at (abs)) * headroom;
             L[i] += (float) y;
             R[i] += (float) y;
         }

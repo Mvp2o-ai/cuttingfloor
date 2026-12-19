@@ -4,7 +4,7 @@ import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { availableParallelism, cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { CfError, musicDevices, type ParamDef } from '@cuttingfloor/schema';
+import { CfError, musicContent, musicDevices, type ParamDef } from '@cuttingfloor/schema';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   BIN,
@@ -373,7 +373,8 @@ describe.skipIf(!ready)('music engine', () => {
       });
       const f = frequency(span(r.wav?.left as Float64Array, 0.2, 1.3));
       expect(f).toBeCloseTo(hz, 2);
-      expect(r.sample_peak_dbfs).toBeCloseTo(-6.0206, 3); // level 0.5, velocity 127, gains 0
+      // Level 0.5, velocity 127, gains 0: the synth's -12 dB of headroom under -6 dB.
+      expect(r.sample_peak_dbfs).toBeCloseTo(-18.0206, 3);
     }
     // The same at 44.1 kHz.
     const r = await render('sine-44k', {
@@ -491,9 +492,9 @@ describe.skipIf(!ready)('music engine', () => {
       ],
     });
     const x = r.wav?.left as Float64Array;
-    // A full-level 0.5 sine is -9.03 dB RMS; the gain is added to that.
+    // A level 0.5 sine is -9.03 dB RMS, 12 dB down in the synth (-21.03); the gain is added.
     // Ten periods of 440 Hz either side, so the window holds whole cycles.
-    const level = (t: number) => rmsDb(span(x, t - 10 / 440, t + 10 / 440)) + 9.0309;
+    const level = (t: number) => rmsDb(span(x, t - 10 / 440, t + 10 / 440)) + 21.0309;
     expect(level(0.25)).toBeCloseTo(-30, 0);
     expect(level(0.75)).toBeCloseTo(-10, 0);
     expect(level(1.5)).toBeCloseTo(0, 1); // held at 0 until the step at 2 s
@@ -517,8 +518,8 @@ describe.skipIf(!ready)('music engine', () => {
     });
     const pre = await render('send-pre', project(true));
     expect(peak(span(pre.wav?.left as Float64Array, 0.1, 0.9))).toBeCloseTo(
-      0.5 * 10 ** (-6 / 20),
-      3,
+      0.5 * 10 ** (-12 / 20) * 10 ** (-6 / 20),
+      4,
     );
     const post = await render('send-post', project(false));
     expect(peak(post.wav?.left as Float64Array)).toBeLessThan(1e-5);
@@ -561,8 +562,8 @@ describe.skipIf(!ready)('music engine', () => {
     });
     const x = span(r.wav?.left as Float64Array, 0.2, 0.9);
     // 220 Hz passes the group's low-pass, at the group's -6 dB; 880 Hz, an octave past 440, is cut 48 dB more.
-    expect(toneDb(x, 220)).toBeCloseTo(-6.02 - 6, 0);
-    expect(toneDb(x, 880)).toBeLessThan(-6.02 - 6 - 40);
+    expect(toneDb(x, 220)).toBeCloseTo(-6.02 - 12 - 6, 0);
+    expect(toneDb(x, 880)).toBeLessThan(-6.02 - 12 - 6 - 40);
   }, 120_000);
 
   it('plays a sampler at its root note, shifted by pitch, as slices, and as one-shots', async () => {
@@ -663,8 +664,8 @@ describe.skipIf(!ready)('music engine', () => {
       ],
     });
     const x = span(r.wav?.left as Float64Array, 0.1, 0.9);
-    expect(toneDb(x, 440)).toBeCloseTo(20 * Math.log10(0.3), 0);
-    expect(toneDb(x, 880)).toBeCloseTo(20 * Math.log10(0.2), 0);
+    expect(toneDb(x, 440)).toBeCloseTo(20 * Math.log10(0.3) - 12, 0);
+    expect(toneDb(x, 880)).toBeCloseTo(20 * Math.log10(0.2) - 12, 0);
   }, 120_000);
 
   it('filters at real 12, 24 and 48 dB per octave slopes', async () => {
@@ -837,7 +838,7 @@ describe.skipIf(!ready)('music engine', () => {
       codec_name: 'mp3',
       sample_rate: '48000',
     });
-    expect(r.loudness.true_peak_dbtp).toBeCloseTo(-6, 0);
+    expect(r.loudness.true_peak_dbtp).toBeCloseTo(-18, 0);
   }, 120_000);
 
   it('refuses a wrong project with a typed error naming what was wrong, before rendering', async () => {
@@ -1047,7 +1048,7 @@ describe.skipIf(!ready)('music engine', () => {
     const ok = join(dir, 'raw-ok.wav');
     await writeFile(join(dir, 'raw-ok.json'), JSON.stringify(good));
     await exec(BIN.music, ['render', join(dir, 'raw-ok.json'), ok, '--content', MUSIC_CONTENT]);
-    expect(peak((await readWav(ok)).left)).toBeGreaterThan(0.4);
+    expect(peak((await readWav(ok)).left)).toBeGreaterThan(0.1);
     for (const [name, change] of Object.entries(bad)) {
       const p = structuredClone(good) as unknown as Json;
       change(p);
@@ -1064,6 +1065,17 @@ describe.skipIf(!ready)('music engine', () => {
       expect(error.message.length, name).toBeGreaterThan(10);
       await expect(access(out), name).rejects.toThrow();
     }
+  }, 120_000);
+
+  it('keeps the synth 12 dB under full scale, the level the recorded instruments peak at', async () => {
+    const r = await render('synth-headroom', {
+      sample_rate: 48000,
+      until: 1,
+      tracks: [tone('a', 57, 0, 1, { devices: [sineSynth('a-synth', 1)] })],
+    });
+    expect(musicContent().peak_db).toBe(-12);
+    expect(r.sample_peak_dbfs).toBeCloseTo(-12, 2);
+    expect(r.clipped_samples).toBe(0);
   }, 120_000);
 
   it('has the same devices, params and ranges in the TypeScript catalog as in the engine', async () => {
