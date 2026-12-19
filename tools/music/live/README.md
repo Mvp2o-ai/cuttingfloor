@@ -45,6 +45,11 @@ stretched (`stretch_to`); without them such a clip is refused.
   before it) is never started: the loop's wrap carries it.
 - The loop is `until_seconds - from_seconds` long; `bars` are bar lines in seconds from the
   loop's start (0 is always one). Without `loop`, the project's `until` is the loop.
+- `instruments[name].zones_url` is the instrument's `zones.json`; each zone's FLAC is at its
+  `file_url`. Both live under the feed's link: they answer while the link does (410 once it
+  expires), only for instruments the track's latest version plays, and come with
+  `Cache-Control: no-store`. A player fetches the zones it plays and keeps them decoded in
+  memory, never as files.
 - `instruments[name].synth` is a synth preset's params: cf-music plays a preset from the
   content manifest rather than the device's params, and these take the manifest's place. A
   built-in manifest (made from `packages/schema/src/device-content.json`) knows which names are

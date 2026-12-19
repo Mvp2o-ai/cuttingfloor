@@ -18,7 +18,8 @@ import { musicProject } from './score-render.ts';
 // score.play's live links: a random token names one owner's track for a while. The feed it
 // answers is the track's latest version as the engine plays it (the render project for the whole
 // score, looped), so a view or an app can play it and follow every edit. The instruments are the
-// engine's own content, served as it is.
+// engine's own content, served only under a live link (its token and lifetime) and only for the
+// instruments the link's score plays: no address reaches them without one.
 
 /** Limits of the platform. */
 export const LIVE_LIMITS = {
@@ -119,13 +120,12 @@ export async function liveFeed(
   const content = await contentManifest();
   const instruments: ScoreFeed['instruments'] = {};
   const base = rt.config.publicUrl;
-  for (const track of [...project.tracks, project.master ?? { devices: [] }])
-    for (const d of track.devices ?? []) {
-      const preset = content.presets[d.name];
-      if (content.sampled.has(d.name))
-        instruments[d.name] = { zones_url: `${base}/v1/music/${d.name}/zones.json` };
-      else if (preset) instruments[d.name] = { synth: preset };
-    }
+  for (const name of devicesOf(project)) {
+    const preset = content.presets[name];
+    if (content.sampled.has(name))
+      instruments[name] = { zones_url: `${base}/v1/score.feed/${token}/music/${name}/zones.json` };
+    else if (preset) instruments[name] = { synth: preset };
+  }
   const mediaOut: ScoreFeed['media'] = {};
   for (const id of media)
     mediaOut[id] = {
@@ -263,21 +263,67 @@ async function zonesOf(name: string): Promise<Zones> {
   return z;
 }
 
-/** An instrument's zones.json, each zone with file_url: a content-addressed link to its FLAC. */
-export async function liveZones(rt: Runtime, name: string): Promise<Record<string, unknown>> {
+/** The device names a render project plays, in order. */
+function devicesOf(project: ReturnType<typeof musicProject>['project']): string[] {
+  const names = new Set<string>();
+  for (const track of [...project.tracks, project.master ?? { devices: [] }])
+    for (const d of track.devices ?? []) names.add(d.name);
+  return [...names];
+}
+
+const playedCache = new Map<string, Set<string>>();
+
+/**
+ * Checks a live link may have an instrument's zones: the link answers (not unknown, not expired)
+ * and its track's latest version plays the instrument.
+ */
+async function zonesAllowed(rt: Runtime, token: string, name: string): Promise<void> {
+  const link = await linkOf(rt, token);
+  const head = await rt.scores.latest(link.owner, link.track_id);
+  if (!head) throw new CfError('expired', 'The score this link plays is no longer kept');
+  let played = playedCache.get(head.score_id);
+  if (!played) {
+    const doc = await rt.scores.get(link.owner, head.score_id);
+    const end = scoreEnd(doc) > 1e-9 ? scoreEnd(doc) : firstBar(doc);
+    played = new Set(
+      devicesOf(musicProject(doc, { from_beats: 0, until_beats: end }, (id) => id).project),
+    );
+    if (playedCache.size >= 256) playedCache.delete(playedCache.keys().next().value as string);
+    playedCache.set(head.score_id, played);
+  }
+  if (!played.has(name)) throw new CfError('not_found', `This score plays no instrument ${name}`);
+}
+
+/**
+ * An instrument's zones.json for a live link, each zone with file_url: its FLAC under the same
+ * link.
+ */
+export async function liveZones(
+  rt: Runtime,
+  token: string,
+  name: string,
+): Promise<Record<string, unknown>> {
+  await zonesAllowed(rt, token, name);
   const { doc, hashes } = await zonesOf(name);
   const base = rt.config.publicUrl;
   return {
     ...doc,
     zones: doc.zones.map((zone) => ({
       ...zone,
-      file_url: `${base}/v1/music/${name}/${hashes.get(zone.file)}/${zone.file}`,
+      file_url: `${base}/v1/score.feed/${token}/music/${name}/${hashes.get(zone.file)}/${zone.file}`,
     })),
   };
 }
 
-/** The FLAC of one zone, when hash is its content's. */
-export async function liveZoneFile(name: string, hash: string, file: string): Promise<Buffer> {
+/** The FLAC of one zone for a live link, when hash is its content's. */
+export async function liveZoneFile(
+  rt: Runtime,
+  token: string,
+  name: string,
+  hash: string,
+  file: string,
+): Promise<Buffer> {
+  await zonesAllowed(rt, token, name);
   const { hashes } = await zonesOf(name);
   if (hashes.get(file) !== hash)
     throw new CfError('not_found', `No zone file ${name}/${hash}/${file}`);

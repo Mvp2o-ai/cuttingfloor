@@ -78,7 +78,12 @@ export const ScoreFeed = z.object({
     .record(
       z.string(),
       z.object({
-        zones_url: z.string().optional().describe('A sampled instrument or kit: its zones.json'),
+        zones_url: z
+          .string()
+          .optional()
+          .describe(
+            "A sampled instrument or kit: its zones.json, each zone's FLAC at file_url. Under this link: they answer while it does, only for instruments its latest version plays, and are never to be stored (no-store): keep decoded audio in memory",
+          ),
         synth: z
           .record(z.string(), z.unknown())
           .optional()

@@ -155,8 +155,7 @@ export class RestApi {
       return this.#floorChanges(req, res, url, authenticate);
     if (url.pathname === '/v1/record.session' || url.pathname === '/v1/record.take')
       return this.#record(req, res, url, authenticate);
-    if (url.pathname.startsWith('/v1/score.feed/') || url.pathname.startsWith('/v1/music/'))
-      return this.#live(req, res, url);
+    if (url.pathname.startsWith('/v1/score.feed/')) return this.#live(req, res, url);
     const name = decodeURIComponent(url.pathname.slice('/v1/'.length));
     const tool = (await this.#listTools()).find((t) => t.name === name);
     if (!tool) {
@@ -374,8 +373,9 @@ export class RestApi {
 
   /**
    * GET /v1/score.feed/<token> (score.play's feed: the track's latest version, ETag its score_id),
-   * /v1/score.feed/<token>/media/<id>.flac, and /v1/music/<name>/zones.json with its zone files.
-   * The token is the credential; the instruments are the engine's content, open to anyone.
+   * /v1/score.feed/<token>/media/<id>.flac, and /v1/score.feed/<token>/music/<name>/zones.json
+   * with its zone files. The token is the credential, for as long as its link lasts; zones answer
+   * only for instruments the link's score plays, and are never stored by a cache (no-store).
    */
   async #live(req: IncomingMessage, res: ServerResponse, url: URL): Promise<void> {
     if (req.method !== 'GET' && req.method !== 'HEAD') return refuse(req, res, 'GET');
@@ -426,27 +426,30 @@ export class RestApi {
         stream.pipe(res);
         return;
       }
-      if (parts[0] === 'music' && parts.length === 3 && parts[2] === 'zones.json') {
-        const zones = await liveZones(rt, parts[1] as string);
+      const music = parts[0] === 'score.feed' && parts[2] === 'music';
+      if (music && parts.length === 5 && parts[4] === 'zones.json') {
+        const zones = await liveZones(rt, parts[1] as string, parts[3] as string);
         res.writeHead(200, {
           ...CORS,
           'content-type': 'application/json',
-          'cache-control': 'public, max-age=300',
+          'cache-control': 'no-store',
         });
         res.end(head ? undefined : JSON.stringify(zones));
         return;
       }
-      if (parts[0] === 'music' && parts.length === 4) {
+      if (music && parts.length === 6) {
         const bytes = await liveZoneFile(
+          rt,
           parts[1] as string,
-          parts[2] as string,
           parts[3] as string,
+          parts[4] as string,
+          parts[5] as string,
         );
         res.writeHead(200, {
           ...CORS,
           'content-type': 'audio/flac',
           'content-length': String(bytes.length),
-          'cache-control': 'public, max-age=31536000, immutable',
+          'cache-control': 'no-store',
         });
         res.end(head ? undefined : bytes);
         return;

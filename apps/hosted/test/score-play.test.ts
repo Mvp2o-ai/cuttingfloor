@@ -36,9 +36,11 @@ const { createHttpServer } = await import('../src/http.ts');
 const { ScriptKeys } = await import('../src/keys.ts');
 
 const USER = 'user_01ABCDEFGHJKMNPQRSTVWXYZ08';
+const OTHER = 'user_01ABCDEFGHJKMNPQRSTVWXYZ09';
 let base: string;
 let server: Server;
 let key: string;
+let otherKey: string;
 let runtime: InstanceType<typeof Runtime>;
 
 type Rec = Record<string, unknown>;
@@ -61,6 +63,7 @@ beforeAll(async () => {
   await runtime.start({ sweep: false });
   const keys = new ScriptKeys(runtime.ws);
   key = (await keys.create(USER, 'live test')).key;
+  otherKey = (await keys.create(OTHER, 'live test')).key;
   server = createHttpServer({
     runtime,
     credentials: new LocalCredentialStore({}, false),
@@ -73,10 +76,10 @@ beforeAll(async () => {
 
 afterAll(() => server?.close());
 
-async function tool(name: string, args: Rec): Promise<Rec> {
+async function tool(name: string, args: Rec, as = key): Promise<Rec> {
   const r = await fetch(`${base}/v1/${name}`, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', authorization: `Bearer ${key}` },
+    headers: { 'content-type': 'application/json', authorization: `Bearer ${as}` },
     body: JSON.stringify(args),
   });
   const body = (await r.json()) as Rec;
@@ -192,18 +195,108 @@ describe('score.play', () => {
     expect(latest.latest_score_id).toBeUndefined();
   });
 
-  it('serves the engine’s zones content-addressed, and refuses a wrong hash', async () => {
-    const r = await fetch(`${base}/v1/music/grand_piano/zones.json`);
+  it('serves zones only under a live link, never to be stored, and refuses a wrong hash', async () => {
+    const { score_id } = await track();
+    const play = await tool('score.play', { score_id });
+    const feedUrl = (play.feed as { url: string }).url;
+    const feed = (await (await fetch(feedUrl)).json()) as {
+      instruments: Record<string, { zones_url: string }>;
+    };
+    const zonesUrl = feed.instruments.grand_piano?.zones_url as string;
+    expect(zonesUrl).toBe(`${feedUrl}/music/grand_piano/zones.json`);
+    const r = await fetch(zonesUrl);
     expect(r.status).toBe(200);
+    expect(r.headers.get('cache-control')).toBe('no-store');
     const zones = (await r.json()) as { zones: Array<{ file_url: string }> };
     const url = zones.zones[0]?.file_url as string;
-    expect(url).toMatch(/\/v1\/music\/grand_piano\/[0-9a-f]{16}\/060-080\.flac$/);
+    expect(url.startsWith(`${feedUrl}/music/grand_piano/`)).toBe(true);
+    expect(url).toMatch(/\/music\/grand_piano\/[0-9a-f]{16}\/060-080\.flac$/);
     const file = await fetch(url);
     expect(file.status).toBe(200);
-    expect(file.headers.get('cache-control')).toContain('immutable');
+    expect(file.headers.get('cache-control')).toBe('no-store');
     expect(await file.text()).toBe('fake flac of grand_piano');
     expect((await fetch(url.replace(/[0-9a-f]{16}/, '0000000000000000'))).status).toBe(404);
-    expect((await fetch(`${base}/v1/music/not_here/zones.json`)).status).toBe(404);
+    expect((await fetch(`${feedUrl}/music/not_here/zones.json`)).status).toBe(404);
+    // No address reaches the sounds without a link: not the old public one, not a made-up token.
+    const path = new URL(url).pathname.split('/').slice(-3).join('/');
+    expect((await fetch(`${base}/v1/music/grand_piano/zones.json`)).status).toBe(404);
+    expect((await fetch(`${base}/v1/music/${path}`)).status).toBe(404);
+    const forged = url.replace(feedUrl.slice(-32), 'x'.repeat(32));
+    expect((await fetch(forged)).status).toBe(404);
+  });
+
+  it('refuses zones to a link whose score does not play the instrument (another owner’s)', async () => {
+    // The first owner's piano, and a second owner whose score plays only a kit.
+    const { score_id } = await track();
+    const mine = (await tool('score.play', { score_id })).feed as { url: string };
+    const pianoUrl = (
+      (await (await fetch(`${mine.url}/music/grand_piano/zones.json`)).json()) as {
+        zones: Array<{ file_url: string }>;
+      }
+    ).zones[0]?.file_url as string;
+    let other = (await tool(
+      'score.create',
+      { tempo: 120, meter: { beats: 4, unit: 4 }, sample_rate: 48_000 },
+      otherKey,
+    )) as {
+      score_id: string;
+    };
+    other = (await tool(
+      'score.batch',
+      {
+        score_id: other.score_id,
+        ops: [
+          { tool: 'score.add_part', args: { name: 'Kick' }, as: 'kick' },
+          {
+            tool: 'score.add_device',
+            args: { part_id: { $ref: 'kick.part_id' }, name: 'kit_808' },
+          },
+          {
+            tool: 'score.add_region',
+            args: {
+              part_id: { $ref: 'kick.part_id' },
+              at_beats: 0,
+              length_beats: 4,
+              notes: [{ pitch: 36, at_beats: 0, length_beats: 0.5, velocity: 100 }],
+            },
+          },
+        ],
+      },
+      otherKey,
+    )) as { score_id: string };
+    const theirs = (await tool('score.play', { score_id: other.score_id }, otherKey)).feed as {
+      url: string;
+    };
+    const theirToken = theirs.url.slice(-32);
+    expect((await fetch(`${theirs.url}/music/kit_808/zones.json`)).status).toBe(200);
+    expect((await fetch(`${theirs.url}/music/grand_piano/zones.json`)).status).toBe(404);
+    expect((await fetch(pianoUrl.replace(mine.url.slice(-32), theirToken))).status).toBe(404);
+    // Nor the first owner's own link once the latest version stops playing the piano.
+    const parts = (await tool('score.get', { score_id, include: ['parts'] })).parts as Rec[];
+    const piano = parts.find((p) => p.name === 'Piano')?.part_id as string;
+    await tool('score.remove_part', { score_id, part_id: piano });
+    expect((await fetch(pianoUrl)).status).toBe(404);
+  });
+
+  it('refuses zones once the link has expired', async () => {
+    const { score_id } = await track();
+    const play = await tool('score.play', { score_id });
+    const feedUrl = (play.feed as { url: string }).url;
+    const zones = (await (await fetch(`${feedUrl}/music/grand_piano/zones.json`)).json()) as {
+      zones: Array<{ file_url: string }>;
+    };
+    const token = feedUrl.slice(-32);
+    const links = runtime.ws.records.collection(LIVE_LINKS);
+    const link = await links.get(token);
+    await links.put(token, {
+      ...(link as NonNullable<typeof link>),
+      expires_at: new Date(Date.now() - 1000).toISOString(),
+    });
+    for (const url of [`${feedUrl}/music/grand_piano/zones.json`, zones.zones[0]?.file_url]) {
+      const gone = await fetch(url as string);
+      expect(gone.status).toBe(410);
+      expect(((await gone.json()) as Rec).code).toBe('expired');
+    }
   });
 
   it('answers 404 for an unknown link and 410 once a link has expired', async () => {
