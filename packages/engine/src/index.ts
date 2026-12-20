@@ -45,6 +45,9 @@ export { directDownloadUrl, download, isBlockedAddress, readableSize } from './f
 export { fontMeasure, loadFace, type Measure } from './fontmetrics.ts';
 export { type ClipPlacement, clipPlacements, type PixelBox } from './geometry.ts';
 export {
+  type BeatGrid,
+  type Dynamics,
+  dynamicsMeter,
   findNotes,
   KEY_RATE,
   type KeyFacts,
@@ -52,9 +55,11 @@ export {
   keyScores,
   LEVEL_RATE,
   levelsDb,
+  measureDynamics,
   measureKey,
   measureSpectrum,
   measureSteps,
+  measureStereo,
   NOTE_NAMES,
   NOTES_METHOD,
   NOTES_RATE,
@@ -64,12 +69,15 @@ export {
   notesOf,
   ONSET_BANDS,
   type Onset,
+  onGrid,
   onsetsOf,
   pitchLine,
   type Spectrum,
   type StepLevels,
+  type Stereo,
   spectrumMeter,
   stepMeter,
+  stereoMeter,
   streamSound,
   THIRD_OCTAVE_HZ,
 } from './hearing.ts';

@@ -75,6 +75,7 @@ export interface DeviceSpec {
 const NO_DEFAULT = new Set([
   'reverb.decay_seconds',
   'reverb.wet',
+  'convolution.wet',
   'delay.wet',
   'chorus.rate_hz',
   'chorus.depth',
@@ -248,7 +249,7 @@ export function deviceRosterText(): string {
     return need.length ? `${name} {${need.join(', ')}}` : name;
   };
   const effects = all.filter(([, d]) => d.kind === 'effect').map(([n, d]) => musts(n, d));
-  return `Instruments, by name: ${instruments.join(', ')}; drum kits, where a pitch selects a drum: ${kits.join(', ')}. Each named instrument and kit is recorded so its loudest note peaks at ${musicContent().peak_db} dBFS at gain_db 0, which leaves room for chords and several parts. Effects, each with the params it has to be given (no value is assumed for them; the rest have defaults): ${effects.join(', ')}`;
+  return `Instruments, by name: ${instruments.join(', ')}; drum kits, where a pitch selects a drum: ${kits.join(', ')}. Each named instrument and kit is recorded so its loudest note peaks at ${musicContent().peak_db} dBFS at gain_db 0, and synth sounds as low (one oscillator at level 1, velocity 127 peaks there), which leaves room for chords and several parts. Effects, each with the params it has to be given (no value is assumed for them; the rest have defaults): ${effects.join(', ')}`;
 }
 
 /** Every device name, by kind: what an error about an unknown device lists. */

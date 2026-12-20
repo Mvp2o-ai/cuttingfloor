@@ -107,12 +107,15 @@ RUN cmake -S /src/cf-music -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DTE_RO
 # The music engine's named instruments and drum kits (packages/schema/src/device-content.json),
 # rendered into multisample sets by tools/music/content/build_content.py: FluidSynth plays the
 # MuseScore General SoundFont (MIT; its piano Public Domain, strings and drumline CC0; Debian's
-# lossless package, pinned by version and the file's SHA-256), kit_909 is synthesised by the
-# script, kit_lofi is the acoustic kit through its lo-fi chain. The recorded instruments and kit
-# (an `sfz` source) are read from SFZ libraries in /src/sfz, each pinned here by a release's
-# SHA-256 or a git commit, under CC0, CC BY 3.0 or CC BY 4.0 (credits in device-content.json's
-# sfz_libraries; licence texts copied to /music/licences). FLAC files are the same on every
-# architecture, so this runs on the build machine's own.
+# lossless package, pinned by version and the file's SHA-256), kit_909, kit_808_analogue and
+# bass_808 are synthesised by the script, kit_lofi is the SoundFont's standard kit through its
+# lo-fi chain. The recorded instruments and kits (an `sfz` source) are read from SFZ libraries in
+# /src/sfz, each pinned here by a release's SHA-256 or a git commit, under CC0, CC BY 3.0 or CC BY
+# 4.0 (credits in device-content.json's sfz_libraries; licence texts copied to /music/licences).
+# A name with `same_as` (grand_piano, electric_bass, acoustic_bass, kit_acoustic) is a link to
+# the recorded instrument's folder. FLAC files are the same on every architecture, so this runs
+# on the build machine's own. The libraries added since (fetched with the build, then deleted, so
+# no layer keeps them) follow the same pins.
 FROM --platform=$BUILDPLATFORM node:24-trixie-slim@sha256:7f486cabe892bff8fef04c0f7da8dba84a560be3e4e2740b7a86afc57ebec315 AS music-content
 ARG MUSESCORE_SF_VERSION=0.2.1-1
 RUN apt-get update \
@@ -146,9 +149,40 @@ RUN fetch() { \
  && mv shinyguitar-release/Shinyguitar shinyguitar && rmdir shinyguitar-release \
  && release virtuosity-drums https://github.com/sfzinstruments/virtuosity_drums/releases/download/v0.925/Virtuosity_Drums_v0.925.zip "$VIRTUOSITY_SHA256" \
  && du -sh /src/sfz/*
+ARG BLACK_AND_BLUE_SHA256=cf77fc782abf996826fe75cfd948d356968de7c8b967c471c6a433835d2b4f55
+ARG MEATBASS_SHA256=bc053061d4f39fb76ba56bc1f323efa228d1f63757c331738812479bcf04fe96
+ARG GOGODZE_SHA256=3ff7728f82001af2144e42d94c29770cded57389018e27d4a281f1a0496f7d49
+ARG NAKED_DRUMS_COMMIT=407732a548606ac715ad8f3fbac63d9f4df77c0d
+# VSCO 2 Community Edition's SFZ branch: only the sustained strings, brass and winds it plays.
+ARG VSCO_COMMIT=6dd651d55dde97fd4028699be9d4481f26917891
 COPY packages/schema/src/device-content.json /src/music-content.json
 COPY tools/music/content/build_content.py /src/build_content.py
-RUN cd /tmp && python3 -I /src/build_content.py /src/music-content.json /music \
+RUN fetch() { \
+      git init -q "$1" && git -C "$1" remote add origin "$2" \
+      && if [ -n "$4" ]; then set -f && git -C "$1" sparse-checkout set --no-cone $4 && set +f; fi \
+      && for i in 1 2 3; do git -C "$1" fetch -q --depth 1 ${4:+--filter=blob:none} origin "$3" && break; sleep 10; done \
+      && git -C "$1" checkout -q FETCH_HEAD && test "$(git -C "$1" rev-parse HEAD)" = "$3" \
+      && rm -rf "$1/.git"; \
+    } \
+ && release() { \
+      curl -fsSL --retry 5 -o /tmp/lib.zip "$2" \
+      && echo "$3  /tmp/lib.zip" | sha256sum -c - \
+      && mkdir -p "$1" && unzip -q /tmp/lib.zip -d "$1" && rm /tmp/lib.zip; \
+    } \
+ && cd /src/sfz \
+ && release black-and-blue-basses https://github.com/sfzinstruments/karoryfer.black-and-blue-basses/releases/download/v1.002/Black_And_Blue_Basses_1002.zip "$BLACK_AND_BLUE_SHA256" \
+ && release meatbass-release https://github.com/sfzinstruments/karoryfer.meatbass/releases/download/v1.001/Karoryfer.Meatbass.v1.001.zip "$MEATBASS_SHA256" \
+ && mv meatbass-release/Meatbass meatbass && rmdir meatbass-release \
+ && release gogodze-release https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii/releases/download/v1.001/Karoryfer_Gogodze_Phu_vol_II.v1.001.zip "$GOGODZE_SHA256" \
+ && mv gogodze-release/Gogodze_Phu_vol_II gogodze-phu-vol-ii && rmdir gogodze-release \
+ && fetch naked-drums https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums.git "$NAKED_DRUMS_COMMIT" \
+ && fetch vsco-2-ce https://github.com/sgossner/VSCO-2-CE.git "$VSCO_COMMIT" "/*.sfz /LICENSE /Readme.txt \
+      /Strings/Violin?Section/susVib/ /Strings/Viola?Section/susvib/ /Strings/Cello?Section/susvib/ \
+      /Strings/Solo?Contrabass/SusVib/ /Strings/Solo?Violin/Arco?Vib/ /Brass/Trumpet/sus/ \
+      /Brass/Tenor?Trombone/sus/ /Brass/F?Horn/sus/ /Brass/Tuba/sus/ /Woodwinds/Flute/susvib/ \
+      /Woodwinds/Oboe/Vib/ /Woodwinds/Clarinet/susLong/ /Woodwinds/Bassoon/sus/" \
+ && du -sh /src/sfz/* \
+ && cd /tmp && python3 -I /src/build_content.py /src/music-content.json /music \
  && mkdir -p /music/licences \
  && cp /usr/share/doc/musescore-general-soundfont-lossless/copyright /music/licences/musescore-general-soundfont-copyright.txt \
  && cp /src/sfz/salamander-grand-piano/LICENSE /music/licences/salamander-grand-piano-LICENSE.txt \
@@ -157,7 +191,35 @@ RUN cd /tmp && python3 -I /src/build_content.py /src/music-content.json /music \
  && cp /src/sfz/black-and-green-guitars/LICENSE /music/licences/karoryfer-black-and-green-guitars-LICENSE.txt \
  && cp /src/sfz/shinyguitar/LICENSE /music/licences/karoryfer-shinyguitar-LICENSE.txt \
  && cp /src/sfz/virtuosity-drums/LICENSE /music/licences/virtuosity-drums-LICENSE.txt \
+ && cp /src/sfz/black-and-blue-basses/license /music/licences/karoryfer-black-and-blue-basses-LICENSE.txt \
+ && cp /src/sfz/meatbass/LICENSE /music/licences/karoryfer-meatbass-LICENSE.txt \
+ && cp /src/sfz/gogodze-phu-vol-ii/LICENSE /music/licences/karoryfer-gogodze-phu-vol-ii-LICENSE.txt \
+ && cp /src/sfz/naked-drums/LICENSE /music/licences/naked-drums-LICENSE.txt \
+ && cp /src/sfz/naked-drums/README.md /music/licences/naked-drums-README.md \
+ && cp /src/sfz/vsco-2-ce/LICENSE /music/licences/vsco-2-ce-LICENSE.txt \
+ && cp /src/sfz/vsco-2-ce/Readme.txt /music/licences/vsco-2-ce-Readme.txt \
+ && rm -rf /src/sfz/black-and-blue-basses /src/sfz/meatbass /src/sfz/gogodze-phu-vol-ii /src/sfz/naked-drums \
+      /src/sfz/vsco-2-ce \
  && du -sh /music
+
+# The convolution device's recorded impulse responses (packages/schema/src/ir-content.json):
+# tools/music/content/build_irs.py reads each source file out of its Zenodo archive by HTTP range
+# requests (only those files are downloaded), or from tools/music/content/irs for sources that
+# need a sign-in to download (the plates and spring, Freesound, kept there as published), checks
+# its SHA-256, and writes irs.json and an ir_<name> folder each (zones.json, ir.flac). All are
+# CC BY 4.0 or CC BY 3.0: the licence texts and the attribution it writes go to /music/licences.
+# Merged into the music content folder.
+FROM --platform=$BUILDPLATFORM node:24-trixie-slim@sha256:7f486cabe892bff8fef04c0f7da8dba84a560be3e4e2740b7a86afc57ebec315 AS music-irs
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends python3 python3-numpy flac ca-certificates \
+ && rm -rf /var/lib/apt/lists/*
+COPY packages/schema/src/ir-content.json /src/ir-content.json
+COPY tools/music/content/build_irs.py /src/build_irs.py
+COPY tools/music/content/irs/ /src/irs/
+COPY tools/music/content/licences/ /irs/licences/
+RUN cd /tmp && python3 -I /src/build_irs.py /src/ir-content.json /irs \
+ && cp /src/irs/recordinghopkins/freesound-pack-11031-readme.txt /irs/licences/recordinghopkins-freesound-pack-11031-readme.txt \
+ && du -sh /irs
 
 # cf-live (tools/music/live): the live score player's core, C++ on cf-music's own DSP (no
 # JUCE, no Tracktion), sounding as cf-music renders. Native: the cf-live CLI (renders through
@@ -180,6 +242,7 @@ COPY packages/schema/src/device-content.json /src/device-content.json
 COPY tools/music/src /src/music/src
 COPY tools/music/live /src/music/live
 COPY --from=music-content /music/ /tmp/music/
+COPY --from=music-irs /irs/ /tmp/music/
 RUN cmake -S /src/music/live -B /build -G Ninja -DCMAKE_BUILD_TYPE=Release -DSTRETCH_ROOT=/src/stretch \
       -DLINEAR_ROOT=/src/linear -DCF_DEVICE_CONTENT=/src/device-content.json \
  && cmake --build /build \
@@ -523,6 +586,7 @@ RUN dest="$(dirname "$(find /usr/lib -path '*/mlt-7/libmltavformat.so' | head -1
 COPY --from=select-models /models/ /usr/share/cuttingfloor/models/
 COPY --from=music-engine /cf-music /usr/local/bin/cf-music
 COPY --from=music-content /music/ /usr/share/cuttingfloor/music/
+COPY --from=music-irs /irs/ /usr/share/cuttingfloor/music/
 COPY --from=music-engine /licences/ /usr/share/cuttingfloor/music/licences/
 COPY --from=music-live /cf-live /usr/local/bin/cf-live
 COPY --from=music-live-web /live/ /usr/share/cuttingfloor/live/
@@ -555,6 +619,7 @@ RUN apt-get update && apt-get install -y --no-install-recommends ffmpeg libatomi
  && rm -rf /var/lib/apt/lists/*
 COPY --from=music-engine /cf-music /usr/local/bin/cf-music
 COPY --from=music-content /music/ /usr/share/cuttingfloor/music/
+COPY --from=music-irs /irs/ /usr/share/cuttingfloor/music/
 COPY --from=music-engine /licences/ /usr/share/cuttingfloor/music/licences/
 COPY --from=music-live /cf-live /usr/local/bin/cf-live
 COPY --from=music-live-web /live/ /usr/share/cuttingfloor/live/

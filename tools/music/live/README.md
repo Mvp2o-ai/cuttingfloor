@@ -45,6 +45,11 @@ stretched (`stretch_to`); without them such a clip is refused.
   before it) is never started: the loop's wrap carries it.
 - The loop is `until_seconds - from_seconds` long; `bars` are bar lines in seconds from the
   loop's start (0 is always one). Without `loop`, the project's `until` is the loop.
+- `instruments[name].zones_url` is the instrument's `zones.json`; each zone's FLAC is at its
+  `file_url`. Both live under the feed's link: they answer while the link does (410 once it
+  expires), only for instruments the track's latest version plays, and come with
+  `Cache-Control: no-store`. A player fetches the zones it plays and keeps them decoded in
+  memory, never as files.
 - `instruments[name].synth` is a synth preset's params: cf-music plays a preset from the
   content manifest rather than the device's params, and these take the manifest's place. A
   built-in manifest (made from `packages/schema/src/device-content.json`) knows which names are
@@ -105,6 +110,25 @@ Audio thread: `cf_live_render` only. Details are in `include/cf_live.h`. In shor
 - **Determinism.** The same feeds and calls give the same samples: noise is seeded per device
   and note as in cf-music, and processing runs in 128-sample blocks of the graph's own clock
   whatever the host's block size.
+- **Takes.** Where a band of an instrument has several takes (round robins, random alternates,
+  zones.json `seq` and `rand`), each note's take is chosen from the note list before anything
+  plays (`cf::Sampler::plan`, shared with cf-music): a band's notes are counted in the list's
+  order, the count picks the round-robin turn and seeds the random draw. So live chooses what
+  cf-music chooses for the same project, and every pass of the loop plays the same takes (the
+  loop is one render of the project, over and over); `missing` asks only for the chosen takes.
+- **Keys (sidechain).** A send whose `to` is a compressor's device id feeds that compressor's
+  detector instead of a track: a tap (`cf::KeyTapFx`) at the send's place in the source chain adds
+  the signal at the send's level into the compressor's `cf::KeyBus`, by content position, and the
+  compressor takes each position once. cf-music also gives the compressor's track a silent aux
+  send from the source (-100 dB, so exactly zero), which orders the graph and aligns the two as
+  any send is aligned; live builds the same silent send. A compressor on the master needs none.
+- **Impulse responses.** A convolution's response is content `ir_<name>` (one zone, its gain in
+  zones.json `gain_db`), asked for and supplied like a named instrument's zones; until it arrives
+  the device passes its dry sound and the graph is incomplete.
+- **Release zones.** A zone with `"trigger": "release"` (key-off noise, a damper, a release
+  tail) is played by the note's own voice from the note's end, `rt_decay` dB quieter per second
+  the note was held, chosen by `plan` as takes are; so it rings over the loop's wrap and a choke
+  stops it with the note.
 
 ## The worklet
 
@@ -188,13 +212,21 @@ third-octave band levels, integrated loudness and a null of the two.
 | piano chords (grand_piano) | 0 dB | 0 LU | identical |
 | kit_808 pattern | 0 dB | 0 LU | identical |
 | kit_acoustic pattern | 0 dB | 0 LU | identical |
+| kit_studio snares at one velocity (takes), hollowbody_guitar phrase (round robins, release zones) | 0 dB | 0 LU | identical |
+| glides (synth, rhodes, kit_studio), concert_grand and hollowbody_guitar release zones | 0 dB | 0 LU | identical |
+| recorded basses (release zones, retuned notes, ghost notes, a glide), bass_808 sliding, electric_bass and acoustic_bass linked | 0 dB | 0 LU | identical |
+| kit_modern with kit_modern_room on a second part, kit_vintage (borrowed cymbals), kit_808_analogue takes, kit_acoustic linked | 0 dB | 0 LU | identical |
+| strings and brass ensembles held past their loops, a flute line | 0 dB | 0 LU | identical |
 | bass (eq, compressor, saturation), strings (chorus, delay, reverb), piano with a limiter, pluck preset; master eq, compressor, limiter | 0 dB | 0 LU | -138 dB |
 | sends pre and post gain to a shared reverb, a group with filter and saturation, a delay return sending on | 0.001 dB | 0 LU | -139 dB |
 | automation of gain (linear, smooth, hold), pan, a send level and a filter cutoff | 0 dB | 0 LU | identical |
 | sampler slices, a looping sampler, clips (one stretched) through a limiter | 0 dB | 0 LU | -144 dB |
+| mix tools: a kick keying a bass compressor (soft knee, RMS, parallel, key high-pass) through 24 samples of latency and a master compressor, a transient shaper, width (lows mono), a convolution room and plate on sends, five master devices, key level and width automated | 0 dB | 0 LU | -124 dB |
 
 "Identical": every 24-bit sample the same. The rest differ in the float rounding of sums added
-in another order.
+in another order. The mix tools fixture's residual is the last 130 samples of the render, where
+cf-music and the live player end a render with latency differently (the same with only a
+saturation on a track, before the mix tools existed); everything before them is identical.
 
 ## CPU
 

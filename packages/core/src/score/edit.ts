@@ -1,4 +1,5 @@
 import {
+  type AutomationCurve,
   type AutomationTarget,
   CfError,
   deviceKind,
@@ -6,12 +7,14 @@ import {
   deviceParamAt,
   deviceParamsSchema,
   deviceParamsText,
+  KEY_INPUT_DEVICES,
   pitchNumber,
   SCORE_LIMITS,
   type ScoreDoc,
   type ScoreEditArgsOf,
   type ScoreEditTool,
   type StoredDevice,
+  type StoredGlide,
   type StoredNote,
   type StoredPart,
   type StoredRegion,
@@ -260,6 +263,44 @@ export function findDevice(doc: ScoreDoc, id: string): DeviceHome {
   });
 }
 
+/**
+ * Where a send goes: a part (`to` is a part id), or a device with a key input (a compressor,
+ * on a part or the master), whose detector it feeds instead of any part's sound.
+ */
+export function sendTarget(
+  doc: ScoreDoc,
+  to: string,
+): { part: StoredPart } | { device: DeviceHome } {
+  const part = doc.parts.find((p) => p.id === to);
+  if (part) return { part };
+  return { device: findDevice(doc, to) };
+}
+
+/** The part a send's sound reaches: its own target, a keyed device's part, or none (the master). */
+export function sendReaches(doc: ScoreDoc, to: string): string | null {
+  const part = doc.parts.find((p) => p.id === to);
+  if (part) return part.id;
+  for (const p of doc.parts) if (p.devices.some((d) => d.id === to)) return p.id;
+  return null;
+}
+
+function checkKey(doc: ScoreDoc, from: StoredPart, deviceId: string): void {
+  const home = findDevice(doc, deviceId);
+  if (!KEY_INPUT_DEVICES.includes(home.device.name)) {
+    throw new CfError(
+      'bad_request',
+      `${home.device.id} is ${home.device.name}, which has no key input`,
+      { hint: `Devices with a key input: ${KEY_INPUT_DEVICES.join(', ')}` },
+    );
+  }
+  if (home.part?.id === from.id) {
+    throw new CfError(
+      'bad_request',
+      `A send cannot key a device on its own part (${from.id}): the device already hears it`,
+    );
+  }
+}
+
 function findSend(doc: ScoreDoc, id: string) {
   for (const part of doc.parts) {
     const index = part.sends.findIndex((s) => s.id === id);
@@ -381,7 +422,13 @@ function checkRange(
 function routingLoop(doc: ScoreDoc): string[] | undefined {
   const edges = new Map<string, string[]>();
   for (const p of doc.parts) {
-    edges.set(p.id, [...(p.output !== 'master' ? [p.output] : []), ...p.sends.map((s) => s.to)]);
+    edges.set(p.id, [
+      ...(p.output !== 'master' ? [p.output] : []),
+      ...p.sends.flatMap((s) => {
+        const to = sendReaches(doc, s.to);
+        return to ? [to] : [];
+      }),
+    ]);
   }
   const state = new Map<string, 'open' | 'done'>();
   const path: string[] = [];
@@ -581,11 +628,13 @@ function removePart(doc: ScoreDoc, a: ScoreEditArgsOf<'score.remove_part'>): Sco
     );
   }
   const sends = new Set(part.sends.map((s) => s.id));
-  for (const p of doc.parts) {
-    for (const s of p.sends) if (s.to === part.id) sends.add(s.id);
-    p.sends = p.sends.filter((s) => s.to !== part.id);
-  }
   const devices = new Set(part.devices.map((d) => d.id));
+  // Sends to the part, or to the key of a device on it, go with it.
+  const gone = (to: string) => to === part.id || devices.has(to);
+  for (const p of doc.parts) {
+    for (const s of p.sends) if (gone(s.to)) sends.add(s.id);
+    p.sends = p.sends.filter((s) => !gone(s.to));
+  }
   doc.parts = doc.parts.filter((p) => p.id !== part.id);
   dropAutomation(
     doc,
@@ -748,13 +797,55 @@ function setDevice(
 function removeDevice(doc: ScoreDoc, a: ScoreEditArgsOf<'score.remove_device'>): ScoreOutcome {
   const home = findDevice(doc, a.device_id);
   home.devices.splice(home.index, 1);
-  dropAutomation(doc, (t) => !('device_id' in t && t.device_id === a.device_id));
+  // Sends keying it go with it.
+  const sends = new Set<string>();
+  for (const p of doc.parts) {
+    for (const s of p.sends) if (s.to === a.device_id) sends.add(s.id);
+    p.sends = p.sends.filter((s) => s.to !== a.device_id);
+  }
+  dropAutomation(
+    doc,
+    (t) =>
+      !(
+        ('device_id' in t && t.device_id === a.device_id) ||
+        ('send_id' in t && sends.has(t.send_id))
+      ),
+  );
   return done({ device_id: a.device_id });
 }
 
 // ---------------------------------------------------------------------------- notes
 
 type NoteArgs = ScoreEditArgsOf<'score.add_notes'>['notes'][number];
+type GlideArgs = NonNullable<NoteArgs['glide']>;
+
+/** A glide as stored, from the tool's input; `start` is the note's start in the score's beats. */
+function glideArg(doc: ScoreDoc, g: GlideArgs, start: number): StoredGlide {
+  if (g.at_beats !== undefined && g.at_seconds !== undefined) {
+    throw new CfError('bad_request', 'glide: give one of at_beats or at_seconds, not both');
+  }
+  const at =
+    g.at_beats ??
+    (g.at_seconds === undefined
+      ? undefined
+      : secondsToBeats(doc.tempo, beatsToSeconds(doc.tempo, start) + g.at_seconds) - start);
+  const length = lengthArg(doc, g, start + (at ?? 0));
+  return {
+    pitch: pitchNumber(g.pitch),
+    ...(at !== undefined ? { at } : {}),
+    ...(length !== undefined ? { length } : {}),
+  };
+}
+
+/** A glide must start while its note sounds. */
+function checkGlide(note: StoredNote): void {
+  if (note.glide?.at !== undefined && note.glide.at >= note.length) {
+    throw new CfError(
+      'bad_request',
+      `glide starts ${fmt(note.glide.at)} beats in, at or after the note's end (${fmt(note.length)} beats long)`,
+    );
+  }
+}
 
 /** Adds notes to a region's source, positions from the region's start; ids in the order given. */
 function addNotes(
@@ -786,7 +877,9 @@ function addNotes(
         at: region.offset + rel,
         length,
         velocity: n.velocity,
+        ...(n.glide ? { glide: glideArg(doc, n.glide, region.start + rel) } : {}),
       };
+      checkGlide(note);
       if (!soundsIn(region, note.at)) silent += 1;
       source.notes.push(note);
       ids.push(note.id);
@@ -861,6 +954,10 @@ function setNotes(doc: ScoreDoc, a: ScoreEditArgsOf<'score.set_notes'>): ScoreOu
       if (length !== undefined) note.length = length;
       if (n.pitch !== undefined) note.pitch = pitchNumber(n.pitch);
       if (n.velocity !== undefined) note.velocity = n.velocity;
+      if (n.glide === null) delete note.glide;
+      else if (n.glide !== undefined)
+        note.glide = glideArg(doc, n.glide, home.start + note.at - home.offset);
+      checkGlide(note);
     } catch (error) {
       if (error instanceof CfError) {
         throw new CfError(error.code, `notes[${i}] (${n.note_id}): ${error.message}`);
@@ -1106,6 +1203,7 @@ function removeRegion(doc: ScoreDoc, a: ScoreEditArgsOf<'score.remove_region'>):
 export function targetRange(doc: ScoreDoc, t: AutomationTarget): { min: number; max: number } {
   if ('part_id' in t) {
     findPart(doc, t.part_id);
+    if (t.param === 'sustain_pedal') return { min: 0, max: 1 };
     return t.param === 'pan' ? { min: -1, max: 1 } : { min: -60, max: 24 };
   }
   if ('send_id' in t) {
@@ -1116,6 +1214,27 @@ export function targetRange(doc: ScoreDoc, t: AutomationTarget): { min: number; 
   const at = deviceParamAt(device.name, device.params, t.param);
   if ('error' in at) throw new CfError('bad_request', at.error);
   return at;
+}
+
+/** A sustain pedal is down (1) or up (0) and steps at each point: refuses anything else. */
+function pedalPoint(
+  t: AutomationTarget,
+  p: { value: number; curve: AutomationCurve },
+  where: string,
+): void {
+  if (!('part_id' in t) || t.param !== 'sustain_pedal') return;
+  if (p.value !== 0 && p.value !== 1) {
+    throw new CfError(
+      'bad_request',
+      `${where}: sustain_pedal is 1 (down) or 0 (up); ${p.value} is neither`,
+    );
+  }
+  if (p.curve !== 'hold') {
+    throw new CfError(
+      'bad_request',
+      `${where}: sustain_pedal steps at each point, so its curve is hold; ${p.curve} is not`,
+    );
+  }
 }
 
 function setAutomation(doc: ScoreDoc, a: ScoreEditArgsOf<'score.set_automation'>): ScoreOutcome {
@@ -1150,6 +1269,7 @@ function setAutomation(doc: ScoreDoc, a: ScoreEditArgsOf<'score.set_automation'>
         `points[${i}]: ${a.target.param} takes ${range.min} to ${range.max}; ${p.value} is outside`,
       );
     }
+    pedalPoint(a.target, p, `points[${i}]`);
     return { at, value: p.value, curve: p.curve };
   });
   const lane = doc.automation.find((l) => sameTarget(l.target, a.target));
@@ -1163,13 +1283,18 @@ function setAutomation(doc: ScoreDoc, a: ScoreEditArgsOf<'score.set_automation'>
 
 function addSend(doc: ScoreDoc, a: ScoreEditArgsOf<'score.add_send'>): ScoreOutcome {
   const from = findPart(doc, a.from_part_id);
-  findPart(doc, a.to_part_id);
-  if (a.from_part_id === a.to_part_id) {
-    throw new CfError('bad_request', `A send cannot feed its own part (${a.from_part_id})`);
+  if ((a.to_part_id === undefined) === (a.to_device_id === undefined)) {
+    throw new CfError('bad_request', 'A send goes to one of to_part_id or to_device_id');
   }
+  if (a.to_part_id !== undefined) {
+    findPart(doc, a.to_part_id);
+    if (a.from_part_id === a.to_part_id) {
+      throw new CfError('bad_request', `A send cannot feed its own part (${a.from_part_id})`);
+    }
+  } else checkKey(doc, from, a.to_device_id as string);
   const send = {
     id: nextId(doc, 's'),
-    to: a.to_part_id,
+    to: (a.to_part_id ?? a.to_device_id) as string,
     level_db: a.level_db,
     before_gain: a.before_gain,
   };
@@ -1210,7 +1335,8 @@ export function checkScore(doc: ScoreDoc, resolve: ScoreMediaResolver): void {
     }
     for (const s of p.sends) {
       unique(s.id);
-      findPart(doc, s.to);
+      const target = sendTarget(doc, s.to);
+      if ('device' in target) checkKey(doc, p, s.to);
       if (s.to === p.id) throw new CfError('bad_request', `Send ${s.id} feeds its own part`);
     }
     for (const r of p.regions) unique(r.id);
@@ -1248,6 +1374,7 @@ export function checkScore(doc: ScoreDoc, resolve: ScoreMediaResolver): void {
           `Automation on ${lane.target.param}: ${p.value} is outside ${range.min} to ${range.max}`,
         );
       }
+      pedalPoint(lane.target, p, `Automation on ${lane.target.param}`);
     }
   }
   prune(doc);

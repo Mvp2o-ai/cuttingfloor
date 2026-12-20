@@ -177,6 +177,15 @@ function regionView(doc: ScoreDoc, r: StoredRegion, notes: boolean) {
               length_beats: n.length,
               length_seconds: secondsBetween(doc, at, at + n.length),
               velocity: n.velocity,
+              ...(n.glide
+                ? {
+                    glide: {
+                      pitch: n.glide.pitch,
+                      ...(n.glide.at !== undefined ? { at_beats: n.glide.at } : {}),
+                      ...(n.glide.length !== undefined ? { length_beats: n.glide.length } : {}),
+                    },
+                  }
+                : {}),
               sounds: soundsIn(r, n.at),
               ...flatPosition('score_at', positionAt(doc, at)),
             };
@@ -228,7 +237,9 @@ export function toScoreView(
             output: p.output,
             sends: p.sends.map((s) => ({
               send_id: s.id,
-              to_part_id: s.to,
+              ...(doc.parts.some((x) => x.id === s.to)
+                ? { to_part_id: s.to }
+                : { to_device_id: s.to }),
               level_db: s.level_db,
               before_gain: s.before_gain,
             })),
@@ -333,6 +344,15 @@ export function fromScoreView(view: ScoreLoadDoc, resolve: ScoreMediaResolver): 
             at: r.offset_beats + n.at_beats,
             length: n.length_beats,
             velocity: n.velocity,
+            ...(n.glide
+              ? {
+                  glide: {
+                    pitch: n.glide.pitch,
+                    ...(n.glide.at_beats !== undefined ? { at: n.glide.at_beats } : {}),
+                    ...(n.glide.length_beats !== undefined ? { length: n.glide.length_beats } : {}),
+                  },
+                }
+              : {}),
           })),
         };
         for (const m of r.mirrors) sourceOf.set(m, source);
@@ -363,7 +383,7 @@ export function fromScoreView(view: ScoreLoadDoc, resolve: ScoreMediaResolver): 
       })),
       sends: p.sends.map((s) => ({
         id: s.send_id,
-        to: s.to_part_id,
+        to: (s.to_part_id ?? s.to_device_id) as string,
         level_db: s.level_db,
         before_gain: s.before_gain,
       })),

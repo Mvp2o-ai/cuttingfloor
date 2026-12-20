@@ -57,6 +57,17 @@ const MusicNote = z.strictObject({
   /** MIDI pitch, decimals allowed: 60 is middle C, 60.5 a quarter-tone above. */
   pitch: z.number().min(0).max(127),
   velocity: z.number().int().min(1).max(127),
+  /**
+   * The pitch slides to `pitch` from `start` seconds after the note's start, over `length`
+   * seconds (0 a jump), in a straight line of semitones, and holds there into the release.
+   */
+  glide: z
+    .strictObject({
+      pitch: z.number().min(0).max(127),
+      start: z.number().min(0).max(1e6),
+      length: z.number().min(0).max(1e6),
+    })
+    .optional(),
 });
 
 const MusicClip = z.strictObject({
@@ -74,7 +85,7 @@ const MusicClip = z.strictObject({
 
 const MusicSend = z.strictObject({
   id,
-  /** The track that receives it. */
+  /** The track that receives it, or a compressor (a device id) whose detector it feeds: a key. */
   to: id,
   level_db: z.number().min(-120).max(6),
   /** Taken before the track's own gain and pan. */

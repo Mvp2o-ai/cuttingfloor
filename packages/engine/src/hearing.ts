@@ -4,7 +4,8 @@ import { BIN, KILL_SETTLE_MS, killTree, spawnEngine } from './exec.ts';
 import { noAudio, type Range } from './speech.ts';
 
 // Measured facts about any sound, by signal math in this process (no model): the level on steps
-// and where it rises (onsets), the level in third-octave bands (spectrum), the strength of the 12
+// and where it rises (onsets, and where they sit on a beat grid), the level in third-octave bands
+// (spectrum), the stereo image and the peak against RMS per band (stereo, dynamics), the strength of the 12
 // note names and a score for the 24 keys (key), and the notes of a single line (notes, from a YIN
 // pitch line). Every threshold is the caller's argument. The sound is streamed from FFmpeg, so
 // long media never sits in memory whole, except for notes, whose range the server limits.
@@ -369,19 +370,7 @@ export function spectrumMeter(rate: number, start: number, step?: number) {
   const N = SPECTRUM_FRAME;
   const window = new Float64Array(N).map((_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
   const wsq = window.reduce((s, w) => s + w * w, 0);
-  const df = rate / N;
-  // Each bin's share in each band, by overlap of [f - df/2, f + df/2) with the band.
-  const share: Array<Array<[number, number]>> = [];
-  for (let k = 1; k < N / 2; k++) {
-    const lo = (k - 0.5) * df;
-    const hi = (k + 0.5) * df;
-    const parts: Array<[number, number]> = [];
-    BAND_EDGES.forEach(([a, b], band) => {
-      const o = Math.min(hi, b) - Math.max(lo, a);
-      if (o > 0) parts.push([band, o / df]);
-    });
-    share.push(parts);
-  }
+  const share = bandShares(rate, N);
   const ring = new Float64Array(N);
   let filled = 0;
   let total = 0;
@@ -457,6 +446,347 @@ export async function measureSpectrum(
   const meter = spectrumMeter(LEVEL_RATE, options.from ?? 0, options.step);
   await streamSound(file, { ...options, rate: LEVEL_RATE }, (block) => meter.push(block));
   return meter.finish();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Stereo: left and right, mid and side, and their correlation, per third-octave band
+
+export interface StereoLevels {
+  /** Left and right level, RMS dBFS; null for nothing. */
+  left_db: number | null;
+  right_db: number | null;
+  /** Mid, (L + R) / 2, and side, (L − R) / 2, RMS dBFS; null for nothing. */
+  mid_db: number | null;
+  side_db: number | null;
+  /** Side less mid, dB; null when either is nothing. */
+  width_db: number | null;
+  /** Left/right correlation, −1 to 1; null when either side is silent. */
+  correlation: number | null;
+}
+
+export interface Stereo {
+  /** Channels the sound has; left and right are the first two (one channel is both). */
+  channels: number;
+  bands_hz: number[];
+  /** Over the whole band, sample by sample. */
+  whole: StereoLevels;
+  /** Per third-octave band, each field a list in band order. */
+  bands: { [K in keyof StereoLevels]: Array<StereoLevels[K]> };
+}
+
+const corr = (lr: number, ll: number, rr: number) =>
+  ll > 0 && rr > 0 ? r3(Math.max(-1, Math.min(1, lr / Math.sqrt(ll * rr)))) : null;
+const less = (a: number | null, b: number | null) => (a === null || b === null ? null : r1(a - b));
+
+/** Each FFT bin's share in each third-octave band, by overlap of its width with the band. */
+function bandShares(rate: number, N: number): Array<Array<[number, number]>> {
+  const df = rate / N;
+  const share: Array<Array<[number, number]>> = [];
+  for (let k = 1; k < N / 2; k++) {
+    const lo = (k - 0.5) * df;
+    const hi = (k + 0.5) * df;
+    const parts: Array<[number, number]> = [];
+    BAND_EDGES.forEach(([a, b], band) => {
+      const o = Math.min(hi, b) - Math.max(lo, a);
+      if (o > 0) parts.push([band, o / df]);
+    });
+    share.push(parts);
+  }
+  return share;
+}
+
+/**
+ * Left, right, mid and side levels and the left/right correlation, over the whole band (sample
+ * by sample) and in each third-octave band (Hann windows of 8192 samples, half overlapping, as
+ * the spectrum; a band's correlation is the real part of the cross-spectrum over the root of the
+ * two powers). Push blocks, then finish.
+ */
+export function stereoMeter(rate: number) {
+  const N = SPECTRUM_FRAME;
+  const window = new Float64Array(N).map((_, i) => 0.5 - 0.5 * Math.cos((2 * Math.PI * i) / N));
+  const wsq = window.reduce((s, w) => s + w * w, 0);
+  const share = bandShares(rate, N);
+  const B = THIRD_OCTAVE_HZ.length;
+  const LL = new Float64Array(B);
+  const RR = new Float64Array(B);
+  const LR = new Float64Array(B);
+  let frames = 0;
+  let channels = 0;
+  let sll = 0;
+  let srr = 0;
+  let slr = 0;
+  let count = 0;
+  const ringL = new Float64Array(N);
+  const ringR = new Float64Array(N);
+  let filled = 0;
+  const re = new Float64Array(N);
+  const im = new Float64Array(N);
+  const analyse = () => {
+    // Both channels in one complex FFT: z = l + i·r.
+    for (let i = 0; i < N; i++) {
+      const w = window[i] as number;
+      re[i] = (ringL[i] as number) * w;
+      im[i] = (ringR[i] as number) * w;
+    }
+    fft(re, im);
+    const scale = 2 / (N * wsq);
+    for (let k = 1; k < N / 2; k++) {
+      const ar = re[k] as number;
+      const ai = im[k] as number;
+      const br = re[N - k] as number;
+      const bi = im[N - k] as number;
+      // L = (Z_k + conj Z_{N−k}) / 2, R = (Z_k − conj Z_{N−k}) / 2i.
+      const lRe = (ar + br) / 2;
+      const lIm = (ai - bi) / 2;
+      const rRe = (ai + bi) / 2;
+      const rIm = (br - ar) / 2;
+      const pl = (lRe * lRe + lIm * lIm) * scale;
+      const pr = (rRe * rRe + rIm * rIm) * scale;
+      const x = (lRe * rRe + lIm * rIm) * scale;
+      for (const [band, f] of share[k - 1] as Array<[number, number]>) {
+        LL[band] = (LL[band] as number) + pl * f;
+        RR[band] = (RR[band] as number) + pr * f;
+        LR[band] = (LR[band] as number) + x * f;
+      }
+    }
+    frames += 1;
+  };
+  return {
+    push(block: Float32Array[]) {
+      channels = block.length;
+      const l = block[0] as Float32Array;
+      const r = (block[1] ?? l) as Float32Array;
+      for (let i = 0; i < l.length; i++) {
+        const a = l[i] as number;
+        const b = r[i] as number;
+        sll += a * a;
+        srr += b * b;
+        slr += a * b;
+        count += 1;
+        ringL[filled] = a;
+        ringR[filled] = b;
+        filled += 1;
+        if (filled === N) {
+          analyse();
+          ringL.copyWithin(0, SPECTRUM_HOP, N);
+          ringR.copyWithin(0, SPECTRUM_HOP, N);
+          filled = N - SPECTRUM_HOP;
+        }
+      }
+    },
+    finish(): Stereo {
+      const level = (p: number, n: number) => (n && p > 0 ? dbOf(p / n) : null);
+      const of = (ll: number, rr: number, lr: number, n: number): StereoLevels => {
+        const mid_db = level(Math.max(0, (ll + rr + 2 * lr) / 4), n);
+        const side_db = level(Math.max(0, (ll + rr - 2 * lr) / 4), n);
+        return {
+          left_db: level(ll, n),
+          right_db: level(rr, n),
+          mid_db,
+          side_db,
+          width_db: less(side_db, mid_db),
+          correlation: corr(lr, ll, rr),
+        };
+      };
+      const bands: Stereo['bands'] = {
+        left_db: [],
+        right_db: [],
+        mid_db: [],
+        side_db: [],
+        width_db: [],
+        correlation: [],
+      };
+      for (let b = 0; b < B; b++) {
+        const s = of(LL[b] as number, RR[b] as number, LR[b] as number, frames);
+        for (const key of Object.keys(bands) as Array<keyof StereoLevels>) bands[key].push(s[key]);
+      }
+      return {
+        channels,
+        bands_hz: [...THIRD_OCTAVE_HZ],
+        whole: of(sll, srr, slr, count),
+        bands,
+      };
+    },
+  };
+}
+
+/** The stereo image of a file's sound over a range. */
+export async function measureStereo(
+  file: string,
+  options: Range & { signal?: AbortSignal },
+): Promise<Stereo> {
+  const meter = stereoMeter(LEVEL_RATE);
+  await streamSound(file, { ...options, rate: LEVEL_RATE }, (block) => meter.push(block));
+  return meter.finish();
+}
+
+// ---------------------------------------------------------------------------------------------
+// Dynamics: sample peak, RMS and crest factor, whole and per third-octave band
+
+/** Q of a third-octave band-pass section: centre over the band's width. */
+const THIRD_OCTAVE_Q = 1 / (2 ** (1 / 6) - 2 ** (-1 / 6));
+/** Each band's band-pass: this many 2nd-order sections in a row. */
+const DYNAMICS_SECTIONS = 2;
+
+export interface DynamicsLevels {
+  /** Sample peak, dBFS; null for digital silence. */
+  peak_db: number | null;
+  /** RMS dBFS; null for digital silence. */
+  rms_db: number | null;
+  /** Crest factor: peak less RMS, dB. */
+  crest_db: number | null;
+}
+
+export interface Dynamics {
+  bands_hz: number[];
+  whole: DynamicsLevels;
+  /** Per third-octave band, each field a list in band order. */
+  bands: { [K in keyof DynamicsLevels]: Array<DynamicsLevels[K]> };
+}
+
+/**
+ * Sample peak, RMS and crest factor of sound mixed to one channel, over the whole band and in
+ * each third-octave band (two RBJ band-pass sections in a row at the band's centre, Q 4.32).
+ * Push blocks, then finish.
+ */
+export function dynamicsMeter(rate: number) {
+  const B = THIRD_OCTAVE_HZ.length;
+  const S = B * DYNAMICS_SECTIONS;
+  // Per section: b0, b2 (b1 is 0), a1, a2; and its state x1, x2, y1, y2.
+  const coef = new Float64Array(S * 4);
+  const state = new Float64Array(S * 4);
+  for (let band = 0; band < B; band++) {
+    const hz = 1000 * 10 ** ((band - 17) / 10);
+    const w = (2 * Math.PI * Math.min(hz, rate * 0.49)) / rate;
+    const alpha = Math.sin(w) / (2 * THIRD_OCTAVE_Q);
+    const a0 = 1 + alpha;
+    for (let s = 0; s < DYNAMICS_SECTIONS; s++) {
+      const at = (band * DYNAMICS_SECTIONS + s) * 4;
+      coef[at] = alpha / a0;
+      coef[at + 1] = -alpha / a0;
+      coef[at + 2] = (-2 * Math.cos(w)) / a0;
+      coef[at + 3] = (1 - alpha) / a0;
+    }
+  }
+  const peak = new Float64Array(B);
+  const sum = new Float64Array(B);
+  let wholePeak = 0;
+  let wholeSum = 0;
+  let count = 0;
+  let y = new Float64Array(0);
+  return {
+    push(block: Float32Array[]) {
+      const x = mono(block);
+      const n = x.length;
+      for (let i = 0; i < n; i++) {
+        const v = x[i] as number;
+        const a = Math.abs(v);
+        if (a > wholePeak) wholePeak = a;
+        wholeSum += v * v;
+      }
+      count += n;
+      if (y.length < n) y = new Float64Array(n);
+      for (let band = 0; band < B; band++) {
+        for (let i = 0; i < n; i++) y[i] = x[i] as number;
+        for (let s = 0; s < DYNAMICS_SECTIONS; s++) {
+          const at = (band * DYNAMICS_SECTIONS + s) * 4;
+          const b0 = coef[at] as number;
+          const b2 = coef[at + 1] as number;
+          const a1 = coef[at + 2] as number;
+          const a2 = coef[at + 3] as number;
+          let x1 = state[at] as number;
+          let x2 = state[at + 1] as number;
+          let y1 = state[at + 2] as number;
+          let y2 = state[at + 3] as number;
+          for (let i = 0; i < n; i++) {
+            const xi = y[i] as number;
+            const yi = b0 * xi + b2 * x2 - a1 * y1 - a2 * y2;
+            x2 = x1;
+            x1 = xi;
+            y2 = y1;
+            y1 = yi;
+            y[i] = yi;
+          }
+          state[at] = x1;
+          state[at + 1] = x2;
+          state[at + 2] = y1;
+          state[at + 3] = y2;
+        }
+        let p = peak[band] as number;
+        let q = 0;
+        for (let i = 0; i < n; i++) {
+          const v = y[i] as number;
+          const a = Math.abs(v);
+          if (a > p) p = a;
+          q += v * v;
+        }
+        peak[band] = p;
+        sum[band] = (sum[band] as number) + q;
+      }
+    },
+    finish(): Dynamics {
+      const of = (p: number, s: number): DynamicsLevels => {
+        const peak_db = p > 0 ? r1(20 * Math.log10(p)) : null;
+        const rms_db = count && s > 0 ? dbOf(s / count) : null;
+        return { peak_db, rms_db, crest_db: less(peak_db, rms_db) };
+      };
+      const bands: Dynamics['bands'] = { peak_db: [], rms_db: [], crest_db: [] };
+      for (let b = 0; b < B; b++) {
+        const d = of(peak[b] as number, sum[b] as number);
+        for (const key of Object.keys(bands) as Array<keyof DynamicsLevels>)
+          bands[key].push(d[key]);
+      }
+      return { bands_hz: [...THIRD_OCTAVE_HZ], whole: of(wholePeak, wholeSum), bands };
+    },
+  };
+}
+
+/** Peak, RMS and crest of a file's sound over a range, whole and per third-octave band. */
+export async function measureDynamics(
+  file: string,
+  options: Range & { signal?: AbortSignal },
+): Promise<Dynamics> {
+  const meter = dynamicsMeter(LEVEL_RATE);
+  await streamSound(file, { ...options, rate: LEVEL_RATE }, (block) => meter.push(block));
+  return meter.finish();
+}
+
+// ---------------------------------------------------------------------------------------------
+// A beat grid: where a time sits against it
+
+/** A grid of `division` points a beat: from a tempo and where beat 0 is, or from beat times. */
+export type BeatGrid =
+  | { tempo: number; first: number; division: number }
+  | { beats: readonly number[]; division: number };
+
+/**
+ * The grid point nearest `t`, in beats from beat 0 (the first beat time), and `t` less it in
+ * ms. Between two beat times the grid splits them evenly; more than half a division before the
+ * first beat time or after the last, null.
+ */
+export function onGrid(t: number, grid: BeatGrid): { beats: number; off_ms: number } | null {
+  if ('tempo' in grid) {
+    const period = 60 / grid.tempo / grid.division;
+    const k = Math.round((t - grid.first) / period);
+    return { beats: r3(k / grid.division), off_ms: r1((t - grid.first - k * period) * 1000) };
+  }
+  const b = grid.beats;
+  const last = b.length - 1;
+  if (last < 1) return null;
+  // The interval [b[i], b[i + 1]] that holds t: the first or the last one past either end.
+  let lo = 0;
+  let hi = last - 1;
+  while (lo < hi) {
+    const mid = (lo + hi + 1) >> 1;
+    if ((b[mid] as number) <= t) lo = mid;
+    else hi = mid - 1;
+  }
+  const a = b[lo] as number;
+  const period = ((b[lo + 1] as number) - a) / grid.division;
+  if (!(period > 0)) return null;
+  const k = Math.round((t - a) / period);
+  if (k < 0 || k > grid.division) return null;
+  return { beats: r3(lo + k / grid.division), off_ms: r1((t - a - k * period) * 1000) };
 }
 
 // ---------------------------------------------------------------------------------------------

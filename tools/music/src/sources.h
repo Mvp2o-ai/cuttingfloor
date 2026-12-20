@@ -8,7 +8,9 @@
 #include "dsp.h"
 #include <map>
 #include <memory>
+#include <set>
 #include <string>
+#include <tuple>
 
 namespace cf
 {
@@ -16,6 +18,20 @@ struct Note
 {
     double start, length, pitch;
     int velocity;
+    // A glide: the pitch slides to glideTo from glideStart seconds after the note's start, over
+    // glideLength seconds (0 a jump), and holds there. glideTo < 0: none.
+    double glideTo = -1, glideStart = 0, glideLength = 0;
+
+    bool glides() const { return glideTo >= 0; }
+    /** Semitones from `pitch` at t seconds after the note's start. */
+    double bend (double t) const
+    {
+        if (glideTo < 0 || t < glideStart) return 0;
+        if (glideLength <= 0 || t >= glideStart + glideLength) return glideTo - pitch;
+        return (glideTo - pitch) * (t - glideStart) / glideLength;
+    }
+    /** The pitch at its end (where a glide has taken it). */
+    double endPitch() const { return pitch + bend (length); }
 };
 
 /** Decoded audio: one or two channels at their own rate. */
@@ -43,6 +59,31 @@ inline double hermite (const float* d, int64_t n, double pos)
 }
 
 inline double pitchHz (double pitch) { return 440.0 * std::pow (2.0, (pitch - 69.0) / 12.0); }
+
+/** An impulse response's channels for a ConvolutionFx at rate `sr`: the audio as it is at its
+    own rate, read with the Hermite reader otherwise (as a clip is); a mono file on both; scaled
+    by gainDb (zones.json gain_db: the gain to unit energy). */
+inline std::array<std::vector<float>, 2> impulseAt (const Audio& a, double sr, double gainDb)
+{
+    std::array<std::vector<float>, 2> out;
+    for (int c = 0; c < 2; ++c)
+    {
+        const float* x = a.channel (c);
+        const auto n = a.frames();
+        const double g = dbToGain (gainDb);
+        if (a.rate == sr)
+        {
+            out[(size_t) c].resize ((size_t) n);
+            for (int64_t i = 0; i < n; ++i) out[(size_t) c][(size_t) i] = (float) (x[i] * g);
+            continue;
+        }
+        const auto m = (int64_t) std::llround ((double) n * sr / a.rate);
+        auto& y = out[(size_t) c];
+        y.resize ((size_t) m);
+        for (int64_t i = 0; i < m; ++i) y[(size_t) i] = (float) (hermite (x, n, (double) i * a.rate / sr) * g);
+    }
+    return out;
+}
 
 //==============================================================================
 /** Base for instruments: keeps the sorted note list and starts voices at their samples. */
@@ -119,9 +160,13 @@ struct SynthVoice
 };
 
 /** Oscillators (band-limited saw and square, sine, triangle, seeded noise), an optional filter
-    with its envelope, the amp envelope, glide from the note before. Every phase starts at 0. */
+    with its envelope, the amp envelope, glide from the note before. Every phase starts at 0.
+    The mix sounds 12 dB down (`headroom`), the level the sampled instruments are recorded at
+    (device-content.json peak_db): one oscillator at level 1, velocity 127 and gain_db 0 peaks
+    at -12 dBFS, so a few parts at gain 0 leave room before the master. */
 struct Synth : Instrument<SynthVoice>
 {
+    static constexpr double headroom = 0.25118864315095801; // -12 dB
     std::vector<Oscillator> oscs;
     bool hasFilter = false;
     FilterType filterType = FilterType::lowpass;
@@ -147,7 +192,7 @@ struct Synth : Instrument<SynthVoice>
             v.amount = 1;
         }
         v.glide = glide.at (t) * 0.001;
-        v.from = index > 0 ? notes[index - 1].pitch : n.pitch;
+        v.from = index > 0 ? notes[index - 1].endPitch() : n.pitch;
         v.vel = velocityGain (n.velocity);
         if (hasFilter)
         {
@@ -180,6 +225,7 @@ struct Synth : Instrument<SynthVoice>
             const double abs = (double) k / sr;
             double p = note.pitch;
             if (v.glide > 0 && t < v.glide) p = v.from + (note.pitch - v.from) * t / v.glide;
+            if (note.glides()) p += note.bend (t);
             const double f = pitchHz (p);
             double mix = 0;
             for (size_t o = 0; o < oscs.size(); ++o)
@@ -214,7 +260,7 @@ struct Synth : Instrument<SynthVoice>
                 }
                 mix = v.filter.tick (0, mix);
             }
-            const double y = mix * v.amp.at (t, v.length) * v.vel * dbToGain (gain.at (abs));
+            const double y = mix * v.amp.at (t, v.length) * v.vel * dbToGain (gain.at (abs)) * headroom;
             L[i] += (float) y;
             R[i] += (float) y;
         }
@@ -233,7 +279,37 @@ struct Zone
     int vel = 127, vlo = 1, vhi = 127;
     int64_t from = 0, until = 0; // source frames
     int64_t loopFrom = -1, loopUntil = -1;
+    // A take of a band with several (zones.json "seq" and "rand"): the turn of a round robin it
+    // plays on, and the share of the random range it plays in.
+    int seqPosition = 1, seqLength = 1;
+    double randFrom = 0, randTo = 1;
+    // Played when a note ends (zones.json "trigger": "release": key-off noise, a release tail),
+    // rtDecay dB quieter for each second the note was held.
+    bool release = false;
+    double rtDecay = 0;
 };
+
+/** A zones.json entry: `at (key, index, fallback)` reads a number (index -1) or a list's item;
+    release: its "trigger" is "release". */
+template <typename At>
+Zone readZone (At&& at, bool exact, bool release)
+{
+    Zone z;
+    z.release = release;
+    z.rtDecay = at ("rt_decay", -1, 0);
+    z.root = at ("root", -1, 60); z.lo = at ("lo", -1, 0); z.hi = at ("hi", -1, 127);
+    z.exact = exact;
+    z.vel = (int) at ("vel", -1, 127); z.vlo = (int) at ("vlo", -1, 1); z.vhi = (int) at ("vhi", -1, 127);
+    z.from = 0;
+    z.until = (int64_t) at ("frames", -1, 0);
+    z.loopFrom = (int64_t) at ("loop", 0, -1);
+    z.loopUntil = (int64_t) at ("loop", 1, -1);
+    z.seqPosition = (int) at ("seq", 0, 1);
+    z.seqLength = (int) at ("seq", 1, 1);
+    z.randFrom = at ("rand", 0, 0);
+    z.randTo = at ("rand", 1, 1);
+    return z;
+}
 
 struct SamplerVoice
 {
@@ -242,12 +318,19 @@ struct SamplerVoice
     int64_t start = 0;
     double length = 0, pos = 0, ratio = 1, gain = 1, attack = 0, release = 0;
     int64_t choked = -1;
+    bool done = false;                 // the note's own zone has ended
+    const Zone* rel = nullptr;         // the release zone it plays from its end, if any
+    double relPos = 0, relRatio = 1, relGain = 0;
+    bool relDone = false;
 };
 
 /** Plays zones at each note's pitch. layered: zones carry velocity layers and each note is
     corrected from its layer's velocity (named instruments and kits); otherwise velocity is gain
     from 127. one_shot plays to the zone's end whatever the note's length; otherwise the zone
-    plays for the note's length (looping where the zone has a loop), then release_ms. */
+    plays for the note's length (looping where the zone has a loop), then release_ms. Where the
+    instrument has release zones, the one for the note's pitch and velocity plays from the note's
+    end to its own end, in the same voice (so it carries over a loop's wrap and is choked with
+    the note). */
 struct Sampler : Instrument<SamplerVoice>
 {
     std::vector<Zone> zones;
@@ -256,13 +339,13 @@ struct Sampler : Instrument<SamplerVoice>
     std::vector<std::vector<int>> chokeGroups;
     double chokeSeconds = 0.005;
 
-    const Zone* find (double pitch, int velocity) const
+    const Zone* find (double pitch, int velocity, bool release = false) const
     {
         const Zone* best = nullptr;
         double bestDistance = 1e9;
         for (auto& z : zones)
         {
-            if (velocity < z.vlo || velocity > z.vhi) continue;
+            if (z.release != release || velocity < z.vlo || velocity > z.vhi) continue;
             if (z.exact)
             {
                 if (std::abs (pitch - z.root) < 1e-9) return &z;
@@ -277,11 +360,82 @@ struct Sampler : Instrument<SamplerVoice>
         return best;
     }
 
+    /** Per note, the zone it plays and the release zone it plays at its end (-1: none); made by
+        plan(). */
+    std::vector<int> played, releases;
+
+    /** The take a band's k-th note (from 0) plays: of the takes whose round-robin turn it is
+        (k % length + 1), the one whose share of the random range holds a number drawn from k and
+        the band; the first of them where none does. */
+    size_t take (const std::vector<size_t>& band, uint64_t k, size_t which) const
+    {
+        int length = 1;
+        for (auto m : band) length = std::max (length, zones[m].seqLength);
+        const int turn = (int) (k % (uint64_t) length) + 1;
+        uint64_t x = (k + 1) * 0x9E3779B97F4A7C15ull ^ ((uint64_t) which + 1) * 0xBF58476D1CE4E5B9ull;
+        x ^= x >> 31; x *= 0x94D049BB133111EBull; x ^= x >> 29;
+        const double u = (double) (x >> 11) * 0x1.0p-53;
+        size_t first = band[0];
+        bool any = false;
+        for (auto m : band)
+        {
+            const auto& z = zones[m];
+            if (length > 1 && z.seqPosition != turn) continue;
+            if (! any) { first = m; any = true; }
+            if (u >= z.randFrom && u < z.randTo) return m;
+        }
+        return first;
+    }
+
+    /** Chooses the zone every note plays, and the release zone it plays at its end: the band
+        find() gives (zones with the same keys and velocities are takes of one band), then the
+        take, counting each band's notes in the note list's order. The same notes always play the
+        same takes, in cf-music and cf-live alike. */
+    void plan()
+    {
+        played.assign (notes.size(), -1);
+        releases.assign (notes.size(), -1);
+        std::map<std::tuple<bool, double, double, int, int, bool, double>, size_t> index;
+        std::vector<std::vector<size_t>> bands;
+        std::vector<size_t> bandOf (zones.size());
+        bool anyRelease = false;
+        for (size_t i = 0; i < zones.size(); ++i)
+        {
+            const auto& z = zones[i];
+            anyRelease = anyRelease || z.release;
+            auto [it, added] = index.emplace (std::make_tuple (z.release, z.lo, z.hi, z.vlo, z.vhi, z.exact, z.exact ? z.root : 0.0), bands.size());
+            if (added) bands.emplace_back();
+            bands[it->second].push_back (i);
+            bandOf[i] = it->second;
+        }
+        std::vector<uint64_t> count (bands.size(), 0);
+        auto choose = [&] (const Zone* z) {
+            if (z == nullptr) return -1;
+            const size_t b = bandOf[(size_t) (z - zones.data())];
+            return (int) take (bands[b], count[b]++, b);
+        };
+        for (size_t n = 0; n < notes.size(); ++n)
+        {
+            played[n] = choose (find (notes[n].pitch, notes[n].velocity));
+            if (anyRelease && played[n] >= 0) releases[n] = choose (find (notes[n].endPitch(), notes[n].velocity, true));
+        }
+    }
+
+    /** The zones plan() chose for some note. */
+    std::set<size_t> used() const
+    {
+        std::set<size_t> out;
+        for (auto p : played) if (p >= 0) out.insert ((size_t) p);
+        for (auto p : releases) if (p >= 0) out.insert ((size_t) p);
+        return out;
+    }
+
     bool start (SamplerVoice& v, size_t index, int64_t s) override
     {
         const auto& n = notes[index];
-        const Zone* z = find (n.pitch, n.velocity);
-        if (z == nullptr) return false; // a pitch with no slice is silent
+        if (index >= played.size() || played[index] < 0) return false; // a pitch with no slice is silent
+        const Zone* z = &zones[(size_t) played[index]];
+        if (z->audio == nullptr) return false;
         v.zone = z;
         v.note = index;
         v.start = s;
@@ -291,6 +445,17 @@ struct Sampler : Instrument<SamplerVoice>
         v.gain = layered ? velocityGain ((double) n.velocity * 127.0 / z->vel) : velocityGain (n.velocity);
         v.attack = attack.at (n.start) * 0.001;
         v.release = release.at (n.start) * 0.001;
+        if (index < releases.size() && releases[index] >= 0 && zones[(size_t) releases[index]].audio != nullptr)
+        {
+            const Zone* r = &zones[(size_t) releases[index]];
+            v.rel = r;
+            v.relPos = (double) r->from;
+            const double end = n.endPitch();
+            v.relRatio = r->exact ? r->audio->rate / sr : std::pow (2.0, (end - r->root) / 12.0) * r->audio->rate / sr;
+            if (r->exact && n.glides()) v.relRatio *= std::pow (2.0, (end - n.pitch) / 12.0);
+            v.relGain = (layered ? velocityGain ((double) n.velocity * 127.0 / r->vel) : velocityGain (n.velocity))
+                        * dbToGain (-r->rtDecay * n.length);
+        }
         return true;
     }
 
@@ -320,27 +485,51 @@ struct Sampler : Instrument<SamplerVoice>
             const int64_t k = pos + i;
             const double t = (double) (k - v.start) / sr;
             if (t < 0) continue;
-            double amp = v.attack > 0 && t < v.attack ? t / v.attack : 1.0;
-            if (! oneShot && t >= v.length)
-            {
-                if (v.release <= 0) return false;
-                const double r = 1.0 - (t - v.length) / v.release;
-                if (r <= 0) return false;
-                amp *= r;
-            }
+            double choke = 1.0;
             if (v.choked >= 0 && k >= v.choked)
             {
-                const double c = 1.0 - (double) (k - v.choked) / (chokeSeconds * sr);
-                if (c <= 0) return false;
-                amp *= c;
+                choke = 1.0 - (double) (k - v.choked) / (chokeSeconds * sr);
+                if (choke <= 0) return false;
             }
-            if (loops && v.pos >= (double) z.loopUntil)
-                v.pos -= (double) (z.loopUntil - z.loopFrom);
-            if (! loops && v.pos >= (double) z.until) return false;
-            const double g = amp * v.gain * dbToGain (gain.at ((double) k / sr));
-            L[i] += (float) (hermite (a, frames, v.pos) * g);
-            R[i] += (float) (hermite (b, frames, v.pos) * g);
-            v.pos += v.ratio;
+            if (! v.done)
+            {
+                double amp = v.attack > 0 && t < v.attack ? t / v.attack : 1.0;
+                if (! oneShot && t >= v.length)
+                {
+                    const double r = v.release <= 0 ? 0.0 : 1.0 - (t - v.length) / v.release;
+                    if (r <= 0) v.done = true;
+                    amp *= r;
+                }
+                if (! v.done)
+                {
+                    if (v.choked >= 0 && k >= v.choked) amp *= choke;
+                    if (loops && v.pos >= (double) z.loopUntil)
+                        v.pos -= (double) (z.loopUntil - z.loopFrom);
+                    if (! loops && v.pos >= (double) z.until) v.done = true;
+                }
+                if (! v.done)
+                {
+                    const double g = amp * v.gain * dbToGain (gain.at ((double) k / sr));
+                    L[i] += (float) (hermite (a, frames, v.pos) * g);
+                    R[i] += (float) (hermite (b, frames, v.pos) * g);
+                    // A glide bends the playback rate from the note's own pitch.
+                    const auto& note = notes[v.note];
+                    v.pos += note.glides() ? v.ratio * std::pow (2.0, note.bend (t) / 12.0) : v.ratio;
+                }
+            }
+            if (v.rel != nullptr && ! v.relDone && t >= v.length)
+            {
+                const auto& r = *v.rel;
+                if (v.relPos >= (double) r.until) v.relDone = true;
+                else
+                {
+                    const double g = v.relGain * choke * dbToGain (gain.at ((double) k / sr));
+                    L[i] += (float) (hermite (r.audio->channel (0), r.audio->frames(), v.relPos) * g);
+                    R[i] += (float) (hermite (r.audio->channel (1), r.audio->frames(), v.relPos) * g);
+                    v.relPos += v.relRatio;
+                }
+            }
+            if (v.done && (v.rel == nullptr || v.relDone)) return false;
         }
         return true;
     }

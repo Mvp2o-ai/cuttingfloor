@@ -86,12 +86,12 @@ const EDIT_DESCRIPTIONS: Record<ScoreEditTool, { title: string; description: str
   'score.add_notes': {
     title: 'Add notes',
     description:
-      'Add notes to a region of a score, up to 2,000 a call. Each note: pitch (a MIDI number 0–127, decimals allowed: 60.5 is a quarter-tone above middle C; or a name such as C3 or F#4; C4 is 60, middle C), at_beats (from the region’s start), length_beats and velocity (1–127, how hard it is struck). On a drum kit or a sliced sampler a pitch selects a sound, not a height (score.get lists which pitch plays what). at_seconds and length_seconds may be given in place of the beats, which puts a note on an exact moment, on the grid or off it. Exactly what is passed is stored: nothing is moved to a grid or a scale. Returns the new score_id (edit that one next) and note_ids in the order given.',
+      'Add notes to a region of a score, up to 2,000 a call. Each note: pitch (a MIDI number 0–127, decimals allowed: 60.5 is a quarter-tone above middle C; or a name such as C3 or F#4; C4 is 60, middle C), at_beats (from the region’s start), length_beats and velocity (1–127, how hard it is struck). On a drum kit or a sliced sampler a pitch selects a sound, not a height (score.get lists which pitch plays what). at_seconds and length_seconds may be given in place of the beats, which puts a note on an exact moment, on the grid or off it. glide slides a note’s pitch to another (a bend, a slide, an 808 drop): from at_beats into the note (default its start) over length_beats (default to its end), then holds it. Exactly what is passed is stored: nothing is moved to a grid or a scale. Returns the new score_id (edit that one next) and note_ids in the order given.',
   },
   'score.set_notes': {
     title: 'Set notes',
     description:
-      'Change notes of a score by id, up to 2,000 a call: pitch, at_beats, length_beats, velocity. Fields left out keep their values. Returns the new score_id (edit that one next).',
+      'Change notes of a score by id, up to 2,000 a call: pitch, at_beats, length_beats, velocity, glide (null removes it). Fields left out keep their values. Returns the new score_id (edit that one next).',
   },
   'score.remove_notes': {
     title: 'Remove notes',
@@ -136,12 +136,12 @@ const EDIT_DESCRIPTIONS: Record<ScoreEditTool, { title: string; description: str
   'score.set_automation': {
     title: 'Set automation',
     description:
-      "Make a level or a param of a score move over time: a part's gain or pan, a send's level, or any device param (a nested one by its path: filter.cutoff_hz, bands[0].gain_db), as points {at_beats, value} with a curve to the next point (hold, linear or smooth). Replaces that param's points between start_beats and end_beats; an empty list clears them. Returns the new score_id (edit that one next).",
+      "Make a level or a param of a score move over time: a part's gain, pan or sustain_pedal, a send's level, or any device param (a nested one by its path: filter.cutoff_hz, bands[0].gain_db), as points {at_beats, value} with a curve to the next point (hold, linear or smooth). sustain_pedal is 1 (down) or 0 (up) with curve hold: a note of the part whose end falls while it is down sounds on until it comes up, as a piano's does. Replaces that param's points between start_beats and end_beats; an empty list clears them. Returns the new score_id (edit that one next).",
   },
   'score.add_send': {
     title: 'Add send',
     description:
-      "Send a share of a part's sound to another part as well as its own output, at a level in dB: several parts into one shared reverb, or a parallel effect. Returns the new score_id (edit that one next) and the send_id.",
+      "Send a share of a part's sound to another part as well as its own output, at a level in dB: several parts into one shared reverb, or a parallel effect. Or to a compressor's key (to_device_id): the compressor, on another part or the master, then reacts only to what its keys send (sidechain: a kick ducking a bass), and the send's sound is heard nowhere else. Returns the new score_id (edit that one next) and the send_id.",
   },
   'score.set_send': {
     title: 'Set send',
@@ -150,7 +150,7 @@ const EDIT_DESCRIPTIONS: Record<ScoreEditTool, { title: string; description: str
   },
   'score.remove_send': {
     title: 'Remove send',
-    description: 'Remove a send between two parts. Returns the new score_id (edit that one next).',
+    description: 'Remove a send. Returns the new score_id (edit that one next).',
   },
 };
 

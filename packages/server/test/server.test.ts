@@ -125,6 +125,15 @@ describe('protocol surface', () => {
     }
   });
 
+  it('keeps every tool description inside the 4,096 characters clients show', async () => {
+    const hosted = await testRuntime({ mode: 'hosted', mediaRoots: [], exportsDir: null });
+    const { tools } = await (await connect(hosted.runtime)).listTools();
+    const over = tools
+      .filter((t) => (t.description ?? '').length > 4096)
+      .map((t) => `${t.name}: ${t.description?.length}`);
+    expect(over).toEqual([]);
+  });
+
   it("names the hosted upload page where the user's own files come in, and only there", async () => {
     const page = 'https://cuttingfloor.ai/upload';
     const hosted = await testRuntime({

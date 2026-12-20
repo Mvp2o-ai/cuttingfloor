@@ -96,6 +96,15 @@ void Engine::prepare (std::string_view feed)
 static void needs (const Project& p, const Assets& a, std::map<std::string, std::optional<std::set<size_t>>>& instruments,
                    std::set<std::string>& media)
 {
+    // A convolution's impulse response: content ir_<name>, its one zone.
+    auto impulse = [&] (const Device& d) {
+        const auto name = "ir_" + d.str ("ir");
+        auto it = a.instruments.find (name);
+        if (it == a.instruments.end()) instruments[name] = std::nullopt;
+        else if (it->second.audio.empty() || it->second.audio[0] == nullptr) instruments[name] = std::set<size_t> { 0 };
+    };
+    for (auto& d : p.master)
+        if (d.enabled && d.def->kind == DeviceKind::convolution) impulse (d);
     for (auto& t : p.tracks)
     {
         for (auto& c : t.clips) if (! a.media.count (c.file)) media.insert (c.file);
@@ -103,6 +112,7 @@ static void needs (const Project& p, const Assets& a, std::map<std::string, std:
         for (auto& d : t.devices)
         {
             if (! d.enabled) continue;
+            if (d.def->kind == DeviceKind::convolution) { impulse (d); continue; }
             if (d.def->kind == DeviceKind::sampler)
             {
                 const auto id = d.str ("file");
@@ -113,24 +123,15 @@ static void needs (const Project& p, const Assets& a, std::map<std::string, std:
             auto it = a.instruments.find (d.name);
             if (it == a.instruments.end()) { instruments[d.name] = std::nullopt; continue; }
             cf::Sampler s;
-            for (auto& zv : it->second.doc["zones"].arr)
-            {
-                cf::Zone z;
-                z.root = zv["root"].asNumber(); z.lo = zv["lo"].asNumber(); z.hi = zv["hi"].asNumber();
-                z.exact = d.def->kind == DeviceKind::kit;
-                z.vel = (int) zv["vel"].asNumber(); z.vlo = (int) zv["vlo"].asNumber(); z.vhi = (int) zv["vhi"].asNumber();
-                s.zones.push_back (z);
-            }
-            for (auto& n : notes)
-                if (auto* z = s.find (n.pitch, n.velocity))
+            for (auto& zv : it->second.doc["zones"].arr) s.zones.push_back (zoneOf (zv, d.def->kind == DeviceKind::kit));
+            s.notes = notes;
+            s.plan();
+            for (auto i : s.used())
+                if (i >= it->second.audio.size() || it->second.audio[i] == nullptr)
                 {
-                    const auto i = (size_t) (z - s.zones.data());
-                    if (i >= it->second.audio.size() || it->second.audio[i] == nullptr)
-                    {
-                        auto& entry = instruments[d.name];
-                        if (! entry) entry.emplace();
-                        entry->insert (i);
-                    }
+                    auto& entry = instruments[d.name];
+                    if (! entry) entry.emplace();
+                    entry->insert (i);
                 }
         }
     }
@@ -224,8 +225,11 @@ void Engine::dropUnused()
             for (auto& d : t.devices)
             {
                 if (d.def->kind == DeviceKind::sampler) ids.insert (d.str ("file"));
+                else if (d.def->kind == DeviceKind::convolution) names.insert ("ir_" + d.str ("ir"));
                 else names.insert (d.name);
             }
+            for (auto& d : p.master)
+                if (d.def->kind == DeviceKind::convolution) names.insert ("ir_" + d.str ("ir"));
         }
     }
     for (auto it = assets.instruments.begin(); it != assets.instruments.end();)

@@ -89,7 +89,13 @@ export function musicProject(
       // A note that begins before the score's first beat has no time to begin at.
       notes: part.notes
         .filter((n) => n.start >= 0)
-        .map((n) => ({ start: n.start, length: n.length, pitch: n.pitch, velocity: n.velocity })),
+        .map((n) => ({
+          start: n.start,
+          length: n.length,
+          pitch: n.pitch,
+          velocity: n.velocity,
+          ...(n.glide ? { glide: n.glide } : {}),
+        })),
       clips: part.audio.flatMap((a) => clips(a, fileOf)),
     })),
     master: { devices: whole.master.devices.map((d) => device(d, fileOf)) },

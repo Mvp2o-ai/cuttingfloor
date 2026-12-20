@@ -516,6 +516,132 @@ function samples(sweep: string, loop: string, clip: string): MusicProjectInput {
   };
 }
 
+/**
+ * The mix tools: a kick keying a bass compressor (soft knee, RMS, parallel, key high-pass) and a
+ * master compressor, a transient shaper on the drums, width on a pad (lows mono), a convolution
+ * room and a plate on sends, with the key level and the width automated.
+ */
+function mixTools(): MusicProjectInput {
+  return {
+    sample_rate: 48000,
+    until: 2,
+    tracks: [
+      {
+        id: 'drums',
+        devices: [
+          { id: 'kit', name: 'kit_808' },
+          { id: 'shape', name: 'transient', params: { attack: 0.6, sustain: -0.3 } },
+          // 24 samples of latency ahead of the keys: they must still line up with the bass.
+          { id: 'grit', name: 'saturation', params: { drive_db: 3, wet: 0.3 } },
+        ],
+        notes: drumPattern,
+        sends: [
+          { id: 'key-bass', to: 'bass-comp', level_db: -3, before_gain: true },
+          { id: 'key-master', to: 'm-comp', level_db: 0 },
+          { id: 'drums-room', to: 'room', level_db: -12 },
+          { id: 'drums-plate', to: 'plate', level_db: -14 },
+        ],
+      },
+      {
+        id: 'bass',
+        devices: [
+          {
+            id: 'bass-synth',
+            name: 'synth',
+            params: {
+              oscillators: [{ wave: 'saw', level: 0.6 }],
+              filter: { type: 'lowpass', cutoff_hz: 700, resonance: 1, slope_db_per_octave: 24 },
+              amp_envelope: { attack_ms: 2, sustain: 1, release_ms: 40 },
+            },
+          },
+          {
+            id: 'bass-comp',
+            name: 'compressor',
+            params: {
+              threshold_db: -30,
+              ratio: 6,
+              attack_ms: 2,
+              release_ms: 90,
+              knee_db: 6,
+              mix: 0.8,
+              detector: 'rms',
+              rms_ms: 8,
+              key_highpass_hz: 60,
+            },
+          },
+        ],
+        notes: [36, 36, 43, 41].map((pitch, i) => ({
+          start: i * 0.5,
+          length: 0.48,
+          pitch,
+          velocity: 110,
+        })),
+      },
+      {
+        id: 'pad',
+        gain_db: -6,
+        devices: [
+          sinePad('pad-synth'),
+          { id: 'pad-width', name: 'width', params: { width: 1.6, mono_below_hz: 150 } },
+          { id: 'pad-chorus', name: 'chorus', params: { rate_hz: 0.5, depth: 0.6, wet: 0.5 } },
+        ],
+        notes: chord(0, [48, 55, 64], 1.9, 90),
+        sends: [{ id: 'pad-room', to: 'room', level_db: -8 }],
+      },
+      {
+        id: 'plate',
+        devices: [
+          {
+            id: 'plate-ir',
+            name: 'convolution',
+            params: { ir: 'large_bright_plate', predelay_ms: 20, wet: 1, dry: 0 },
+          },
+        ],
+      },
+      {
+        id: 'room',
+        devices: [
+          {
+            id: 'room-ir',
+            name: 'convolution',
+            params: { ir: 'chamber_hall', predelay_ms: 12, wet: 1, dry: 0 },
+          },
+        ],
+      },
+    ],
+    master: {
+      devices: [
+        // Five master devices: past Tracktion's default of four, all must play.
+        { id: 'm-eq', name: 'eq', params: { bands: [{ type: 'highpass', hz: 25 }] } },
+        {
+          id: 'm-comp',
+          name: 'compressor',
+          params: { threshold_db: -24, ratio: 2, attack_ms: 10, release_ms: 150, knee_db: 4 },
+        },
+        { id: 'm-width', name: 'width', params: { width: 1.1 } },
+        { id: 'm-gain', name: 'gain', params: { gain_db: 2 } },
+        { id: 'm-limit', name: 'limiter', params: { ceiling_dbtp: -1, release_ms: 60 } },
+      ],
+    },
+    automation: [
+      {
+        target: { send: 'key-bass', param: 'level_db' },
+        points: [
+          { time: 0, value: -12, curve: 'linear' },
+          { time: 2, value: 0, curve: 'hold' },
+        ],
+      },
+      {
+        target: { device: 'pad-width', param: 'width' },
+        points: [
+          { time: 0, value: 0.5, curve: 'smooth' },
+          { time: 1.5, value: 2, curve: 'hold' },
+        ],
+      },
+    ],
+  };
+}
+
 /** The project played twice in a row: what a loop of it must sound like, as one render. */
 function unrolled(p: MusicProjectInput, times: number): MusicProjectInput {
   const L = p.until;
@@ -602,10 +728,242 @@ describe.skipIf(!ready)('live player', () => {
           tracks: [{ id: 'd', devices: [{ id: 'k', name: 'kit_acoustic' }], notes: drumPattern }],
         },
       },
+      // Takes: repeated snares at one velocity (the layers either side), a guitar phrase whose
+      // notes come round their four round robins. Live must choose what cf-music chooses.
+      kit_studio_takes: {
+        dry: true,
+        project: {
+          sample_rate: 48000,
+          until: 2,
+          tracks: [
+            {
+              id: 'd',
+              devices: [{ id: 'k', name: 'kit_studio' }],
+              notes: hits(
+                [0, 0.25, 0.5, 0.75, 1, 1.25, 1.5, 1.75].map((t): [number, number, number] => [
+                  t,
+                  38,
+                  100,
+                ]),
+              ),
+            },
+          ],
+        },
+      },
+      hollowbody_takes: {
+        dry: true,
+        project: {
+          sample_rate: 48000,
+          until: 2,
+          tracks: [
+            {
+              id: 'g',
+              devices: [{ id: 'gtr', name: 'hollowbody_guitar' }],
+              notes: [57, 60, 57, 62, 57, 60, 57, 64].map((pitch, i) => ({
+                start: i * 0.25,
+                length: 0.2,
+                pitch,
+                velocity: 90,
+              })),
+            },
+          ],
+        },
+      },
+      // Glides on a synth (with glide_ms from the note before), a recorded instrument and a
+      // kit; release zones on the piano and the guitar.
+      glides_and_releases: {
+        dry: false,
+        project: {
+          sample_rate: 48000,
+          until: 2,
+          tracks: [
+            {
+              id: 'lead',
+              devices: [
+                { ...sinePad('lead-synth'), params: { ...sinePad('x').params, glide_ms: 80 } },
+              ],
+              notes: [
+                {
+                  start: 0,
+                  length: 0.5,
+                  pitch: 60,
+                  velocity: 100,
+                  glide: { pitch: 67, start: 0.1, length: 0.3 },
+                },
+                {
+                  start: 0.6,
+                  length: 0.8,
+                  pitch: 64,
+                  velocity: 100,
+                  glide: { pitch: 62, start: 0, length: 0 },
+                },
+              ],
+            },
+            {
+              id: 'keys',
+              devices: [{ id: 'rh', name: 'rhodes' }],
+              notes: [
+                {
+                  start: 0,
+                  length: 1,
+                  pitch: 55,
+                  velocity: 90,
+                  glide: { pitch: 57, start: 0.2, length: 0.6 },
+                },
+              ],
+            },
+            {
+              id: 'piano',
+              devices: [{ id: 'cg', name: 'concert_grand' }],
+              notes: chord(0.25, [48, 55, 64], 0.6, 80),
+            },
+            {
+              id: 'gtr',
+              devices: [{ id: 'hb', name: 'hollowbody_guitar' }],
+              notes: [57, 59].map((pitch, i) => ({
+                start: 0.5 + i * 0.5,
+                length: 0.3,
+                pitch,
+                velocity: 110,
+              })),
+            },
+            {
+              id: 'drop',
+              devices: [{ id: 'k', name: 'kit_studio' }],
+              notes: [
+                {
+                  start: 1,
+                  length: 0.5,
+                  pitch: 36,
+                  velocity: 120,
+                  glide: { pitch: 31, start: 0, length: 0.5 },
+                },
+              ],
+            },
+          ],
+        },
+      },
+      // Recorded basses (release zones, retuned notes, ghost notes, a glide), the synthesised 808
+      // bass sliding, and the plain names that link to recorded content.
+      basses: {
+        dry: true,
+        project: {
+          sample_rate: 48000,
+          until: 2.5,
+          tracks: [
+            {
+              id: 'fingers',
+              devices: [{ id: 'b', name: 'hollowbody_bass' }],
+              notes: [28, 28, 31, 33, 40, 38].map((pitch, i) => ({
+                start: i * 0.3,
+                length: 0.25,
+                pitch,
+                velocity: 70 + i * 10,
+                ...(i === 4 ? { glide: { pitch: 45, start: 0.05, length: 0.15 } } : {}),
+              })),
+            },
+            {
+              id: 'ghosts',
+              devices: [{ id: 'g', name: 'hollowbody_bass_ghost' }],
+              notes: hits([0.15, 0.45, 0.75].map((t): [number, number, number] => [t, 28, 50])),
+            },
+            {
+              id: 'linked-bass',
+              devices: [{ id: 'p', name: 'electric_bass' }],
+              notes: [33, 33, 33, 33].map((pitch, i) => ({
+                start: 1.8 + i * 0.1,
+                length: 0.08,
+                pitch,
+                velocity: 100,
+              })),
+            },
+            {
+              id: 'upright',
+              devices: [{ id: 'u', name: 'acoustic_bass' }],
+              notes: [{ start: 0.2, length: 0.6, pitch: 36, velocity: 90 }],
+            },
+            {
+              id: '808',
+              devices: [{ id: 'e', name: 'bass_808' }],
+              notes: [
+                {
+                  start: 1,
+                  length: 1.2,
+                  pitch: 28,
+                  velocity: 120,
+                  glide: { pitch: 31, start: 0.5, length: 0.3 },
+                },
+              ],
+            },
+          ],
+        },
+      },
+      // Kits: a close kit with its room mics on a second part (the same takes), cymbals one
+      // library borrows from another, the synthesised 808's takes, the linked kit_acoustic.
+      kits: {
+        dry: true,
+        project: {
+          sample_rate: 48000,
+          until: 2,
+          tracks: [
+            { id: 'close', devices: [{ id: 'km', name: 'kit_modern' }], notes: drumPattern },
+            {
+              id: 'room',
+              devices: [{ id: 'kr', name: 'kit_modern_room', params: { gain_db: -6 } }],
+              notes: drumPattern,
+            },
+            { id: 'vintage', devices: [{ id: 'kv', name: 'kit_vintage' }], notes: drumPattern },
+            {
+              id: 'analogue',
+              devices: [{ id: 'ka', name: 'kit_808_analogue' }],
+              notes: hits(
+                [0, 0.125, 0.25, 0.375, 0.5, 0.625].map((t): [number, number, number] => [
+                  t,
+                  42,
+                  100,
+                ]),
+              ),
+            },
+            { id: 'linked', devices: [{ id: 'kl', name: 'kit_acoustic' }], notes: drumPattern },
+          ],
+        },
+      },
+      // Recorded sustains held past their loop's start and end (the baked crossfade), an
+      // ensemble of layered sections, and a solo wind line.
+      sustains: {
+        dry: true,
+        project: {
+          sample_rate: 48000,
+          until: 7,
+          tracks: [
+            {
+              id: 'strings',
+              devices: [{ id: 's', name: 'strings' }],
+              notes: chord(0, [36, 48, 55, 64], 6.5, 90),
+            },
+            {
+              id: 'brass',
+              devices: [{ id: 'b', name: 'brass' }],
+              notes: chord(1, [41, 53, 60], 2, 100),
+            },
+            {
+              id: 'flute',
+              devices: [{ id: 'f', name: 'flute' }],
+              notes: [72, 74, 76, 79].map((pitch, i) => ({
+                start: 3 + i * 0.4,
+                length: 0.38,
+                pitch,
+                velocity: 100,
+              })),
+            },
+          ],
+        },
+      },
       band_with_effects: { dry: false, project: band() },
       sends_groups_returns: { dry: false, project: sends() },
       automation: { dry: false, project: automation() },
       sampler_and_clips: { dry: false, project: samples(media.sweep, media.loop, media.clip) },
+      mix_tools: { dry: false, project: mixTools() },
     };
     const report: Record<string, object> = {};
     const checks: (() => void)[] = [];

@@ -167,13 +167,20 @@ PEAK_DB = -12.0
 
 def normalise(zones, peak_db=None):
     """One gain for the whole instrument so that its loudest zone peaks at peak_db: instruments
-    sit at comparable levels and keep the SoundFont's balance between their own notes."""
+    sit at comparable levels and keep the SoundFont's balance between their own notes. Zones
+    that share audio (a take borrowed from another layer) keep sharing it."""
     if peak_db is None:
         peak_db = PEAK_DB
-    peak = max(float(np.max(np.abs(z["audio"]))) for z in zones if len(z["audio"]))
+    # Release samples follow the notes they end: the gain is set by what the notes play.
+    peak = max(float(np.max(np.abs(z["audio"]))) for z in zones
+               if len(z["audio"]) and z.get("trigger") != "release")
     gain = 10 ** (peak_db / 20) / peak
+    scaled = {}
     for z in zones:
-        z["audio"] = z["audio"] * gain
+        key = id(z["audio"])
+        if key not in scaled:
+            scaled[key] = z["audio"] * gain
+        z["audio"] = scaled[key]
     return 20 * math.log10(gain)
 
 
@@ -191,19 +198,23 @@ def save(out_dir, name, zones, extra):
     folder = os.path.join(out_dir, name)
     os.makedirs(folder, exist_ok=True)
     listed = []
+    written = {}
     for z in zones:
         file = z.get("file") or f"{z['root']:03d}-{z['vel']:03d}.flac"
-        channels = write_flac(os.path.join(folder, file), z["audio"])
+        # A take borrowed from another layer names that layer's file: written once.
+        if file not in written:
+            written[file] = write_flac(os.path.join(folder, file), z["audio"])
         entry = {k: z[k] for k in ("root", "lo", "hi", "vel", "vlo", "vhi")}
-        entry.update(file=file, channels=channels, frames=len(z["audio"]))
-        if z.get("loop"):
-            entry["loop"] = z["loop"]
+        entry.update(file=file, channels=written[file], frames=len(z["audio"]))
+        for k in ("loop", "seq", "rand", "trigger", "rt_decay"):
+            if z.get(k):
+                entry[k] = z[k]
         listed.append(entry)
     doc = {"name": name, "sample_rate": SR, "zones": listed, **extra}
     with open(os.path.join(folder, "zones.json"), "w") as f:
         json.dump(doc, f, indent=1, sort_keys=True)
-    size = sum(os.path.getsize(os.path.join(folder, e["file"])) for e in listed)
-    print(f"{name}: {len(listed)} zones, {size / 1e6:.1f} MB", flush=True)
+    size = sum(os.path.getsize(os.path.join(folder, f)) for f in written)
+    print(f"{name}: {len(listed)} zones, {len(written)} files, {size / 1e6:.1f} MB", flush=True)
 
 
 def instrument(sf2, name, spec, out_dir):
@@ -366,6 +377,168 @@ def kit_909(spec):
     return zones
 
 
+# The 808 kit and 808 bass: synthesis after the TR-808's voice circuits -------------------------
+#
+# Figures from Roland's TR-808 service notes and tuning chart and from Werner, Abel and Smith's
+# circuit analyses (DAFx-14, "A physically-informed, circuit-bendable, digital model of the Roland
+# TR-808 bass drum circuit"; ICMC-SMC 2014, "The TR-808 cymbal"):
+# - Bass drum: a bridged-T network rung by a 1 ms trigger pulse, near 49.5 Hz (the chart's 56 Hz).
+#   An envelope raises its centre frequency more than an octave for about 6 ms (a crisp attack,
+#   too short to hear as pitch), then a retrigger pulse rings it at its own pitch; leakage gives
+#   the "pitch sigh", about 16% sharp at first, settling over some 300 ms. Decay is how much of
+#   its output is fed back: from a thud to several seconds.
+# - Snare: two bridged-T networks (about 238 and 476 Hz) mixed by Tone, and white noise through
+#   a high-pass, enveloped (Snappy).
+# - Toms 90, 135 and 185 Hz and congas 185, 250 and 400 Hz: bridged-Ts, the toms with noise.
+# - Rim shot: bridged-Ts at 455 and 1667 Hz through a high-pass; claves 2.5 kHz.
+# - Clap: white noise through a band-pass, enveloped by a sawtooth of quick repeated attacks, then
+#   a longer "reverb" tail; maracas: high-passed noise.
+# - Hi-hats, cymbal and cowbell: six Schmitt-trigger square oscillators (205.3, 304.4, 369.6,
+#   522.7, 540 and 800 Hz; duty about 48%). The cowbell is 540 and 800 Hz through a band-pass;
+#   the hats and cymbal are all six through band-passes near 3.44 and 7.1 kHz, the cymbal in
+#   three bands with their own envelopes, the top one through a resonant high-pass near 10.5 kHz.
+# Each sound has an accent layer (velocity 127: louder, driven harder into the output stage) and
+# a normal one; the noise and free-running oscillators differ on every hit, so those sounds have
+# four takes.
+
+R808_OSC = (205.3, 304.4, 369.6, 522.7, 540.0, 800.0)
+
+
+def square(freq, n, rng, duty=0.4798):
+    t = np.arange(n) / SR
+    phase = (freq * t + rng.uniform()) % 1.0
+    return np.where(phase < duty, 1.0, -1.0)
+
+
+def bridged_t(n, freq, decay, attack_shift=2.2, sigh=0.0, sigh_seconds=0.09, rng=None):
+    """A bridged-T rung by the trigger pulse: a decaying sine whose frequency sits attack_shift
+    times higher for the first 6 ms, then `sigh` above its own and settling (sigh_seconds)."""
+    t = np.arange(n) / SR
+    f = freq * (1 + sigh * np.exp(-t / sigh_seconds))
+    attack = t < 0.006
+    f = np.where(attack, freq * attack_shift, f)
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    body = np.sin(phase) * np.exp(-t / decay)
+    # The attack ring: higher Q, gone by the retrigger.
+    ring = np.sin(2 * np.pi * freq * attack_shift * t) * np.exp(-t / 0.0025) * 0.35
+    # The 1 ms trigger pulse's edges, through the output's tone low-pass.
+    pulse = np.zeros(n)
+    pulse[0] = 1.0
+    pulse[int(0.001 * SR)] = -0.6
+    a = math.exp(-2 * math.pi * 3000 / SR)
+    pulse = lfilter([1 - a], [1, -a], pulse) * 6
+    return body + ring + pulse * 0.15
+
+
+def r808_voice(pitch, rng, accent, bass_hz=None, decay=None):
+    """One 808 sound, mono; accent drives the output stage harder."""
+    n = int(6.5 * SR)
+    t = np.arange(n) / SR
+    noise = rng.standard_normal(n)
+
+    def tom(freq, decay, with_noise):
+        x = bridged_t(n, freq, decay, attack_shift=1.5, sigh=0.08, sigh_seconds=0.04)
+        if with_noise:
+            x += 0.18 * biquad(noise, "lp", 2500, 0.7) * env_exp(n, 0.03)
+        return x
+
+    if pitch == "bass":
+        # The bass drum on a held note: in tune within a tenth of a second, decaying for seconds.
+        x = bridged_t(n, bass_hz, decay, sigh=0.12, sigh_seconds=0.03)
+    elif pitch in (35, 36):
+        x = bridged_t(n, 49.5, 0.9 if pitch == 35 else 0.22, sigh=0.16)
+    elif pitch == 37:
+        x = (np.sin(2 * np.pi * 455 * t) * 0.8 + np.sin(2 * np.pi * 1667 * t) * 0.5) * env_exp(n, 0.006)
+        x = biquad(x, "hp", 300, 0.7)
+    elif pitch in (38, 40):
+        snappy = 0.55 if pitch == 38 else 0.8
+        body = (np.sin(2 * np.pi * 238 * t) * env_exp(n, 0.07) + 0.6 * np.sin(2 * np.pi * 476 * t)
+                * env_exp(n, 0.045))
+        x = body + snappy * onepole_hp(biquad(noise, "hp", 1800, 0.7), 1800) * env_exp(n, 0.06) * 1.4
+    elif pitch == 39:
+        saw = np.zeros(n)
+        for start in (0.0, 0.0105, 0.021):
+            s = int(start * SR)
+            saw[s:s + int(0.0105 * SR)] = np.linspace(1, 0.15, int(0.0105 * SR))
+        s = int(0.0315 * SR)
+        tail = np.zeros(n)
+        tail[s:] = env_exp(n - s, 0.11)
+        x = biquad(noise, "bp", 1000, 1.3) * saw * 2.2 + biquad(noise, "bp", 1000, 2.0) * tail * 2.0
+    elif pitch in (41, 43):
+        x = tom(90, 0.26, True)
+    elif pitch in (45, 47):
+        x = tom(135, 0.22, True)
+    elif pitch in (48, 50):
+        x = tom(185, 0.2, True)
+    elif pitch == 64:
+        x = tom(185, 0.12, False)
+    elif pitch == 63:
+        x = tom(250, 0.1, False)
+    elif pitch == 62:
+        x = tom(400, 0.08, False)
+    elif pitch == 75:
+        x = np.sin(2 * np.pi * 2500 * t) * env_exp(n, 0.02)
+    elif pitch == 70:
+        rise = np.minimum(1.0, t / 0.004)
+        x = onepole_hp(biquad(noise, "hp", 5000, 0.7), 5000) * rise * env_exp(n, 0.022) * 2
+    elif pitch == 56:
+        bank = square(540, n, rng) + square(800, n, rng)
+        x = biquad(bank, "bp", 2640, 2.5)
+        x = x * (0.6 * env_exp(n, 0.012) + 0.4 * env_exp(n, 0.11)) * 1.6
+    elif pitch in (42, 44, 46):
+        bank = sum(square(f, n, rng) for f in R808_OSC) / 6
+        x = biquad(biquad(bank, "bp", 7100, 3.0), "hp", 6000, 0.9)
+        x = x * env_exp(n, {42: 0.016, 44: 0.024, 46: 0.2}[pitch]) * 4
+    elif pitch in (49, 57):
+        bank = sum(square(f, n, rng) for f in R808_OSC) / 6
+        low = biquad(bank, "bp", 3440, 3.0)
+        high = biquad(bank, "bp", 7100, 3.0)
+        long = 1.0 if pitch == 49 else 1.6
+        x = (biquad(low, "hp", 2000, 0.7) * env_exp(n, 0.12)
+             + biquad(high, "hp", 5000, 0.7) * env_exp(n, 0.4 * long)
+             + biquad(biquad(high, "hp", 10500, 1.6), "hp", 10500, 0.7) * env_exp(n, 0.9 * long) * 1.5) * 3
+    else:
+        raise ValueError(pitch)
+    drive = 1.8 if accent else 1.2
+    return np.tanh(drive * x) / np.tanh(drive) * (1.0 if accent else 0.63)
+
+
+def kit_808(spec):
+    """The kit: every pitch at the spec's velocities (the top one the accent), with four takes
+    where noise or free-running oscillators make each hit differ."""
+    rng = np.random.default_rng(808)
+    layers = velocity_ranges(spec["velocities"])
+    # The bridged-T sounds with no noise ring the same on every hit.
+    same_every_hit = {35, 36, 37, 62, 63, 64, 75}
+    zones = []
+    for p in spec["pitches"]:
+        takes = 1 if p in same_every_hit else int(spec["takes"])
+        for vel, vlo, vhi in layers:
+            for k in range(takes):
+                x = r808_voice(p, rng, accent=vel == layers[-1][0])
+                stereo = np.stack([x, x], axis=1)
+                zone = {"root": p, "lo": p, "hi": p, "vel": vel, "vlo": vlo, "vhi": vhi,
+                        "audio": decay_cut(stereo, spec["max_seconds"]),
+                        "file": f"{p:03d}-{vel:03d}" + (f"-{k + 1}" if k else "") + ".flac"}
+                if takes > 1:
+                    zone["seq"] = [k + 1, takes]
+                zones.append(zone)
+    return zones
+
+
+def bass_808(spec):
+    """The 808 bass drum with its long decay, tuned to every note from low to high."""
+    rng = np.random.default_rng(808)
+    zones = []
+    for note in range(spec["low"], spec["high"] + 1):
+        hz = 440 * 2 ** ((note - 69) / 12)
+        x = r808_voice("bass", rng, accent=True, bass_hz=hz, decay=spec["decay_seconds"])
+        stereo = np.stack([x, x], axis=1)
+        zones.append({"root": note, "lo": note, "hi": note, "vel": 127, "vlo": 1, "vhi": 127,
+                      "audio": decay_cut(stereo, spec["max_seconds"])})
+    return zones
+
+
 def lofi(x):
     """26.04 kHz sample-and-hold, 12 bits, tanh saturation, one-pole 9 kHz low-pass."""
     n = len(x)
@@ -383,8 +556,16 @@ def lofi(x):
 # An instrument or kit with an `sfz` source is read from a pinned SFZ library (the Dockerfile
 # fetches it). The library is played as a sampler would play it with its controllers at their
 # defaults: for every key range and velocity band where the same regions sound, those regions'
-# samples are mixed (each with its volume, pan, tune and velocity curve) into one zone. Round
-# robins and random alternates keep their first take, release-triggered regions are left out.
+# samples are mixed (each with its volume, pan, tune and velocity curve) into one zone. Where a
+# band has round robins (seq_length, seq_position) or random alternates (lorand, hirand), each
+# take is its own zone: the regions that sound on that turn or in that share of the random range,
+# mixed with those that sound every time. Takes of one band share its key range and velocity
+# band and carry "seq": [position, length] and "rand": [from, to]; the engines choose one per
+# note (src/sources.h, Sampler::plan). A kit with "alternate_layers": n gives a drum with no
+# recorded takes its n velocity layers either side as further takes of each band (played at the
+# note's velocity, as any layer is), as drum samplers vary a repeated hit. Release-triggered
+# regions (key-off noise, release tails) become zones of their own, "trigger": "release", which
+# the engines play when a note ends.
 
 NOTE_NAMES = {"c": 0, "d": 2, "e": 4, "f": 5, "g": 7, "a": 9, "b": 11}
 
@@ -411,10 +592,15 @@ def sfz_text(path, defines, root=None):
     out = []
     for line in text.splitlines():
         line = line.split("//")[0]
+        # A line may hold several #defines ("#define $A 1   #define $B 27").
         m = re.match(r"\s*#define\s+(\$\w+)\s+(\S+)", line)
         if m:
-            defines[m.group(1)] = m.group(2)
-            continue
+            while m:
+                defines[m.group(1)] = m.group(2)
+                line = line[m.end():]
+                m = re.match(r"\s*#define\s+(\$\w+)\s+(\S+)", line)
+            if not line.strip():
+                continue
         # Includes can sit mid-line ("<group> #include "a.txt" lovel=1"): expand in order, so a
         # define made in an include holds for the rest of the line.
         parts = re.split(r'#include\s+"([^"]+)"', line)
@@ -454,7 +640,8 @@ def sfz_regions(path, defines=None):
             continue
         end = marks[i + 1].start() if i + 1 < len(marks) else len(text)
         value = text[m.end():end].strip()
-        if m.group(2) != "sample":
+        # A path runs to the next opcode or header and may hold spaces.
+        if m.group(2) not in ("sample", "default_path"):
             value = value.split()[0] if value.split() else ""
         if current is not None:
             current[m.group(2)] = value
@@ -471,15 +658,21 @@ def sfz_regions(path, defines=None):
     return regions, cc
 
 
-def sfz_plays(r, cc, keyswitch):
-    """Whether a region sounds on a note-on with the controllers at their defaults."""
-    if r.get("trigger", "attack") not in ("attack", "first"):
+def sfz_plays(r, cc, keyswitch, trigger="attack"):
+    """Whether a region sounds on a note-on (trigger "attack") or a note-off ("release") with the
+    controllers at their defaults, on some turn of its round robin or in some share of the random
+    range."""
+    on_release = r.get("trigger", "attack") == "release"
+    if on_release != (trigger == "release"):
+        return False
+    if not on_release and r.get("trigger", "attack") not in ("attack", "first"):
         return False
     if "sample" not in r or r["sample"].startswith("*"):
         return False
-    if int(r.get("seq_position", 1)) != 1:
+    # A position past the length never comes round.
+    if int(r.get("seq_position", 1)) > int(r.get("seq_length", 1)):
         return False
-    if float(r.get("lorand", 0)) > 0:
+    if float(r.get("lorand", 0)) >= float(r.get("hirand", 1)):
         return False
     if int(r.get("lochan", 1)) > 1:
         return False
@@ -566,6 +759,30 @@ def sfz_gain(r, vel, cc):
 _SAMPLES = {}
 
 
+def read_pcm_wav(path):
+    """A PCM WAV whose data chunk ends part-way through a frame (some libraries ship a few):
+    its whole frames, as int32 (16- and 24-bit) [n, channels]."""
+    raw = open(path, "rb").read()
+    i, fmt, data = 12, None, None
+    while i + 8 <= len(raw):
+        cid, size = raw[i:i + 4], struct.unpack("<I", raw[i + 4:i + 8])[0]
+        if cid == b"fmt ":
+            fmt = struct.unpack("<HHIIHH", raw[i + 8:i + 24])
+        elif cid == b"data":
+            data = raw[i + 8:i + 8 + size]
+        i += 8 + size + (size & 1)
+    tag, channels, rate, _, align, bits = fmt
+    if tag != 1 or bits not in (16, 24):
+        sys.exit(f"{path}: unreadable WAV")
+    data = data[:len(data) - len(data) % align]
+    width = bits // 8
+    b = np.frombuffer(data, dtype=np.uint8).reshape(-1, width)
+    out = np.zeros((len(b), 4), dtype=np.uint8)
+    out[:, 4 - width:] = b
+    pcm = out.view("<i4").reshape(-1, channels)
+    return rate, pcm
+
+
 def read_sample(path):
     """A WAV or FLAC as float64 [n, 2] and its rate."""
     if path not in _SAMPLES:
@@ -573,7 +790,10 @@ def read_sample(path):
             wav = subprocess.run(["flac", "-d", "-s", "-c", path], check=True, capture_output=True).stdout
             rate, data = wavfile.read(io.BytesIO(wav))
         else:
-            rate, data = wavfile.read(path)
+            try:
+                rate, data = wavfile.read(path)
+            except ValueError:
+                rate, data = read_pcm_wav(path)
         if data.dtype.kind == "i":
             data = data.astype(np.float64) / float(2 ** (8 * data.dtype.itemsize - 1))
         elif data.dtype == np.uint8:
@@ -598,6 +818,13 @@ def sfz_voice(r, root, vel, cc):
     keycenter = sfz_key(r.get("pitch_keycenter", r.get("key", "60")))
     track = float(r.get("pitch_keytrack", 100)) / 100
     cents = (root - keycenter) * 100 * track + float(r.get("transpose", 0)) * 100 + float(r.get("tune", 0))
+    # Tuning a controller sets (tune_ccN, tune_onccN), at the controller's default.
+    for k, v in r.items():
+        m = re.fullmatch(r"tune_(?:on)?cc(\d+)", k)
+        if m:
+            cents += float(v) * cc_curve(r, "tune", m.group(1), cc.get(int(m.group(1)), 0))
+    # A recorded note measured off its key (the instrument's "retune"): brought to it.
+    cents += r.get("_retune", 0.0)
     # Played back at 48 kHz, `ratio` input frames per output frame.
     ratio = Fraction(2 ** (cents / 1200) * rate / SR).limit_denominator(1000)
     if ratio != 1:
@@ -611,14 +838,22 @@ def sfz_voice(r, root, vel, cc):
     if pan:
         angle = (pan + 1) * math.pi / 4
         x = x * np.array([math.cos(angle), math.sin(angle)]) * math.sqrt(2)
-    if r.get("fil_type", "lpf_2p") in ("lpf_1p", "lpf_2p") and "cutoff" in r:
-        # The low-pass a region's tone controls set, at their defaults (cc 131 is the velocity).
+    fil = r.get("fil_type", "lpf_2p")
+    if fil in ("lpf_1p", "lpf_2p", "hpf_1p", "hpf_2p") and "cutoff" in r:
+        # The filter a region's tone controls set, at their defaults (cc 131 is the velocity).
         cents = sum(float(v) * cc_curve(r, "cutoff", m.group(1), vel if m.group(1) == "131"
                                         else cc.get(int(m.group(1)), 0))
                     for k, v in r.items() for m in [re.fullmatch(r"cutoff_?(?:on)?cc(\d+)", k)] if m)
         hz = float(r["cutoff"]) * 2 ** (cents / 1200)
-        if hz < SR * 0.45:
-            if r.get("fil_type", "lpf_2p") == "lpf_1p":
+        if fil.startswith("hpf"):
+            if hz < SR * 0.45:
+                if fil == "hpf_1p":
+                    x = onepole_hp(x, hz) if x.ndim == 1 else np.stack(
+                        [onepole_hp(x[:, c], hz) for c in range(2)], axis=1)
+                else:
+                    x = np.stack([biquad(x[:, c], "hp", hz, 0.7071) for c in range(2)], axis=1)
+        elif hz < SR * 0.45:
+            if fil == "lpf_1p":
                 a = math.exp(-2 * math.pi * hz / SR)
                 x = lfilter([1 - a], [1, -a], x, axis=0)
             else:
@@ -626,13 +861,201 @@ def sfz_voice(r, root, vel, cc):
     return x * sfz_gain(r, vel, cc)
 
 
+def sfz_takes(regions):
+    """The takes of a band: [(seq, rand, regions)], seq (position, length) and rand (from, to)
+    None where the band has none. Take k of a round robin of length L plays each region whose
+    own turn it is, (k - 1) % its length + 1 == its position; a share of the random range plays
+    the regions whose range covers it."""
+    length = max(int(r.get("seq_length", 1)) for r in regions)
+    edges = sorted({0.0, 1.0} | {min(1.0, max(0.0, float(r.get(k, d))))
+                                 for r in regions for k, d in (("lorand", 0), ("hirand", 1))})
+    shares = [(a, b) for a, b in zip(edges, edges[1:]) if b > a]
+    out = []
+    for k in range(1, length + 1):
+        for a, b in shares:
+            regs = [r for r in regions
+                    if (k - 1) % int(r.get("seq_length", 1)) + 1 == int(r.get("seq_position", 1))
+                    and float(r.get("lorand", 0)) <= a and b <= float(r.get("hirand", 1))]
+            if regs:
+                out.append(((k, length) if length > 1 else None,
+                            (a, b) if len(shares) > 1 else None, regs))
+    return out
+
+
+def sustain_loop(x, max_seconds):
+    """A held recorded note (a bowed, blown or sung sustain) looped so the engines can hold it for
+    any length: the loop is the steady stretch before the player's own release (where its level
+    falls 6 dB under the steady level for good) and at most max_seconds in, up to 3 s long, with
+    a crossfade baked in (up to 250 ms). Returns the audio cut at the loop's end and [start, end]
+    in frames."""
+    mono = np.abs(x).max(axis=1)
+    win = int(0.05 * SR)
+    env = np.sqrt(np.convolve(mono ** 2, np.ones(win) / win, mode="same"))
+    limit = min(len(x), int(max_seconds * SR))
+    steady = float(np.median(env[int(0.5 * SR):limit])) if limit > int(0.6 * SR) else float(env.max())
+    above = np.nonzero(env[:limit] >= steady * 10 ** (-6 / 20))[0]
+    end = min(limit, int(above[-1]) if len(above) else limit) - int(0.05 * SR)
+    start = max(int(0.4 * SR), end - int(3.0 * SR))
+    if end - start < int(0.3 * SR):
+        sys.exit(f"a sustained zone has {end / SR:.2f} s before its release: too short to loop")
+    fade = min(int(0.25 * SR), (end - start) // 3, start)
+    x, a, b = loop_bake(x, start / SR, end / SR, fade / SR)
+    return x, [a, b]
+
+
 def sfz_zones(spec, library_dir, kit):
-    """Zones for an instrument (key ranges) or a kit (one key per pitch, by `keys`)."""
+    """Zones for an instrument (key ranges) or a kit (one key per pitch, by `keys`): those a
+    note-on plays, then those its note-off plays (release-triggered regions: key-off noise,
+    release tails), marked "trigger": "release" with the region's rt_decay (dB less per second
+    the note was held)."""
     src = spec["sfz"]
-    regions, cc = sfz_regions(os.path.join(library_dir, src["file"]), src.get("defines", {}))
+    if "layers" in src:
+        # An ensemble: several programs of the library sounding together on every key each plays
+        # (as a sampler with them all loaded would), each at its own pan and level.
+        regions, cc = [], {}
+        for layer in src["layers"]:
+            regs, layer_cc = sfz_regions(os.path.join(library_dir, layer["file"]), src.get("defines", {}))
+            for r in regs:
+                r["pan"] = str(float(r.get("pan", 0)) + float(layer.get("pan", 0)))
+                r["volume"] = str(float(r.get("volume", 0)) + float(layer.get("volume", 0)))
+            regions += regs
+            cc.update(layer_cc)
+        src = {**src, "file": "+".join(layer["file"] for layer in src["layers"])}
+    else:
+        regions, cc = sfz_regions(os.path.join(library_dir, src["file"]), src.get("defines", {}))
     cc.update({int(k): float(v) for k, v in src.get("cc", {}).items()})
     keyswitch = sfz_key(str(src["keyswitch"])) if "keyswitch" in src else None
-    playing = [r for r in regions if sfz_plays(r, cc, keyswitch)]
+    sfz_adjust(regions, src)
+    if src.get("retune") and not kit:
+        sfz_retune(regions, cc, keyswitch, src["file"], spec["low"], spec["high"])
+    if src.get("retune_from") and not kit:
+        # Notes too short or muted to measure (ghost notes, staccato) take the correction measured
+        # on the same key's sustained notes in another program of the library (their median).
+        other, _ = sfz_regions(os.path.join(library_dir, src["retune_from"]), src.get("defines", {}))
+        sfz_adjust(other, src)
+        sfz_retune(other, cc, keyswitch, src["retune_from"], spec["low"], spec["high"])
+        by_key = {}
+        for r in other:
+            if "_retune" in r:
+                by_key.setdefault(sfz_key(r["pitch_keycenter"]), []).append(r["_retune"])
+        for r in regions:
+            key = sfz_key(r.get("pitch_keycenter", r.get("key", "60")))
+            if key in by_key:
+                r["_retune"] = float(np.median(by_key[key]))
+    if not kit:
+        zones = sfz_trigger_zones(spec, kit, src, regions, cc, keyswitch, "attack")
+        return zones + sfz_trigger_zones(spec, kit, src, regions, cc, keyswitch, "release")
+    # A kit's pitch can play its key with some controllers set ("keys": {pitch: {"key", "cc"}}),
+    # as a hi-hat's openness is a controller: pitches with the same settings are read together.
+    groups = {}
+    for p in spec["pitches"]:
+        k = spec.get("keys", {}).get(str(p), p)
+        own = k.get("cc", {}) if isinstance(k, dict) else {}
+        groups.setdefault(json.dumps(own, sort_keys=True), []).append(p)
+    zones, releases = [], []
+    for own, pitches in groups.items():
+        part = {**spec, "pitches": pitches,
+                "keys": {q: (k["key"] if isinstance(k, dict) else k)
+                         for q, k in spec.get("keys", {}).items()}}
+        part_cc = {**cc, **{int(k): float(v) for k, v in json.loads(own).items()}}
+        zones += sfz_trigger_zones(part, kit, src, regions, part_cc, keyswitch, "attack")
+        releases += sfz_trigger_zones(part, kit, src, regions, part_cc, keyswitch, "release")
+    missing = set(spec["pitches"]) - {z["root"] for z in zones}
+    if missing:
+        sys.exit(f"{src['file']}: no region plays pitches {sorted(missing)}")
+    return zones + releases
+
+
+def sfz_adjust(regions, src):
+    """The source's corrections to a library's regions: key_offset (the library names its notes
+    that many semitones away from where they sound, measured: every key, range and keycenter
+    moves by it) and open_filter (the library's filter is wide open at its controllers' defaults
+    by modulation this reader does not evaluate, ARIA's varNN opcodes: left out)."""
+    offset = int(src.get("key_offset", 0))
+    for r in regions:
+        if offset:
+            r["pitch_keycenter"] = str(sfz_key(r.get("pitch_keycenter", r.get("key", "60"))) + offset)
+            for k in ("key", "lokey", "hikey"):
+                if k in r:
+                    r[k] = str(sfz_key(r[k]) + offset)
+        if src.get("open_filter"):
+            r.pop("cutoff", None)
+
+
+def pitch_window(x):
+    """The part of a recorded note its pitch is measured on: from 80 ms (a fifth of a short note's
+    sound) after its level (RMS over 20 ms, so a click at the start does not set it) first comes
+    within 20 dB of its peak (past the attack, a player's scoop into the note) until it falls
+    25 dB under its peak (a damped note's few sounding cycles, not the noise after), at most
+    0.82 s."""
+    win = int(0.02 * SR)
+    level = np.sqrt(np.convolve((x ** 2).mean(axis=1), np.ones(win) / win, mode="same"))
+    peak = level.max()
+    onset = int(np.argmax(level > peak * 0.1))
+    loud = np.nonzero(level > peak * 10 ** (-25 / 20))[0]
+    last = int(loud[-1]) if len(loud) else len(x)
+    # A short note (staccato) skips a fifth of what it sounds for, not the whole 80 ms.
+    start = onset + min(int(0.08 * SR), (last - onset) // 5)
+    end = min(last, start + int(0.82 * SR))
+    return x[start:max(end, start + int(0.1 * SR))]
+
+
+def sample_pitch(x, nominal):
+    """A recorded note's offset from `nominal` Hz in cents: the median over its first eight
+    harmonics (each the spectrum's peak within 80 cents of k times nominal, those within 40 dB
+    of the strongest), as one partial can sit off the others (a body resonance near it, the
+    pitch a pluck settles to); and the level at half-integer multiples of nominal against the
+    harmonics (dB), the weaker of 1.5 and 2.5 times nominal: near 0 or above, the note sounds an
+    octave below nominal."""
+    mono = x.mean(axis=1)
+    n = 1 << max(19, int(math.ceil(math.log2(len(mono)))) + 2)
+    spec = np.abs(np.fft.rfft(mono * np.hanning(len(mono)), n))
+    freqs = np.fft.rfftfreq(n, 1 / SR)
+
+    def peak(centre, cents):
+        a, b = np.searchsorted(freqs, [centre * 2 ** (-cents / 1200), centre * 2 ** (cents / 1200)])
+        i = a + int(np.argmax(spec[a:b]))
+        y0, y1, y2 = (np.log(spec[j] + 1e-30) for j in (i - 1, i, i + 1))
+        d = 0.5 * (y0 - y2) / (y0 - 2 * y1 + y2) if y0 - 2 * y1 + y2 else 0.0
+        return freqs[i] + d * (freqs[1] - freqs[0]), spec[i]
+
+    found = [(1200 * math.log2(f / (k * nominal)), m) for k in range(1, 9) if k * nominal < SR * 0.4
+             for f, m in [peak(k * nominal, 80)]]
+    top = max(m for _, m in found)
+    off = float(np.median([c for c, m in found if m >= top * 0.01]))
+    # Not at half nominal itself, where a low rumble or a body resonance can sit.
+    halves = min(peak(k * nominal, 80)[1] for k in (1.5, 2.5))
+    return off, 20 * math.log10(halves / top)
+
+
+def sfz_retune(regions, cc, keyswitch, file, low, high):
+    """Measures the recorded note of every attack region in the instrument's range (low to high)
+    against its key and brings it to pitch (`_retune`, cents, in place of the library's tune). A note more
+    than 75 cents off, or sounding an octave below its key, fails the build: the library's note
+    names are wrong there."""
+    for r in regions:
+        keys = sfz_range(r, "lokey", "hikey", 0, 127)
+        if not sfz_plays(r, cc, keyswitch, "attack") or keys[1] < low or keys[0] > high:
+            continue
+        data, rate = read_sample(r["_path"])
+        x = data[int(r.get("offset", 0)):]
+        if rate != SR:
+            ratio = Fraction(rate, SR).limit_denominator(1000)
+            x = resample_poly(x, ratio.denominator, ratio.numerator, axis=0)
+        x = pitch_window(x)
+        key = sfz_key(r.get("pitch_keycenter", r.get("key", "60")))
+        # The recording itself, against its key (a transpose plays it that many semitones away);
+        # the library's own tune is replaced by the measured correction.
+        nominal = 440 * 2 ** ((key - 69 - float(r.get("transpose", 0))) / 12)
+        off, half_db = sample_pitch(x, nominal)
+        if abs(off) > 75 or half_db > -6:
+            sys.exit(f"{file}: {r['sample']} sounds {off:+.0f} cents from key {key} "
+                     f"(half-harmonic level {half_db:+.0f} dB)")
+        r["_retune"] = -off - float(r.get("tune", 0))
+
+
+def sfz_trigger_zones(spec, kit, src, regions, cc, keyswitch, trigger):
+    playing = [r for r in regions if sfz_plays(r, cc, keyswitch, trigger)]
     for r in playing:
         r["_keys"] = sfz_range(r, "lokey", "hikey", 0, 127)
         r["_vels"] = sfz_range(r, "lovel", "hivel", 1, 127)
@@ -680,27 +1103,88 @@ def sfz_zones(spec, library_dir, kit):
             runs.append({"lo": pitch, "hi": pitch, "source": source, "layers": lay})
     zones = []
     for run in runs:
+        bands = []
         for vlo, vhi, regs in run["layers"]:
             vel = vhi
-            if kit:
-                root, play_at = run["lo"], run["source"]
-            else:
-                root = play_at = sfz_key(playing[regs[0]].get("pitch_keycenter", run["source"]))
-            parts = [sfz_voice(playing[i], play_at, vel, cc) for i in regs]
-            x = np.zeros((max(len(p) for p in parts), 2))
-            for p in parts:
-                x[:len(p)] += p
-            x = decay_cut(trim_start(x), spec["max_seconds"])
-            if not len(x) or np.max(np.abs(x)) < 1e-6:
-                sys.exit(f"{src['file']}: key {run['source']} at velocity {vel} is silent")
-            zones.append({"root": root, "lo": run["lo"], "hi": run["hi"], "vel": vel, "vlo": vlo,
-                          "vhi": vhi, "audio": x,
-                          "file": f"{run['lo']:03d}-{run['hi']:03d}-{vel:03d}.flac"})
-    if kit:
-        missing = set(spec["pitches"]) - {z["root"] for z in zones}
-        if missing:
-            sys.exit(f"{spec['sfz']['file']}: no region plays pitches {sorted(missing)}")
+            takes = []
+            for n, (seq, rand, take) in enumerate(sfz_takes([playing[i] for i in regs])):
+                if kit:
+                    root, play_at = run["lo"], run["source"]
+                else:
+                    root = play_at = sfz_key(take[0].get("pitch_keycenter", run["source"]))
+                parts = [sfz_voice(r, play_at, vel, cc) for r in take]
+                x = np.zeros((max(len(p) for p in parts), 2))
+                for p in parts:
+                    x[:len(p)] += p
+                x = trim_start(x)
+                loop = None
+                if spec.get("sustain") and trigger == "attack":
+                    x, loop = sustain_loop(x, spec["max_seconds"])
+                else:
+                    x = decay_cut(x, spec["max_seconds"])
+                if not len(x) or np.max(np.abs(x)) < 1e-6:
+                    if trigger == "release":
+                        continue
+                    sys.exit(f"{src['file']}: key {run['source']} at velocity {vel} is silent")
+                name = ("rel-" if trigger == "release" else "") + \
+                    f"{run['lo']:03d}-{run['hi']:03d}-{vel:03d}" + (f"-{n + 1}" if n else "")
+                zone = {"root": root, "lo": run["lo"], "hi": run["hi"], "vel": vel, "vlo": vlo,
+                        "vhi": vhi, "audio": x, "file": name + ".flac"}
+                if loop:
+                    zone["loop"] = loop
+                if trigger == "release":
+                    zone["trigger"] = "release"
+                    zone["rt_decay"] = max(float(r.get("rt_decay", 0)) for r in take)
+                if seq:
+                    zone["seq"] = list(seq)
+                if rand:
+                    zone["rand"] = [round(rand[0], 6), round(rand[1], 6)]
+                takes.append(zone)
+            if takes:
+                bands.append(takes)
+        around = int(spec.get("alternate_layers", 0))
+        if kit and trigger == "attack" and around and all(len(t) == 1 for t in bands):
+            # No recorded takes: the layers either side, nearest first, are this band's takes.
+            for i, takes in enumerate(bands):
+                own = takes[0]
+                near = sorted((j for j in range(len(bands)) if j != i and abs(j - i) <= around),
+                              key=lambda j: (abs(j - i), j))
+                for j in near:
+                    other = bands[j][0]
+                    takes.append({**own, "vel": other["vel"], "audio": other["audio"],
+                                  "file": other["file"]})
+                if len(takes) > 1:
+                    for k, t in enumerate(takes):
+                        t["seq"] = [k + 1, len(takes)]
+        for takes in bands:
+            zones.extend(takes)
     return zones
+
+
+def borrowed_zones(spec, borrow, own, libraries):
+    """A kit's pitches read from another library ("borrow": the drums a kit has no recording of,
+    such as cymbals), kept at that library's own balance against a drum both kits have
+    (level_by, a pitch): the borrowed library's loudest hit of it is set to this kit's."""
+    ref = int(borrow["level_by"])
+    pitches = [p for p in borrow["pitches"]] + ([ref] if ref not in borrow["pitches"] else [])
+    part = {**borrow, "pitches": pitches, "max_seconds": spec["max_seconds"]}
+    zones = sfz_zones(part, libraries[borrow["sfz"]["library"]]["dir"], kit=True)
+
+    def loudest(zs):
+        return max(float(np.max(np.abs(z["audio"]))) for z in zs
+                   if z["root"] == ref and z.get("trigger") != "release")
+
+    gain = loudest(own) / loudest(zones)
+    scaled = {}
+    out = []
+    for z in zones:
+        if z["root"] not in borrow["pitches"]:
+            continue
+        key = id(z["audio"])
+        if key not in scaled:
+            scaled[key] = z["audio"] * gain
+        out.append({**z, "audio": scaled[key]})
+    return out
 
 
 def main():
@@ -719,35 +1203,82 @@ def main():
     only = os.environ.get("CF_MUSIC_ONLY", "").split(",") if os.environ.get("CF_MUSIC_ONLY") else None
     os.makedirs(out_dir, exist_ok=True)
     libraries = content.get("sfz_libraries", {})
-    for name, spec in content["instruments"].items():
-        if "synth" in spec or (only and name not in only):
-            continue
-        if "sfz" in spec:
-            zones = sfz_zones(spec, libraries[spec["sfz"]["library"]]["dir"], kit=False)
+    # A name with "same_as" plays another's content (a plain name pointed at the recorded
+    # instrument): its folder is a link to that one's, checked to cover the same notes.
+    aliases = {}
+    for group in ("instruments", "kits"):
+        for name, spec in content[group].items():
+            if "same_as" in spec:
+                target = content[group][spec["same_as"]]
+                if "same_as" in target:
+                    sys.exit(f"{name}: same_as {spec['same_as']}, itself a link")
+                if group == "kits" and spec["pitches"] != target["pitches"]:
+                    sys.exit(f"{name}: pitches differ from {spec['same_as']}'s")
+                aliases[name] = spec["same_as"]
+    gains = {}
+
+    def needed(name, group):
+        # A name levelled with another (level_with) is built with it, for its gain.
+        return only is None or name in only or any(
+            s.get("level_with") == name and n in only for n, s in content[group].items())
+
+    def level(name, spec, zones):
+        """The gain for a name's zones: its own (its loudest note at peak_db), or with
+        level_with that of the name it is played beside (ghost notes beside the plucks, a
+        kit's room mics beside its close mics), so the two keep their recorded balance."""
+        if "level_with" in spec:
+            gain = gains[spec["level_with"]]
+            for audio in {id(z["audio"]): z["audio"] for z in zones}.values():
+                audio *= 10 ** (gain / 20)
+        else:
             gain = normalise(zones)
-            save(out_dir, name, zones, {"kind": "instrument", "gain_db": round(gain, 3)})
+        gains[name] = gain
+        return gain
+
+    for name, spec in content["instruments"].items():
+        if "synth" in spec or name in aliases or not needed(name, "instruments"):
+            continue
+        if "sfz" in spec or spec.get("synthesised") == "808_bass":
+            if "sfz" in spec:
+                zones = sfz_zones(spec, libraries[spec["sfz"]["library"]]["dir"], kit=False)
+            else:
+                zones = bass_808(spec)
+            gain = level(name, spec, zones)
+            if not only or name in only:
+                save(out_dir, name, zones, {"kind": "instrument", "gain_db": round(gain, 3)})
         else:
             instrument(sf2, name, spec, out_dir)
     choke = content["choke_groups"]
-    rendered = {}
     for name, spec in content["kits"].items():
-        if only and name not in only and not (name == "kit_acoustic" and "kit_lofi" in only):
+        if name in aliases or not needed(name, "kits"):
             continue
         if "sfz" in spec:
-            zones = sfz_zones(spec, libraries[spec["sfz"]["library"]]["dir"], kit=True)
+            own = [p for p in spec["pitches"] if not any(p in b["pitches"] for b in spec.get("borrow", []))]
+            zones = sfz_zones({**spec, "pitches": own}, libraries[spec["sfz"]["library"]]["dir"], kit=True)
+            for b in spec.get("borrow", []):
+                zones += borrowed_zones(spec, b, zones, libraries)
         elif "source" in spec:
-            rendered[name] = kit_hits(sf2, spec, spec["pitches"])
-            zones = kit_zones(rendered[name], spec)
-        elif spec.get("synthesised"):
-            zones = kit_909(spec)
+            hits = kit_hits(sf2, spec, spec["pitches"])
+            if spec.get("lofi"):
+                hits = {k: lofi(v) for k, v in hits.items()}
+            zones = kit_zones(hits, spec)
+        elif spec.get("synthesised") == "808":
+            zones = kit_808(spec)
         else:
-            base = rendered[spec["derived_from"]]
-            zones = kit_zones({k: lofi(v) for k, v in base.items() if k[0] in spec["pitches"]}, spec)
+            zones = kit_909(spec)
+        gain = level(name, spec, zones)
         if only and name not in only:
             continue
-        gain = normalise(zones)
         save(out_dir, name, zones, {"kind": "kit", "one_shot": True, "choke_groups": choke,
                                     "gain_db": round(gain, 3)})
+    for name, target in aliases.items():
+        if only and name not in only:
+            continue
+        link = os.path.join(out_dir, name)
+        if os.path.lexists(link):
+            os.remove(link)
+        os.symlink(target, link)
+        print(f"{name}: {target}'s content", flush=True)
     if only:
         return
     manifest = {

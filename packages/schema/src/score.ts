@@ -51,6 +51,18 @@ export function pitchName(pitch: number): { name: string; cents: number } {
   return { name, cents: Math.round((pitch - nearest) * 100 * 1000) / 1000 };
 }
 
+/**
+ * A slide of a note's pitch to `pitch`, in a straight line of semitones: from `at` beats after
+ * the note starts (its start when absent), over `length` beats (to the note's written end when
+ * absent; 0 is a jump). The pitch reached holds after, into the note's release.
+ */
+export const StoredGlide = z.object({
+  pitch: StoredPitch,
+  at: beats.nonnegative().optional(),
+  length: beats.nonnegative().optional(),
+});
+export type StoredGlide = z.infer<typeof StoredGlide>;
+
 /** One note of a notes source. `at` is beats from the start of the source it belongs to. */
 export const StoredNote = z.object({
   id: z.string(),
@@ -58,6 +70,7 @@ export const StoredNote = z.object({
   at: beats,
   length: beats.positive(),
   velocity: z.number().int().min(1).max(127),
+  glide: StoredGlide.optional(),
 });
 export type StoredNote = z.infer<typeof StoredNote>;
 
@@ -144,9 +157,13 @@ export type StoredPart = z.infer<typeof StoredPart>;
 export const AutomationCurve = z.enum(['hold', 'linear', 'smooth']);
 export type AutomationCurve = z.infer<typeof AutomationCurve>;
 
-/** What an automation lane moves. A device param is named by its path (filter.cutoff_hz, bands[0].gain_db). */
+/**
+ * What an automation lane moves. A device param is named by its path (filter.cutoff_hz,
+ * bands[0].gain_db). A part's sustain_pedal is 1 (down) or 0 (up), stepping at each point (hold
+ * only): a note whose end falls while it is down sounds on until it comes up (or the score ends).
+ */
 export const AutomationTarget = z.union([
-  z.strictObject({ part_id: z.string(), param: z.enum(['gain_db', 'pan']) }),
+  z.strictObject({ part_id: z.string(), param: z.enum(['gain_db', 'pan', 'sustain_pedal']) }),
   z.strictObject({ send_id: z.string(), param: z.literal('level_db') }),
   z.strictObject({ device_id: z.string(), param: z.string() }),
 ]);

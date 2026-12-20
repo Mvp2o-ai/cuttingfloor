@@ -4,7 +4,13 @@ import { access, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
 import { availableParallelism, cpus, tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { CfError, musicDevices, type ParamDef } from '@cuttingfloor/schema';
+import {
+  CfError,
+  musicContent,
+  musicDevices,
+  musicImpulses,
+  type ParamDef,
+} from '@cuttingfloor/schema';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import {
   BIN,
@@ -373,7 +379,8 @@ describe.skipIf(!ready)('music engine', () => {
       });
       const f = frequency(span(r.wav?.left as Float64Array, 0.2, 1.3));
       expect(f).toBeCloseTo(hz, 2);
-      expect(r.sample_peak_dbfs).toBeCloseTo(-6.0206, 3); // level 0.5, velocity 127, gains 0
+      // Level 0.5, velocity 127, gains 0: the synth's -12 dB of headroom under -6 dB.
+      expect(r.sample_peak_dbfs).toBeCloseTo(-18.0206, 3);
     }
     // The same at 44.1 kHz.
     const r = await render('sine-44k', {
@@ -491,9 +498,9 @@ describe.skipIf(!ready)('music engine', () => {
       ],
     });
     const x = r.wav?.left as Float64Array;
-    // A full-level 0.5 sine is -9.03 dB RMS; the gain is added to that.
+    // A level 0.5 sine is -9.03 dB RMS, 12 dB down in the synth (-21.03); the gain is added.
     // Ten periods of 440 Hz either side, so the window holds whole cycles.
-    const level = (t: number) => rmsDb(span(x, t - 10 / 440, t + 10 / 440)) + 9.0309;
+    const level = (t: number) => rmsDb(span(x, t - 10 / 440, t + 10 / 440)) + 21.0309;
     expect(level(0.25)).toBeCloseTo(-30, 0);
     expect(level(0.75)).toBeCloseTo(-10, 0);
     expect(level(1.5)).toBeCloseTo(0, 1); // held at 0 until the step at 2 s
@@ -517,8 +524,8 @@ describe.skipIf(!ready)('music engine', () => {
     });
     const pre = await render('send-pre', project(true));
     expect(peak(span(pre.wav?.left as Float64Array, 0.1, 0.9))).toBeCloseTo(
-      0.5 * 10 ** (-6 / 20),
-      3,
+      0.5 * 10 ** (-12 / 20) * 10 ** (-6 / 20),
+      4,
     );
     const post = await render('send-post', project(false));
     expect(peak(post.wav?.left as Float64Array)).toBeLessThan(1e-5);
@@ -561,8 +568,8 @@ describe.skipIf(!ready)('music engine', () => {
     });
     const x = span(r.wav?.left as Float64Array, 0.2, 0.9);
     // 220 Hz passes the group's low-pass, at the group's -6 dB; 880 Hz, an octave past 440, is cut 48 dB more.
-    expect(toneDb(x, 220)).toBeCloseTo(-6.02 - 6, 0);
-    expect(toneDb(x, 880)).toBeLessThan(-6.02 - 6 - 40);
+    expect(toneDb(x, 220)).toBeCloseTo(-6.02 - 12 - 6, 0);
+    expect(toneDb(x, 880)).toBeLessThan(-6.02 - 12 - 6 - 40);
   }, 120_000);
 
   it('plays a sampler at its root note, shifted by pitch, as slices, and as one-shots', async () => {
@@ -663,8 +670,8 @@ describe.skipIf(!ready)('music engine', () => {
       ],
     });
     const x = span(r.wav?.left as Float64Array, 0.1, 0.9);
-    expect(toneDb(x, 440)).toBeCloseTo(20 * Math.log10(0.3), 0);
-    expect(toneDb(x, 880)).toBeCloseTo(20 * Math.log10(0.2), 0);
+    expect(toneDb(x, 440)).toBeCloseTo(20 * Math.log10(0.3) - 12, 0);
+    expect(toneDb(x, 880)).toBeCloseTo(20 * Math.log10(0.2) - 12, 0);
   }, 120_000);
 
   it('filters at real 12, 24 and 48 dB per octave slopes', async () => {
@@ -837,7 +844,7 @@ describe.skipIf(!ready)('music engine', () => {
       codec_name: 'mp3',
       sample_rate: '48000',
     });
-    expect(r.loudness.true_peak_dbtp).toBeCloseTo(-6, 0);
+    expect(r.loudness.true_peak_dbtp).toBeCloseTo(-18, 0);
   }, 120_000);
 
   it('refuses a wrong project with a typed error naming what was wrong, before rendering', async () => {
@@ -1047,7 +1054,7 @@ describe.skipIf(!ready)('music engine', () => {
     const ok = join(dir, 'raw-ok.wav');
     await writeFile(join(dir, 'raw-ok.json'), JSON.stringify(good));
     await exec(BIN.music, ['render', join(dir, 'raw-ok.json'), ok, '--content', MUSIC_CONTENT]);
-    expect(peak((await readWav(ok)).left)).toBeGreaterThan(0.4);
+    expect(peak((await readWav(ok)).left)).toBeGreaterThan(0.1);
     for (const [name, change] of Object.entries(bad)) {
       const p = structuredClone(good) as unknown as Json;
       change(p);
@@ -1065,6 +1072,250 @@ describe.skipIf(!ready)('music engine', () => {
       await expect(access(out), name).rejects.toThrow();
     }
   }, 120_000);
+
+  it('keeps the synth 12 dB under full scale, the level the recorded instruments peak at', async () => {
+    const r = await render('synth-headroom', {
+      sample_rate: 48000,
+      until: 1,
+      tracks: [tone('a', 57, 0, 1, { devices: [sineSynth('a-synth', 1)] })],
+    });
+    expect(musicContent().peak_db).toBe(-12);
+    expect(r.sample_peak_dbfs).toBeCloseTo(-12, 2);
+    expect(r.clipped_samples).toBe(0);
+  }, 120_000);
+
+  it('plays every device of a long chain: more than four on the master, sixteen on a track', async () => {
+    const gains = (prefix: string, n: number, each: number) =>
+      Array.from({ length: n }, (_, i) => ({
+        id: `${prefix}${i}`,
+        name: 'gain',
+        params: { gain_db: each },
+      }));
+    const r = await render('long-chains', {
+      sample_rate: 48000,
+      until: 1,
+      tracks: [
+        // 15 effects after the synth, and a send: the track holds more than 16 plugins.
+        tone('a', 57, 0, 1, {
+          devices: [sineSynth('a-synth', 1), ...gains('t', 15, -1)],
+          sends: [{ id: 'a-b', to: 'b', level_db: -120 }],
+        }),
+        { id: 'b', devices: [{ id: 'b-gain', name: 'gain', params: { gain_db: 0 } }] },
+      ],
+      // Eight on the master, the last a limiter that must hold its ceiling.
+      master: {
+        devices: [
+          ...gains('m', 7, 4),
+          { id: 'lim', name: 'limiter', params: { ceiling_dbtp: -3 } },
+        ],
+      },
+    });
+    // -12 dBFS, 15 dB down on the track, 28 dB up on the master: +1 dBFS into the limiter.
+    expect(r.loudness.true_peak_dbtp).toBeLessThanOrEqual(-3);
+    expect(r.sample_peak_dbfs).toBeGreaterThan(-3.5);
+  }, 120_000);
+
+  it('keys a compressor from another part (sidechain), on a part and on the master', async () => {
+    const kicks = [0.5, 1.5].map((start) => ({ start, length: 0.1, pitch: 36, velocity: 127 }));
+    const comp = (id: string) => ({
+      id,
+      name: 'compressor',
+      params: { threshold_db: -40, ratio: 10, attack_ms: 1, release_ms: 80 },
+    });
+    const project = (keyed: boolean, onMaster: boolean): MusicProjectInput => ({
+      sample_rate: 48000,
+      until: 2,
+      tracks: [
+        tone('bass', 45, 0, 2, {
+          devices: [sineSynth('bass-synth', 1), ...(onMaster ? [] : [comp('duck')])],
+        }),
+        {
+          id: 'kick',
+          // Silent itself: only its key (taken before its gain) reaches the compressor.
+          gain_db: -120,
+          devices: [{ id: 'kit', name: 'kit_808' }],
+          notes: kicks,
+          sends: keyed ? [{ id: 'key', to: 'duck', level_db: 0, before_gain: true }] : [],
+        },
+      ],
+      master: { devices: onMaster ? [comp('duck')] : [] },
+    });
+    for (const onMaster of [false, true]) {
+      const where = onMaster ? 'master' : 'part';
+      const keyed = (await render(`key-${where}`, project(true, onMaster))).wav as Wav;
+      const level = (a: number, b: number) => rmsDb(span(keyed.left, a, b));
+      // Between kicks the bass passes untouched (the key is silent there); under a kick it ducks.
+      expect(level(0.2, 0.45), where).toBeCloseTo(-12 - 3.01, 1);
+      expect(level(0.52, 0.6), where).toBeLessThan(level(0.2, 0.45) - 10);
+      expect(level(1.52, 1.6), where).toBeLessThan(level(1.2, 1.45) - 10);
+    }
+    // Unkeyed, the same compressor hears the bass itself and holds it down all the time.
+    const own = (await render('key-none', project(false, false))).wav as Wav;
+    expect(rmsDb(span(own.left, 0.2, 0.45))).toBeLessThan(-12 - 3.01 - 10);
+    // A key goes only to a compressor.
+    await expect(
+      render('key-wrong', {
+        ...project(true, false),
+        tracks: [
+          tone('bass', 45, 0, 2, {
+            devices: [
+              sineSynth('bass-synth', 1),
+              { id: 'duck', name: 'gain', params: { gain_db: 0 } },
+            ],
+          }),
+          ...(project(true, false).tracks?.slice(1) ?? []),
+        ],
+      }),
+    ).rejects.toThrow(/no key input/);
+  }, 180_000);
+
+  it('compresses in parallel (mix), with a soft knee and an RMS detector', async () => {
+    // A 220 Hz sine peaking at -12.04 dBFS (RMS -15.05): attack 1 ms, release 500 ms, so the
+    // gain settles at the reduction for the detector's level.
+    const run = async (name: string, params: Record<string, unknown>) => {
+      const r = await render(`comp-${name}`, {
+        sample_rate: 48000,
+        until: 1.5,
+        tracks: [
+          tone('a', 57, 0, 1.5, {
+            devices: [
+              sineSynth('a-synth', 1),
+              {
+                id: 'c',
+                name: 'compressor',
+                params: { ratio: 4, attack_ms: 1, release_ms: 500, ...params },
+              },
+            ],
+          }),
+        ],
+      });
+      return rmsDb(span((r.wav as Wav).left, 0.8, 1.4));
+    };
+    // Within 0.3 dB of the static curve: the gain recovers a little between peaks.
+    const near = (got: number, want: number) => expect(Math.abs(got - want)).toBeLessThan(0.3);
+    const dry = -12.04 - 3.01;
+    // Peak detector, hard knee: 8.04 dB over a -20 dB threshold at 4:1 takes 6.03 dB off.
+    near(await run('peak', { threshold_db: -20 }), dry - 6.03);
+    // RMS detector: 5.05 dB over takes 3.79 dB off.
+    near(await run('rms', { threshold_db: -20, detector: 'rms', rms_ms: 50 }), dry - 3.79);
+    // Half wet: 0.5 + 0.5 x 0.501 = -2.49 dB.
+    near(await run('mix', { threshold_db: -20, mix: 0.5 }), dry - 2.49);
+    expect(await run('dry', { threshold_db: -20, mix: 0 })).toBeCloseTo(dry, 1);
+    // 6.04 dB under a -6 dB threshold: a hard knee does nothing, a 20 dB knee already 0.29 dB.
+    const hard = await run('hard', { threshold_db: -6 });
+    expect(hard).toBeCloseTo(dry, 1);
+    expect(hard - (await run('soft', { threshold_db: -6, knee_db: 20 }))).toBeCloseTo(0.29, 1);
+  }, 180_000);
+
+  it('shapes transients: attack lifts or softens onsets, sustain lifts tails', async () => {
+    const plucks = [0, 0.5, 1, 1.5].map((start) => ({
+      start,
+      length: 0.45,
+      pitch: 57,
+      velocity: 127,
+    }));
+    const run = async (name: string, params?: Record<string, number>) => {
+      const r = await render(`transient-${name}`, {
+        sample_rate: 48000,
+        until: 2,
+        tracks: [
+          {
+            id: 'p',
+            devices: [
+              {
+                id: 'p-synth',
+                name: 'synth',
+                params: {
+                  oscillators: [{ wave: 'saw', level: 1 }],
+                  amp_envelope: { attack_ms: 0, decay_ms: 250, sustain: 0.1, release_ms: 20 },
+                },
+              },
+              ...(params ? [{ id: 't', name: 'transient', params }] : []),
+            ],
+            notes: plucks,
+          },
+        ],
+      });
+      const x = (r.wav as Wav).left;
+      return {
+        onset: 20 * Math.log10(peak(span(x, 0.5, 0.505))),
+        tail: rmsDb(span(x, 0.8, 0.95)),
+      };
+    };
+    const plain = await run('none');
+    const punch = await run('attack', { attack: 1 });
+    const soft = await run('soft', { attack: -1 });
+    const long = await run('sustain', { sustain: 1 });
+    expect(punch.onset - punch.tail).toBeGreaterThan(plain.onset - plain.tail + 3);
+    expect(soft.onset - soft.tail).toBeLessThan(plain.onset - plain.tail - 3);
+    expect(long.tail).toBeGreaterThan(plain.tail + 3);
+    // Neutral settings change nothing.
+    const zero = await run('zero', { attack: 0, sustain: 0 });
+    expect(zero.tail).toBeCloseTo(plain.tail, 6);
+  }, 180_000);
+
+  it('sets stereo width by mid and side, the lows mono below mono_below_hz', async () => {
+    const run = async (name: string, params: Record<string, number>) => {
+      const r = await render(`width-${name}`, {
+        sample_rate: 48000,
+        until: 1,
+        tracks: [
+          tone('low', 45, 0, 1, { pan: -0.6, output: 'bus' }),
+          tone('high', 84, 0, 1, { pan: 0.6, output: 'bus' }),
+          { id: 'bus', devices: [{ id: 'w', name: 'width', params }] },
+        ],
+      });
+      const { left, right } = r.wav as Wav;
+      const mid = left.map((l, i) => (l + (right[i] as number)) / 2).subarray(9600, 43200);
+      const side = left.map((l, i) => (l - (right[i] as number)) / 2).subarray(9600, 43200);
+      return { mid, side };
+    };
+    const same = await run('one', { width: 1 });
+    const mono = await run('zero', { width: 0 });
+    const wide = await run('two', { width: 2 });
+    const lows = await run('lows', { width: 2, mono_below_hz: 300 });
+    expect(rmsDb(mono.side)).toBeLessThan(-140);
+    expect(rmsDb(wide.side) - rmsDb(same.side)).toBeCloseTo(6.02, 1);
+    expect(rmsDb(wide.mid)).toBeCloseTo(rmsDb(same.mid), 3);
+    // 110 Hz: its side is gone; 1047 Hz: twice as wide.
+    expect(toneDb(lows.side, 110)).toBeLessThan(toneDb(same.side, 110) - 25);
+    expect(toneDb(lows.side, 1046.5) - toneDb(same.side, 1046.5)).toBeCloseTo(6.02, 0);
+  }, 180_000);
+
+  it('plays each recorded space by convolution, with no latency and unit energy', async () => {
+    const built = JSON.parse(await readFile(join(MUSIC_CONTENT, 'irs.json'), 'utf8')) as {
+      irs: Record<string, { decay_seconds: number }>;
+    };
+    const catalog = musicImpulses().irs;
+    expect(Object.keys(built.irs).sort()).toEqual(Object.keys(catalog).sort());
+    const click = await makeTone('click', "aevalsrc='if(lt(t,1/48000),0.5,0)':s=48000", 0.1);
+    for (const [name, spec] of Object.entries(catalog)) {
+      expect(built.irs[name]?.decay_seconds, name).toBeCloseTo(spec.decay_seconds, 0);
+      const r = await render(`ir-${name}`, {
+        sample_rate: 48000,
+        until: 0.5 + spec.decay_seconds * 2,
+        tracks: [
+          {
+            id: 'c',
+            clips: [{ file: click, at: 0.5 }],
+            devices: [{ id: 'cv', name: 'convolution', params: { ir: name, wet: 1, dry: 0 } }],
+          },
+        ],
+      });
+      const { left, right } = r.wav as Wav;
+      // Nothing before the click; the space answers at once.
+      expect(rmsDb(span(left, 0.3, 0.4995)), name).toBeLessThan(-140);
+      expect(peak(span(left, 0.5, 0.52)), name).toBeGreaterThan(1e-3);
+      // Unit energy: the response passes the click's energy (0.25), within 1 dB.
+      let e = 0;
+      for (const ch of [left, right]) for (const v of ch) e += (v * v) / 2;
+      expect(10 * Math.log10(e / 0.25), name).toBeCloseTo(0, 0);
+      // It rings on: 30 dB down by about the stated decay's half.
+      const start = rmsDb(span(left, 0.5, 0.55));
+      const later = rmsDb(span(left, 0.5 + spec.decay_seconds, 0.55 + spec.decay_seconds));
+      expect(start - later, name).toBeGreaterThan(30);
+    }
+  }, 300_000);
 
   it('has the same devices, params and ranges in the TypeScript catalog as in the engine', async () => {
     const { stdout } = await exec(BIN.music, ['catalog', '--content', MUSIC_CONTENT], {
@@ -1140,8 +1391,125 @@ describe.skipIf(!ready)('music engine', () => {
       })),
     });
     const x = r.wav?.left as Float64Array;
+    // Sounding, not level: recorded instruments keep their own balance across the range (a
+    // flute's low C peaks some 19 dB under its top notes and takes a third of a second to speak).
     for (const [i, d] of devices.entries())
-      expect(rmsDb(span(x, i, i + 0.9)), d.name).toBeGreaterThan(-45);
+      expect(rmsDb(span(x, i, i + 0.9)), d.name).toBeGreaterThan(-60);
+  }, 120_000);
+
+  it('plays a band’s takes in turn: repeated hits at one velocity differ, the cycle comes round', async () => {
+    // kit_studio's snare has no recorded round robins: its layers either side are its takes
+    // (3 at velocity 100); hollowbody_guitar's notes have 4 recorded round robins.
+    const at = [0, 2, 4, 6, 8];
+    const hit = (track: string, name: string, pitch: number) => ({
+      id: track,
+      devices: [{ id: `${track}-dev`, name }],
+      notes: at.map((start) => ({ start, length: 0.3, pitch, velocity: 100 })),
+    });
+    const a = await render('takes-snare', {
+      sample_rate: 48000,
+      until: 10,
+      tracks: [hit('snare', 'kit_studio', 38)],
+    });
+    const b = await render('takes-guitar', {
+      sample_rate: 48000,
+      until: 10,
+      tracks: [hit('guitar', 'hollowbody_guitar', 57)],
+    });
+    // The residual of one hit against another, dB under the first (its first 100 ms).
+    const nullOf = (x: Float64Array, i: number, j: number) => {
+      const n = 0.1 * SR;
+      let d = 0;
+      let e = 0;
+      for (let k = 0; k < n; k++) {
+        const p = x[(at[i] as number) * SR + k] as number;
+        const q = x[(at[j] as number) * SR + k] as number;
+        d += (p - q) ** 2;
+        e += p ** 2;
+      }
+      return 10 * Math.log10(d / e);
+    };
+    const snare = a.wav?.left as Float64Array;
+    const guitar = b.wav?.left as Float64Array;
+    const report = {
+      snare: [1, 2, 3, 4].map((j) => +nullOf(snare, 0, j).toFixed(1)),
+      guitar: [1, 2, 3, 4].map((j) => +nullOf(guitar, 0, j).toFixed(1)),
+    };
+    console.log('takes: null of each hit against the first, dB', JSON.stringify(report));
+    // Snare: takes 2 and 3 differ from take 1; the 4th hit is take 1 again.
+    expect(report.snare[0]).toBeGreaterThan(-20);
+    expect(report.snare[1]).toBeGreaterThan(-20);
+    expect(report.snare[2]).toBeLessThan(-60);
+    // Guitar: four takes, then the first again.
+    for (const k of [0, 1, 2]) expect(report.guitar[k]).toBeGreaterThan(-20);
+    expect(report.guitar[3]).toBeLessThan(-60);
+  }, 120_000);
+
+  it('slides a note’s pitch along its glide: on the synth and on a sampler', async () => {
+    // A3 (220 Hz) sliding to A4 (440 Hz) from 0.5 s in, over 1 s: halfway (E♭4) at 1 s.
+    const glide = { pitch: 69, start: 0.5, length: 1 };
+    const synth = await render('glide-synth', {
+      sample_rate: 48000,
+      until: 2.2,
+      tracks: [
+        {
+          id: 'a',
+          devices: [sineSynth('a-synth')],
+          notes: [{ start: 0, length: 2.2, pitch: 57, velocity: 127, glide }],
+        },
+      ],
+    });
+    const sine = await makeTone('glide-sine', 'sine=f=440:r=48000', 3);
+    const sampled = await render('glide-sampler', {
+      sample_rate: 48000,
+      until: 2.2,
+      tracks: [
+        {
+          id: 's',
+          devices: [
+            {
+              id: 'smp',
+              name: 'sampler',
+              params: { file: sine, source_in_seconds: 0, root_note: 69, one_shot: false },
+            },
+          ],
+          notes: [{ start: 0, length: 2.2, pitch: 57, velocity: 127, glide }],
+        },
+      ],
+    });
+    for (const r of [synth, sampled]) {
+      const x = r.wav?.left as Float64Array;
+      expect(frequency(span(x, 0.05, 0.45))).toBeCloseTo(220, 0);
+      expect(frequency(span(x, 0.98, 1.02))).toBeCloseTo(220 * 2 ** (6 / 12), -1);
+      expect(frequency(span(x, 1.6, 2.1))).toBeCloseTo(440, 0);
+    }
+  }, 120_000);
+
+  it('plays an instrument’s release zones when its notes end (key-off noise, damper)', async () => {
+    // Each note's own sound has faded by release_ms after its end; what follows is the
+    // release zone the note played at its end.
+    const r = await render('release-zones', {
+      sample_rate: 48000,
+      until: 6,
+      tracks: [
+        {
+          id: 'piano',
+          devices: [{ id: 'p', name: 'concert_grand', params: { release_ms: 100 } }],
+          notes: [{ start: 0, length: 1, pitch: 60, velocity: 100 }],
+        },
+        {
+          id: 'guitar',
+          devices: [{ id: 'g', name: 'hollowbody_guitar', params: { release_ms: 100 } }],
+          notes: [{ start: 3, length: 1, pitch: 57, velocity: 120 }],
+        },
+      ],
+    });
+    const x = r.wav?.left as Float64Array;
+    const piano = rmsDb(span(x, 1.15, 2));
+    const guitar = rmsDb(span(x, 4.15, 5));
+    console.log('release zones after the notes end, dBFS', JSON.stringify({ piano, guitar }));
+    expect(piano).toBeGreaterThan(-90);
+    expect(guitar).toBeGreaterThan(-110);
   }, 120_000);
 
   it('renders 10 s and 60 s of a song fast enough (numbers in the log)', async () => {

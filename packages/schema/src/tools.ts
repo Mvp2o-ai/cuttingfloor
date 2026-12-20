@@ -19,12 +19,14 @@ import {
 import { EFFECT_NAMES, EFFECTS, type EffectName } from './effects.ts';
 import { ToolError } from './errors.ts';
 import {
+  DynamicsAnalysis,
   HEARING_LIMITS,
   KeyAnalysis,
   LevelSteps,
   NotesAnalysis,
   OnsetsAnalysis,
   SpectrumAnalysis,
+  StereoAnalysis,
 } from './hearing.ts';
 import { JobId, MediaId, TimelineId, UploadId } from './ids.ts';
 import { JUDGE_LIMITS, JudgeName, JudgeQuestion, JudgeText, NoulFields } from './judge.ts';
@@ -939,6 +941,8 @@ export const ANALYZE_KINDS = [
   'notes',
   'key',
   'spectrum',
+  'stereo',
+  'dynamics',
 ] as const;
 
 /** media.analyze kinds that read a timeline's mix (timeline_id). */
@@ -954,6 +958,8 @@ export const TIMELINE_SOUND_ANALYSES = [
   'notes',
   'key',
   'spectrum',
+  'stereo',
+  'dynamics',
 ] as const;
 /** media.analyze kinds that read a timeline's picture as it renders (timeline_id). */
 export const TIMELINE_PICTURE_ANALYSES = [
@@ -988,13 +994,20 @@ export const MediaAnalyzeInput = z
     kind: z
       .enum(ANALYZE_KINDS)
       .describe(
-        `Settings some kinds require: silence threshold_db and min_seconds; scenes threshold; speech min_probability; speakers speakers or cluster_threshold; track region; look questions; onsets every_seconds and threshold_db; notes split_cents and min_seconds. transcript: words with times (whisper.cpp, then aligned to the sound); on a timeline_id, the words of the edit's mix in timeline seconds, not kept. beats: tempo, beat times, the onset strength at each, tempo candidates, a fitted tempo and bar candidates; faces: face boxes over time; track: follow a region; look: your own questions answered on sampled frames; silence: stretches quieter than threshold_db for min_seconds; scenes: times the picture changes by more than threshold; speech: where someone is speaking (Silero VAD probability every 32 ms, spans at or above min_probability); loudness: integrated loudness, true peak, loudness range, RMS and noise floor, and with every_seconds the level on steps; sounds: when each of 447 named sounds (laughter, applause, cough, music, speech, door…) can be heard, every 40 ms; speakers: who speaks when; voice: pitch, level and pace over time; colour: colour statistics of frames and regions; picture: every frame's brightness, colour and change from the frame before. onsets: every step of every_seconds whose level (RMS dBFS) rises by threshold_db or more over the step before, for any sound (a hit, a clap, a note, a shout): its time, the rise, the level reached and its share below 250 Hz (low), 250 Hz to 4 kHz (mid) and above 4 kHz (high). notes: the notes one voice or instrument plays or sings (a hum, a whistle, a bass line), from a YIN pitch line (40 Hz to 2 kHz, every 10 ms, 50 ms median): start, end, Hz, nearest note name (equal temperament, A4 = 440 Hz), cents off it and level; with tempo, in beats too. A new note starts where the pitch moves split_cents from the note's mean so far, or with threshold_db and every_seconds where the level rises that much (a note struck again on one pitch); notes shorter than min_seconds are left out. It follows one line: on several instruments at once, the loudest (create.stems separates them). key: a score 0–1 for each of the 24 major and minor keys, and the strength of each of the 12 note names (C2 to C8), over the range and with every_seconds per step. spectrum: the level in dB of each third-octave band from 20 Hz to 20 kHz (sound mixed to one channel), over the range and with every_seconds per step. onsets, notes, key and spectrum take start_seconds and end_seconds (up to ${HEARING_LIMITS.seconds.onsets} s for onsets, ${HEARING_LIMITS.seconds.notes} for notes, ${HEARING_LIMITS.seconds.key} for key and spectrum) and come back whole in the result, not kept with the media: up to ${HEARING_LIMITS.onsets} onsets, ${HEARING_LIMITS.notes} notes, ${HEARING_LIMITS.steps.key} key and ${HEARING_LIMITS.steps.spectrum} spectrum steps a call`,
+        `Settings some kinds require: silence threshold_db and min_seconds; scenes threshold; speech min_probability; speakers speakers or cluster_threshold; track region; look questions; onsets every_seconds and threshold_db; notes split_cents and min_seconds. transcript: words with times (whisper.cpp, then aligned to the sound); on a timeline_id, the words of the edit's mix in timeline seconds, not kept. beats: tempo, beat times, the onset strength at each, tempo candidates, a fitted tempo and bar candidates; faces: face boxes over time; track: follow a region; look: your own questions answered on sampled frames; silence: stretches quieter than threshold_db for min_seconds; scenes: times the picture changes by more than threshold; speech: where someone is speaking (Silero VAD probability every 32 ms, spans at or above min_probability); loudness: integrated loudness, true peak, loudness range, RMS and noise floor, and with every_seconds the level on steps; sounds: when each of 447 named sounds (laughter, applause, cough, music, speech, door…) can be heard, every 40 ms; speakers: who speaks when; voice: pitch, level and pace over time; colour: colour statistics of frames and regions; picture: every frame's brightness, colour and change from the frame before. onsets: every step of every_seconds whose level (RMS dBFS) rises by threshold_db or more over the step before, for any sound (a hit, a clap, a note, a shout): its time, the rise, the level reached and its share below 250 Hz (low), 250 Hz to 4 kHz (mid) and above 4 kHz (high). notes: the notes one voice or instrument plays or sings (a hum, a whistle, a bass line), from a YIN pitch line (40 Hz to 2 kHz, every 10 ms, 50 ms median): start, end, Hz, nearest note name (equal temperament, A4 = 440 Hz), cents off it and level; with tempo, in beats too. A new note starts where the pitch moves split_cents from the note's mean so far, or with threshold_db and every_seconds where the level rises that much (a note struck again on one pitch); notes shorter than min_seconds are left out. It follows one line: on several instruments at once, the loudest (create.stems separates them). key: a score 0–1 for each of the 24 major and minor keys, and the strength of each of the 12 note names (C2 to C8), over the range and with every_seconds per step. spectrum: the level in dB of each third-octave band from 20 Hz to 20 kHz (sound mixed to one channel), over the range and with every_seconds per step. stereo: left, right, mid and side levels, side less mid (width_db) and the left/right correlation, over the whole band and per third-octave band. dynamics: sample peak, RMS and crest factor (peak less RMS) of the sound mixed to one channel, over the whole band and per third-octave band (loudness gives the loudness range). onsets with beat_division and tempo or beat_seconds: each onset's nearest grid point and its offset in ms. onsets, notes, key, spectrum, stereo and dynamics take start_seconds and end_seconds (up to ${HEARING_LIMITS.seconds.onsets} s for onsets, ${HEARING_LIMITS.seconds.notes} for notes, ${HEARING_LIMITS.seconds.key} for the others) and come back whole in the result, not kept with the media: up to ${HEARING_LIMITS.onsets} onsets, ${HEARING_LIMITS.notes} notes, ${HEARING_LIMITS.steps.key} key and ${HEARING_LIMITS.steps.spectrum} spectrum steps a call`,
       ),
     questions: z
       .record(JudgeName, JudgeQuestion)
       .optional()
       .describe(
-        `look: id (yours, not shown to the model) to question; up to ${JUDGE_LIMITS.lookQuestions}, all asked of every frame`,
+        [
+          `look: id (yours, not shown to the model) to question; up to ${JUDGE_LIMITS.lookQuestions}, all asked of every frame.`,
+          'HOW LOOK WORKS. A fast judgment model (preview) answers your questions about frames sampled from the media. Each sampled frame is its own request: the judgment model sees that one picture, named `frame`, and with with_previous also the frame sampled just before it, named `previous`, plus any state you give: text or JSON entries by name, the same on every frame (the script, what a term means). Every question is answered on every frame, independently and in parallel (about 0.15 s a frame), as typed data you then combine in your own code.',
+          'Choose the type by the answer you need. noul: yes or no, answered as noul, the probability of yes from 0 to 1. choice: one of options you name, answered as choice plus probabilities and confidence. score: a degree on levels you order, answered as score (0 is the first level; it can land between levels) plus confidence. box: where one thing is, answered as box {x, y, w, h} in fractions of the picture plus confidence.',
+          'Write each question about the picture as it looks. Name the picture in backticks ("in `frame`"), ask about one thing, word it so yes means the thing is there, and describe it as it appears: "Does `frame` show a human being, even if only their face fills the picture?", "Is one large word laid over `frame`, much bigger than any other text?". To compare, name both pictures and the thing that differs: "Is there a button in `frame` that is not in `previous`?". To locate, name the one thing so only it fits ("the \'Get started for free\' button under the headline in `frame`") and, in the same call, a noul asking whether it is there; use the box on frames where that noul is high. Give a choice a none option for frames where nothing fits, and each score level a concrete situation.',
+          'Read the answers this way: a noul of 0.5 or more reads as yes, and you can set your own cut-off; confidence tells you how far to trust a choice, a score or a box, and a loose box shows as low confidence. Work in passes: every_seconds 1 over the whole media, then at_seconds around the times where answers change. media.get scenes give when the picture cuts; look tells you what is on it.',
+          `The result gives each question's spans (when a noul reads yes, which choice holds when); every frame's answers stay with the media (media.get include ['look'], the last 10 runs). Up to ${JUDGE_LIMITS.frames} frames and ${JUDGE_LIMITS.lookQuestions} questions a call. To find the moments that match a description, media.seek takes it in plain words and returns where it holds. For one judgment about text, a still or a single frame, judge.ask answers at once. Full guide to writing questions: https://docs.typesafe.ai/primitives and https://docs.typesafe.ai/images.`,
+        ].join(' '),
       ),
     state: z
       .record(JudgeName, JudgeText)
@@ -1125,12 +1138,30 @@ export const MediaAnalyzeInput = z
       .min(20)
       .max(400)
       .optional()
-      .describe('notes: beats per minute, to give each note in beats too'),
+      .describe(
+        'Beats per minute. notes: to give each note in beats too. onsets: an even grid of beat_division points a beat',
+      ),
     first_bar_seconds: z
       .number()
       .min(0)
       .optional()
-      .describe('notes, with tempo: where beat 0 is, in seconds. Default 0'),
+      .describe('notes, onsets, with tempo: where beat 0 is, in seconds. Default 0'),
+    beat_seconds: z
+      .array(z.number().min(0))
+      .min(2)
+      .max(HEARING_LIMITS.beatSeconds)
+      .optional()
+      .describe(
+        'onsets, in place of tempo: beat times in order (beats gives them), the grid splitting each two evenly into beat_division points',
+      ),
+    beat_division: z
+      .int()
+      .min(1)
+      .max(64)
+      .optional()
+      .describe(
+        'onsets: grid points a beat (1 beats, 2 eighths and 4 sixteenths of a quarter-note beat, 3 triplets), with tempo or beat_seconds; each onset then gives its nearest grid point and how far off it is',
+      ),
     threshold: z
       .number()
       .min(0)
@@ -1801,6 +1832,8 @@ export const MediaAnalyzeResult = z.object({
   notes: NotesAnalysis.optional(),
   key: KeyAnalysis.optional(),
   spectrum: SpectrumAnalysis.optional(),
+  stereo: StereoAnalysis.optional(),
+  dynamics: DynamicsAnalysis.optional(),
   sounds: SoundsAnalysis.partial({ spans: true, peaks: true })
     .optional()
     .describe('sounds: spans, peaks and scores, each left out when include leaves it out'),

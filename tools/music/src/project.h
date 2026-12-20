@@ -59,7 +59,7 @@ inline Spec object (std::string k, std::vector<Spec> f) { return { std::move (k)
 inline Spec list (std::string k, std::vector<Spec> f, int lo, int hi) { Spec s { std::move (k), Kind::list, 0, 0, {}, std::move (f) }; s.minItems = lo; s.maxItems = hi; return s; }
 inline Spec optional (Spec s) { s.optional = true; return s; }
 
-enum class DeviceKind { sampler, synth, named, kit, eq, filter, compressor, limiter, reverb, delay, chorus, saturation, gain };
+enum class DeviceKind { sampler, synth, named, kit, eq, filter, compressor, limiter, reverb, delay, chorus, saturation, gain, transient, width, convolution };
 
 struct DeviceDef
 {
@@ -76,7 +76,8 @@ inline const std::vector<Spec>& envelopeFields()
 
 /** The devices the engine has. Named instruments and kits are added from the content folder. */
 inline std::map<std::string, DeviceDef> deviceDefs (const std::vector<std::string>& named, const std::vector<std::string>& kits,
-                                                     const std::vector<std::string>& synthPresets)
+                                                     const std::vector<std::string>& synthPresets,
+                                                     const std::vector<std::string>& impulses = {})
 {
     std::map<std::string, DeviceDef> d;
     const auto filterType = choice ("type", { "lowpass", "highpass", "bandpass" });
@@ -105,7 +106,13 @@ inline std::map<std::string, DeviceDef> deviceDefs (const std::vector<std::strin
                                                    num ("hz", 10, 24000), num ("gain_db", -48, 48), num ("q", 0.05, 40), slope }, 1, 32) } };
     d["filter"] = { DeviceKind::filter, { filterType, num ("cutoff_hz", 10, 24000), num ("resonance", 0.1, 30), slope } };
     d["compressor"] = { DeviceKind::compressor, { num ("threshold_db", -96, 0), num ("ratio", 1, 100), num ("attack_ms", 0, 2000),
-                                                  num ("release_ms", 0, 10000), num ("makeup_db", -48, 48) } };
+                                                  num ("release_ms", 0, 10000), num ("makeup_db", -48, 48), num ("knee_db", 0, 48),
+                                                  num ("mix", 0, 1), choice ("detector", { "peak", "rms" }), num ("rms_ms", 0.1, 1000),
+                                                  optional (num ("key_highpass_hz", 10, 2000)) } };
+    d["transient"] = { DeviceKind::transient, { num ("attack", -1, 2), num ("sustain", -1, 2) } };
+    d["width"] = { DeviceKind::width, { num ("width", 0, 4), optional (num ("mono_below_hz", 10, 1000)) } };
+    d["convolution"] = { DeviceKind::convolution, { choice ("ir", impulses), num ("predelay_ms", 0, 500, false),
+                                                    num ("wet", 0, 4), num ("dry", 0, 4) } };
     d["limiter"] = { DeviceKind::limiter, { num ("ceiling_dbtp", -60, 0), num ("release_ms", 0.01, 10000) } };
     d["reverb"] = { DeviceKind::reverb, { num ("size", 0, 1), num ("decay_seconds", 0.05, 60), num ("damping", 0, 1), num ("wet", 0, 4), num ("dry", 0, 4) } };
     d["delay"] = { DeviceKind::delay, { num ("time_ms", 0.1, DelayFx::maxSeconds * 1000), num ("feedback", 0, 0.99), num ("wet", 0, 1) } };
@@ -143,6 +150,8 @@ struct Device
 struct Send
 {
     std::string id, to, path;
+    /** A send to a compressor's key: the device, and the track it is on ("" on the master). */
+    std::string keyDevice, keyTrack;
     double level_db = 0;
     bool before_gain = false;
     Param level;
@@ -325,8 +334,17 @@ struct Reader
 
     Note note (const juce::var& v, const std::string& path)
     {
-        onlyKeys (v, path, { "start", "length", "pitch", "velocity" });
+        onlyKeys (v, path, { "start", "length", "pitch", "velocity", "glide" });
         Note n;
+        if (v.hasProperty ("glide"))
+        {
+            const auto& g = v["glide"];
+            const auto gp = path + ".glide";
+            onlyKeys (g, gp, { "pitch", "start", "length" });
+            n.glideTo = number (g, "pitch", gp, 0, 127);
+            n.glideStart = number (g, "start", gp, 0, 1e7);
+            n.glideLength = number (g, "length", gp, 0, 1e7);
+        }
         n.start = number (v, "start", path, 0, 1e7);
         n.length = number (v, "length", path, 1e-6, 1e7);
         n.pitch = number (v, "pitch", path, 0, 127);

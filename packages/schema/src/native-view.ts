@@ -15,8 +15,15 @@ export const NATIVE_VIEWS = {
    * flat keys (the loop's start_beats and end_beats, a tap's score_at_beats, and so on).
    */
   record: 2,
-  /** score.play: a score playing live in a loop, following the feed in the result. */
-  live_studio: 1,
+  /**
+   * score.play: a score playing live in a loop, following the feed in the result. 2: an
+   * instrument's zones.json lists several takes of a band (seq, rand) and release zones
+   * (trigger "release", rt_decay), each note's take chosen as cf-live's Sampler::plan does; a
+   * project's note may carry a glide {pitch, start, length}. 3: the effect devices transient,
+   * width and convolution (its recorded space served under the live link as ir_<name>), the compressor's knee_db, mix,
+   * detector, rms_ms and key_highpass_hz, and sends keyed to a compressor (to_device_id).
+   */
+  live_studio: 3,
 } as const;
 export type NativeViewComponent = keyof typeof NATIVE_VIEWS;
 

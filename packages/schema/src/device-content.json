@@ -1,5 +1,5 @@
 {
-  "about": "The named instruments and drum kits of the music engine. tools/music/content/build_content.py renders them at image build into /usr/share/cuttingfloor/music (one folder each: zones.json and FLAC files), and fails the build if a listed kit pitch comes out silent. packages/schema/src/device-catalog.ts reads this file for the device catalog; peak_db is the level each one's loudest note is recorded at. Sources: MuseScore General SF2 0.2.1 (MIT; its piano Public Domain, its strings and drumline samples CC0), via Debian trixie's musescore-general-soundfont-lossless 0.2.1-1, rendered by FluidSynth; kit_909 is synthesised by the build script itself; kit_lofi is kit_acoustic through the script's lo-fi chain; pluck and sub_bass are presets of the engine's own synth. Instruments and kits with an sfz source are recorded multisamples read from the SFZ libraries in sfz_libraries (each pinned by the Dockerfile at a release's SHA-256 or a commit): their key ranges, velocity layers, tuning and levels come from the library played with its controllers at their defaults, first round robin only; each library's licence and credit is listed with it and its licence text ships in the image's music/licences folder.",
+  "about": "The named instruments and drum kits of the music engine. tools/music/content/build_content.py renders them at image build into /usr/share/cuttingfloor/music (one folder each: zones.json and FLAC files), and fails the build if a listed kit pitch comes out silent. packages/schema/src/device-catalog.ts reads this file for the device catalog; peak_db is the level each one's loudest note is recorded at. Sources: MuseScore General SF2 0.2.1 (MIT; its piano Public Domain, its strings and drumline samples CC0), via Debian trixie's musescore-general-soundfont-lossless 0.2.1-1, rendered by FluidSynth; kit_909, kit_808_analogue and bass_808 are synthesised by the build script itself; kit_lofi is the SoundFont's standard kit through the script's lo-fi chain; pluck and sub_bass are presets of the engine's own synth. Instruments and kits with an sfz source are recorded multisamples read from the SFZ libraries in sfz_libraries (each pinned by the Dockerfile at a release's SHA-256 or a commit): their key ranges, velocity layers, tuning and levels come from the library played with its controllers at their defaults, every round robin and random alternate kept as a take (alternate_layers: a drum with no recorded takes also takes that many velocity layers either side); layers mixes several programs of a library into one ensemble; a sustained one's held notes loop; retune measures every recorded note's pitch and tunes it (retune_from: by another program's notes on the same key), and key_offset moves a library whose note names are an octave off; borrow reads a kit's missing drums from another library at its level; level_with keeps a name at another's level (ghost notes beside plucks, room mics beside close mics); same_as makes a name a link to another's content (the plain names pointed at the recorded instruments); each library's licence and credit is listed with it and its licence text ships in the image's music/licences folder.",
   "sample_rate": 48000,
   "peak_db": -12,
   "soundfont": {
@@ -11,17 +11,8 @@
   },
   "instruments": {
     "grand_piano": {
-      "description": "Acoustic grand piano (Splendid Grand, public domain)",
-      "source": {
-        "bank": 0,
-        "program": 0
-      },
-      "low": 21,
-      "high": 108,
-      "step": 3,
-      "velocities": [40, 80, 120],
-      "sustain": false,
-      "max_seconds": 9,
+      "description": "Grand piano, recorded: concert_grand's Yamaha C5 at 16 velocity layers (Salamander Grand Piano by Alexander Holm, CC BY 3.0)",
+      "same_as": "concert_grand",
       "attack_ms": 0,
       "release_ms": 250
     },
@@ -56,34 +47,16 @@
       "release_ms": 40
     },
     "acoustic_bass": {
-      "description": "Upright acoustic bass",
-      "source": {
-        "bank": 0,
-        "program": 32
-      },
-      "low": 28,
-      "high": 67,
-      "step": 3,
-      "velocities": [50, 100],
-      "sustain": false,
-      "max_seconds": 5,
+      "description": "Upright double bass played pizzicato, recorded: upright_bass's 1958 Otto Rubner at 4 velocity layers with 4 takes each (Karoryfer Meatbass, CC0)",
+      "same_as": "upright_bass",
       "attack_ms": 0,
-      "release_ms": 120
+      "release_ms": 150
     },
     "electric_bass": {
-      "description": "Electric bass, played with the fingers",
-      "source": {
-        "bank": 0,
-        "program": 33
-      },
-      "low": 28,
-      "high": 67,
-      "step": 3,
-      "velocities": [50, 100],
-      "sustain": false,
-      "max_seconds": 6,
+      "description": "Electric bass played with the fingers, recorded: hollowbody_bass's 5-string, every note from low B at 4 velocity layers with 4 takes each and finger-off release noise (Karoryfer Black And Blue Basses, CC0)",
+      "same_as": "hollowbody_bass",
       "attack_ms": 0,
-      "release_ms": 100
+      "release_ms": 120
     },
     "synth_bass": {
       "description": "Analogue-style synth bass",
@@ -129,17 +102,34 @@
       "release_ms": 80
     },
     "strings": {
-      "description": "String ensemble (VSCO 2 samples, CC0)",
-      "source": {
-        "bank": 0,
-        "program": 48
+      "description": "String section, recorded: violin, viola and cello sections and a double bass bowing together with vibrato, each where it plays, at 2 to 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "layers": [
+          {
+            "file": "ViolinEnsSusVib.sfz",
+            "pan": -55
+          },
+          {
+            "file": "ViolaEnsSusVib.sfz",
+            "pan": -29
+          },
+          {
+            "file": "CelloEnsSusVib.sfz",
+            "pan": 41
+          },
+          {
+            "file": "ContrabassSusVB.sfz",
+            "pan": 57,
+            "volume": 2.9
+          }
+        ],
+        "retune": true
       },
-      "low": 28,
-      "high": 96,
-      "step": 3,
-      "velocities": [60, 110],
+      "low": 24,
+      "high": 86,
       "sustain": true,
-      "max_seconds": 6,
+      "max_seconds": 5,
       "attack_ms": 0,
       "release_ms": 400
     },
@@ -159,30 +149,45 @@
       "release_ms": 900
     },
     "brass": {
-      "description": "Brass section",
-      "source": {
-        "bank": 0,
-        "program": 61
+      "description": "Brass section, recorded: trumpet, French horn, tenor trombone and tuba holding the note together, each where it plays, at up to 6 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "layers": [
+          {
+            "file": "TrumpetSus.sfz",
+            "pan": -3
+          },
+          {
+            "file": "FHornSus.sfz",
+            "pan": -22
+          },
+          {
+            "file": "TromboneSus.sfz",
+            "pan": 27
+          },
+          {
+            "file": "TubaSus.sfz",
+            "pan": 45
+          }
+        ],
+        "retune": true
       },
-      "low": 34,
+      "low": 29,
       "high": 84,
-      "step": 3,
-      "velocities": [60, 110],
       "sustain": true,
       "max_seconds": 5,
       "attack_ms": 0,
       "release_ms": 150
     },
     "flute": {
-      "description": "Concert flute",
-      "source": {
-        "bank": 0,
-        "program": 73
+      "description": "Concert flute with vibrato, recorded, at 1 to 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "file": "FluteSusVib.sfz",
+        "retune": true
       },
-      "low": 59,
-      "high": 98,
-      "step": 3,
-      "velocities": [60, 110],
+      "low": 60,
+      "high": 96,
       "sustain": true,
       "max_seconds": 5,
       "attack_ms": 0,
@@ -386,17 +391,273 @@
       "max_seconds": 6,
       "attack_ms": 0,
       "release_ms": 150
+    },
+    "hollowbody_bass": {
+      "description": "Electric bass played with the fingers, recorded: a 5-string hollowbody, every note from low B at 4 velocity layers with 4 takes each and finger-off release noise (Karoryfer Black And Blue Basses, CC0)",
+      "sfz": {
+        "library": "black-and-blue-basses",
+        "file": "Programs/05-darkblack_pluck.sfz",
+        "key_offset": -12,
+        "open_filter": true,
+        "retune": true,
+        "cc": {
+          "107": 127
+        }
+      },
+      "low": 23,
+      "high": 64,
+      "sustain": false,
+      "max_seconds": 6,
+      "attack_ms": 0,
+      "release_ms": 120
+    },
+    "hollowbody_bass_ghost": {
+      "description": "Ghost notes on the fingered hollowbody bass, recorded: the string muted by the fretting hand, a short pitched thump, every note from low B at 2 velocity layers with 4 takes each at the plucks' level, to play beside hollowbody_bass (Karoryfer Black And Blue Basses, CC0)",
+      "sfz": {
+        "library": "black-and-blue-basses",
+        "file": "Programs/07-darkblack_ghost.sfz",
+        "key_offset": -12,
+        "open_filter": true,
+        "retune_from": "Programs/05-darkblack_pluck.sfz"
+      },
+      "level_with": "hollowbody_bass",
+      "low": 23,
+      "high": 64,
+      "sustain": false,
+      "max_seconds": 2,
+      "attack_ms": 0,
+      "release_ms": 60
+    },
+    "hollowbody_bass_staccato": {
+      "description": "Staccato on the fingered hollowbody bass, recorded: plucks damped soon after the attack, every note from low B with 4 takes each at the plucks' level, to play beside hollowbody_bass (Karoryfer Black And Blue Basses, CC0)",
+      "sfz": {
+        "library": "black-and-blue-basses",
+        "file": "Programs/09-darkblack_stac.sfz",
+        "key_offset": -12,
+        "open_filter": true,
+        "retune_from": "Programs/05-darkblack_pluck.sfz"
+      },
+      "level_with": "hollowbody_bass",
+      "low": 23,
+      "high": 64,
+      "sustain": false,
+      "max_seconds": 3,
+      "attack_ms": 0,
+      "release_ms": 60
+    },
+    "solidbody_bass": {
+      "description": "Electric bass played with a pick, recorded: a 5-string solidbody, every note at 2 velocity layers with 8 takes each, down to a detuned low E an octave under a 4-string's (Karoryfer Black And Blue Basses, CC0)",
+      "sfz": {
+        "library": "black-and-blue-basses",
+        "file": "Programs/03-babyblue_all.sfz",
+        "key_offset": -12,
+        "open_filter": true,
+        "retune": true
+      },
+      "low": 16,
+      "high": 63,
+      "sustain": false,
+      "max_seconds": 6,
+      "attack_ms": 0,
+      "release_ms": 120
+    },
+    "upright_bass": {
+      "description": "Upright double bass played pizzicato, recorded: a 1958 Otto Rubner at 4 velocity layers with 4 takes each, a sample every 3 semitones (Karoryfer Meatbass, CC0)",
+      "sfz": {
+        "library": "meatbass",
+        "file": "Programs/04_pizz.sfz",
+        "retune": true
+      },
+      "low": 21,
+      "high": 65,
+      "sustain": false,
+      "max_seconds": 6,
+      "attack_ms": 0,
+      "release_ms": 150
+    },
+    "bass_808": {
+      "description": "808 bass: the TR-808 bass drum circuit synthesised by the image build on every note, a sine boom that drops into tune within a tenth of a second and decays over seconds",
+      "synthesised": "808_bass",
+      "low": 23,
+      "high": 60,
+      "decay_seconds": 1.1,
+      "max_seconds": 6,
+      "attack_ms": 0,
+      "release_ms": 60
+    },
+    "violin_section": {
+      "description": "Violin section bowing with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "file": "ViolinEnsSusVib.sfz",
+        "retune": true
+      },
+      "low": 55,
+      "high": 86,
+      "sustain": true,
+      "max_seconds": 5,
+      "attack_ms": 0,
+      "release_ms": 400
+    },
+    "viola_section": {
+      "description": "Viola section bowing with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "file": "ViolaEnsSusVib.sfz",
+        "retune": true
+      },
+      "low": 48,
+      "high": 86,
+      "sustain": true,
+      "max_seconds": 5,
+      "attack_ms": 0,
+      "release_ms": 400
+    },
+    "cello_section": {
+      "description": "Cello section bowing with vibrato, recorded, at 2 to 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "file": "CelloEnsSusVib.sfz",
+        "retune": true
+      },
+      "low": 36,
+      "high": 77,
+      "sustain": true,
+      "max_seconds": 5,
+      "attack_ms": 0,
+      "release_ms": 400
+    },
+    "violin_solo": {
+      "description": "Solo violin bowing with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "file": "SViolinVib.sfz",
+        "retune": true
+      },
+      "low": 55,
+      "high": 96,
+      "sustain": true,
+      "max_seconds": 5,
+      "attack_ms": 0,
+      "release_ms": 300
+    },
+    "contrabass": {
+      "description": "Solo double bass bowing with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "file": "ContrabassSusVB.sfz",
+        "retune": true
+      },
+      "low": 24,
+      "high": 60,
+      "sustain": true,
+      "max_seconds": 5,
+      "attack_ms": 0,
+      "release_ms": 300
+    },
+    "trumpet": {
+      "description": "Trumpet holding the note, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "file": "TrumpetSus.sfz",
+        "retune": true
+      },
+      "low": 52,
+      "high": 84,
+      "sustain": true,
+      "max_seconds": 5,
+      "attack_ms": 0,
+      "release_ms": 150
+    },
+    "french_horn": {
+      "description": "French horn holding the note, recorded, at up to 4 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "file": "FHornSus.sfz",
+        "retune": true
+      },
+      "low": 33,
+      "high": 77,
+      "sustain": true,
+      "max_seconds": 5,
+      "attack_ms": 0,
+      "release_ms": 200
+    },
+    "trombone": {
+      "description": "Tenor trombone holding the note, recorded, at 2 to 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "file": "TromboneSus.sfz",
+        "retune": true
+      },
+      "low": 34,
+      "high": 65,
+      "sustain": true,
+      "max_seconds": 5,
+      "attack_ms": 0,
+      "release_ms": 150
+    },
+    "tuba": {
+      "description": "Tuba holding the note, recorded, at up to 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "file": "TubaSus.sfz",
+        "retune": true
+      },
+      "low": 29,
+      "high": 62,
+      "sustain": true,
+      "max_seconds": 5,
+      "attack_ms": 0,
+      "release_ms": 150
+    },
+    "oboe": {
+      "description": "Oboe with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "file": "OboeSusVib.sfz",
+        "retune": true
+      },
+      "low": 58,
+      "high": 89,
+      "sustain": true,
+      "max_seconds": 5,
+      "attack_ms": 0,
+      "release_ms": 120
+    },
+    "clarinet": {
+      "description": "Clarinet holding the note, recorded, at 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "file": "ClarinetSus.sfz",
+        "retune": true
+      },
+      "low": 50,
+      "high": 90,
+      "sustain": true,
+      "max_seconds": 5,
+      "attack_ms": 0,
+      "release_ms": 120
+    },
+    "bassoon": {
+      "description": "Bassoon holding the note, recorded, at 1 to 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "sfz": {
+        "library": "vsco-2-ce",
+        "file": "BassoonSus.sfz",
+        "retune": true
+      },
+      "low": 34,
+      "high": 75,
+      "sustain": true,
+      "max_seconds": 5,
+      "attack_ms": 0,
+      "release_ms": 120
     }
   },
   "kits": {
     "kit_acoustic": {
-      "description": "Acoustic drum kit (MuseScore General standard kit)",
-      "source": {
-        "bank": 128,
-        "program": 0
-      },
-      "velocities": [40, 80, 120],
-      "max_seconds": 5,
+      "description": "Acoustic drum kit, recorded: kit_modern's Yamaha Recording Custom, close and overhead mics, up to 5 velocity layers with 10 takes each (Naked Drums by Wilkinson Audio, CC BY 4.0), its hand percussion from kit_studio (Virtuosity Drums, CC0)",
+      "same_as": "kit_modern",
       "pitches": [
         35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57,
         58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80,
@@ -424,8 +685,12 @@
       "pitches": [35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 57, 59]
     },
     "kit_lofi": {
-      "description": "Lo-fi kit: the acoustic kit at 26 kHz and 12 bits through tape-style saturation and a 9 kHz low-pass",
-      "derived_from": "kit_acoustic",
+      "description": "Lo-fi kit: the MuseScore General standard kit at 26 kHz and 12 bits through tape-style saturation and a 9 kHz low-pass",
+      "source": {
+        "bank": 128,
+        "program": 0
+      },
+      "lofi": true,
       "velocities": [40, 80, 120],
       "max_seconds": 5,
       "pitches": [
@@ -441,9 +706,129 @@
         "file": "Programs/01-basic-kit.sfz"
       },
       "max_seconds": 5,
+      "alternate_layers": 1,
       "pitches": [
         35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 53, 54, 55, 56, 57, 58,
         59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81
+      ]
+    },
+    "kit_vintage": {
+      "description": "Recorded vintage drum kit, dry and tight: a 1970s-style kick, snare, three deadened toms and hi-hat at up to 6 velocity layers with 3 to 4 takes each (Karoryfer Gogodze Phu Vol II, CC0); cymbals and percussion are kit_studio's (Virtuosity Drums, CC0)",
+      "sfz": {
+        "library": "gogodze-phu-vol-ii",
+        "file": "Programs/Kit.sfz"
+      },
+      "keys": {
+        "35": 36,
+        "43": 41,
+        "45": 43,
+        "47": 43,
+        "48": 45,
+        "50": 45,
+        "46": {
+          "key": 46,
+          "cc": {
+            "4": 127
+          }
+        }
+      },
+      "borrow": [
+        {
+          "sfz": {
+            "library": "virtuosity-drums",
+            "file": "Programs/01-basic-kit.sfz"
+          },
+          "alternate_layers": 1,
+          "level_by": 38,
+          "pitches": [
+            39, 49, 51, 53, 54, 55, 56, 57, 58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71,
+            72, 73, 74, 75, 76, 77, 78, 79, 80, 81
+          ]
+        }
+      ],
+      "max_seconds": 5,
+      "pitches": [
+        35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 53, 54, 55, 56, 57, 58,
+        59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80, 81
+      ]
+    },
+    "kit_modern": {
+      "description": "Recorded modern drum kit, close and overhead mics: a Yamaha Recording Custom with five toms, Ayotte and Pearl snares and Sabian and Zildjian cymbals, up to 5 velocity layers with 10 takes each (Naked Drums by Wilkinson Audio, CC BY 4.0); its hand percussion from kit_studio (Virtuosity Drums, CC0). Its room mics are kit_modern_room: the same notes on both blend the room in",
+      "sfz": {
+        "library": "naked-drums",
+        "file": "Wilkinson Audio/Naked Drums/Stereo/Naked Drums.sfz",
+        "cc": {
+          "43": 0,
+          "44": 0,
+          "45": 0,
+          "46": 0
+        }
+      },
+      "keys": {
+        "35": 36,
+        "46": 49,
+        "49": 55,
+        "50": 48,
+        "52": 50,
+        "55": 54,
+        "59": 51
+      },
+      "borrow": [
+        {
+          "sfz": {
+            "library": "virtuosity-drums",
+            "file": "Programs/01-basic-kit.sfz"
+          },
+          "alternate_layers": 1,
+          "level_by": 38,
+          "pitches": [
+            39, 54, 56, 58, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77,
+            78, 79, 80, 81
+          ]
+        }
+      ],
+      "max_seconds": 5,
+      "pitches": [
+        35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 54, 55, 56, 57,
+        58, 59, 60, 61, 62, 63, 64, 65, 66, 67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77, 78, 79, 80,
+        81
+      ]
+    },
+    "kit_modern_room": {
+      "description": "The room mics of kit_modern alone (close-room and far-room pairs), at kit_modern's own level: play the same notes on both (an aliased region on a second part) and set this part's gain to blend the room in; the takes match note for note",
+      "sfz": {
+        "library": "naked-drums",
+        "file": "Wilkinson Audio/Naked Drums/Stereo/Naked Drums.sfz",
+        "cc": {
+          "41": 0,
+          "42": 0,
+          "45": 0,
+          "46": 0
+        }
+      },
+      "level_with": "kit_modern",
+      "keys": {
+        "35": 36,
+        "46": 49,
+        "49": 55,
+        "50": 48,
+        "52": 50,
+        "55": 54,
+        "59": 51
+      },
+      "max_seconds": 5,
+      "pitches": [
+        35, 36, 37, 38, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 51, 52, 53, 55, 57, 59
+      ]
+    },
+    "kit_808_analogue": {
+      "description": "TR-808 kit synthesised by the image build after the 808's own circuits: bridged-T bass drum (35 with the long decay), snare, toms, congas, rim shot and claves, sawtooth-enveloped clap, and six square oscillators through band-passes for hi-hats, cymbal and cowbell; an accent layer at the top velocities, and the noisy sounds differ on every hit",
+      "synthesised": "808",
+      "velocities": [100, 127],
+      "takes": 4,
+      "max_seconds": 6,
+      "pitches": [
+        35, 36, 37, 38, 39, 40, 41, 42, 43, 44, 45, 46, 47, 48, 49, 50, 56, 57, 62, 63, 64, 70, 75
       ]
     }
   },
@@ -539,6 +924,41 @@
       "by": "Versilian Studios and Karoryfer Samples",
       "source": "https://github.com/sfzinstruments/virtuosity_drums",
       "licence": "CC0 1.0"
+    },
+    "black-and-blue-basses": {
+      "dir": "/src/sfz/black-and-blue-basses",
+      "name": "Black And Blue Basses 1.002",
+      "by": "Karoryfer Samples",
+      "source": "https://github.com/sfzinstruments/karoryfer.black-and-blue-basses",
+      "licence": "CC0 1.0"
+    },
+    "meatbass": {
+      "dir": "/src/sfz/meatbass",
+      "name": "Meatbass 1.001",
+      "by": "Karoryfer Samples; played and mapped by Drogomir Smolken, recorded by Ludwik Zamenhof",
+      "source": "https://github.com/sfzinstruments/karoryfer.meatbass",
+      "licence": "CC0 1.0"
+    },
+    "gogodze-phu-vol-ii": {
+      "dir": "/src/sfz/gogodze-phu-vol-ii",
+      "name": "Gogodze Phu Vol II 1.001",
+      "by": "Karoryfer Samples",
+      "source": "https://github.com/sfzinstruments/karoryfer.gogodze-phu-vol-ii",
+      "licence": "CC0 1.0"
+    },
+    "vsco-2-ce": {
+      "dir": "/src/sfz/vsco-2-ce",
+      "name": "VSCO 2 Community Edition 1.1.0 (SFZ)",
+      "by": "Versilian Studios (Sam Gossner) and Ivy Audio (Simon Dalzell)",
+      "source": "https://github.com/sgossner/VSCO-2-CE",
+      "licence": "CC0 1.0"
+    },
+    "naked-drums": {
+      "dir": "/src/sfz/naked-drums",
+      "name": "Naked Drums (SFZ by kinwie)",
+      "by": "Wilkinson Audio",
+      "source": "https://github.com/sfzinstruments/WilkinsonAudio.NakedDrums",
+      "licence": "CC BY 4.0"
     }
   }
 }

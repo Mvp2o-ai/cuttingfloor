@@ -67,7 +67,7 @@ inline Spec object (std::string k, std::vector<Spec> f) { return { std::move (k)
 inline Spec list (std::string k, std::vector<Spec> f, int lo, int hi) { Spec s { std::move (k), Kind::list, 0, 0, {}, std::move (f) }; s.minItems = lo; s.maxItems = hi; return s; }
 inline Spec optional (Spec s) { s.optional = true; return s; }
 
-enum class DeviceKind { sampler, synth, named, kit, eq, filter, compressor, limiter, reverb, delay, chorus, saturation, gain };
+enum class DeviceKind { sampler, synth, named, kit, eq, filter, compressor, limiter, reverb, delay, chorus, saturation, gain, transient, width, convolution };
 
 struct DeviceDef
 {
@@ -113,7 +113,15 @@ inline std::map<std::string, DeviceDef> deviceDefs (const std::vector<std::strin
                                                    num ("hz", 10, 24000), num ("gain_db", -48, 48), num ("q", 0.05, 40), slope }, 1, 32) } };
     d["filter"] = { DeviceKind::filter, { filterType, num ("cutoff_hz", 10, 24000), num ("resonance", 0.1, 30), slope } };
     d["compressor"] = { DeviceKind::compressor, { num ("threshold_db", -96, 0), num ("ratio", 1, 100), num ("attack_ms", 0, 2000),
-                                                  num ("release_ms", 0, 10000), num ("makeup_db", -48, 48) } };
+                                                  num ("release_ms", 0, 10000), num ("makeup_db", -48, 48), num ("knee_db", 0, 48),
+                                                  num ("mix", 0, 1), choice ("detector", { "peak", "rms" }), num ("rms_ms", 0.1, 1000),
+                                                  optional (num ("key_highpass_hz", 10, 2000)) } };
+    d["transient"] = { DeviceKind::transient, { num ("attack", -1, 2), num ("sustain", -1, 2) } };
+    d["width"] = { DeviceKind::width, { num ("width", 0, 4), optional (num ("mono_below_hz", 10, 1000)) } };
+    // The impulse response is checked against the content when it is loaded (it is an
+    // instrument-like asset, ir_<name>, the host supplies).
+    d["convolution"] = { DeviceKind::convolution, { text ("ir"), num ("predelay_ms", 0, 500, false),
+                                                    num ("wet", 0, 4), num ("dry", 0, 4) } };
     d["limiter"] = { DeviceKind::limiter, { num ("ceiling_dbtp", -60, 0), num ("release_ms", 0.01, 10000) } };
     d["reverb"] = { DeviceKind::reverb, { num ("size", 0, 1), num ("decay_seconds", 0.05, 60), num ("damping", 0, 1), num ("wet", 0, 4), num ("dry", 0, 4) } };
     d["delay"] = { DeviceKind::delay, { num ("time_ms", 0.1, cf::DelayFx::maxSeconds * 1000), num ("feedback", 0, 0.99), num ("wet", 0, 1) } };
@@ -151,6 +159,8 @@ struct Device
 struct Send
 {
     std::string id, to, path;
+    /** A send to a compressor's key: the device, and the track it is on ("" on the master). */
+    std::string keyDevice, keyTrack;
     double level_db = 0;
     bool before_gain = false;
     Param level;
@@ -366,8 +376,17 @@ struct Reader
 
     Note note (const json::Value& v, const std::string& path)
     {
-        onlyKeys (v, path, { "start", "length", "pitch", "velocity" });
+        onlyKeys (v, path, { "start", "length", "pitch", "velocity", "glide" });
         Note n;
+        if (v.has ("glide"))
+        {
+            const auto& g = v["glide"];
+            const auto gp = path + ".glide";
+            onlyKeys (g, gp, { "pitch", "start", "length" });
+            n.glideTo = number (g, "pitch", gp, 0, 127);
+            n.glideStart = number (g, "start", gp, 0, 1e7);
+            n.glideLength = number (g, "length", gp, 0, 1e7);
+        }
         // Live: a note sounding into the loop from before its start (negative start) belongs to
         // the pass before, whose wrap carries it; it is read and never started.
         n.start = number (v, "start", path, -1e7, 1e7);
@@ -566,7 +585,17 @@ struct Loader
             for (auto& s : t.sends)
             {
                 if (s.to == t.id) fail (s.path + ".to", "a track cannot send to itself");
-                if (track (s.to) == nullptr) fail (s.path + ".to", "no track " + s.to);
+                if (track (s.to) != nullptr) continue;
+                const Device* d = nullptr;
+                for (auto& other : project.tracks)
+                    for (auto& dv : other.devices)
+                        if (dv.id == s.to) { d = &dv; s.keyTrack = other.id; }
+                for (auto& dv : project.master)
+                    if (dv.id == s.to) { d = &dv; s.keyTrack.clear(); }
+                if (d == nullptr) fail (s.path + ".to", "no track or device " + s.to);
+                if (d->def->kind != DeviceKind::compressor) fail (s.path + ".to", d->name + " " + s.to + " has no key input (a compressor has)");
+                if (s.keyTrack == t.id) fail (s.path + ".to", "a track cannot key a compressor of its own");
+                s.keyDevice = s.to;
             }
             bool instrument = false;
             for (auto& d : t.devices) instrument = instrument || (d.def->instrument() && d.enabled);
@@ -581,7 +610,11 @@ struct Loader
             if (s == 1) fail (t.path, "routing loops back: " + chain);
             s = 1;
             if (t.output != "master") visit (*track (t.output), chain + " -> " + t.output);
-            for (auto& send : t.sends) visit (*track (send.to), chain + " -> " + send.to);
+            for (auto& send : t.sends)
+            {
+                const auto& to = send.keyDevice.empty() ? send.to : send.keyTrack;
+                if (! to.empty()) visit (*track (to), chain + " -> " + to);
+            }
             s = 2;
         };
         for (auto& t : project.tracks) visit (t, t.id);
@@ -589,8 +622,10 @@ struct Loader
         for (auto& t : project.tracks)
             for (auto& s : t.sends)
             {
-                if (! bus.count (s.to)) { const int b = (int) bus.size(); bus[s.to] = b; }
-                s.bus = bus[s.to];
+                const auto& to = s.keyDevice.empty() ? s.to : s.keyTrack;
+                if (to.empty()) continue;
+                if (! bus.count (to)) { const int b = (int) bus.size(); bus[to] = b; }
+                s.bus = bus[to];
             }
     }
 

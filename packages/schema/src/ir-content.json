@@ -1,0 +1,221 @@
+{
+  "about": "The recorded impulse responses the convolution device plays (its `ir` param). tools/music/content/build_irs.py makes them at image build into /usr/share/cuttingfloor/music (irs.json, and a folder ir_<name> each with zones.json and ir.flac): it reads each source file out of its Zenodo archive by HTTP range requests (or, for a source with a `dir`, from that folder of tools/music/content/irs, where files that need a sign-in to download are kept as published) and checks the file's SHA-256, makes a stereo pair as `stereo` says, low-passes it at `lowpass_hz` (a measurement's noise above its sweep), and trims the travel time before the first sound. The measurements have 45 to 60 dB of decay above their noise floor, so in each octave band, where the decay comes within 10 dB of the floor, the decay fitted above that point is carried on with band-limited noise down to 100 dB under the peak (seeded: the same every build). Stored at -1 dBFS peak as 24-bit FLAC, with the gain (zones.json gain_db) that gives the response unit energy, so wet 1 passes as much power as it takes in (for noise). decay_seconds is the result's T30 (Schroeder, -5 to -35 dB, doubled); the build fails if it moves more than 20% from this file. Every source is CC BY: the credits and changes are in licences/impulse-responses-ATTRIBUTION.txt, the licence texts beside it.",
+  "sample_rate": 48000,
+  "sources": {
+    "detmold": {
+      "title": "Open Database of Spatial Room Impulse Responses at Detmold University of Music",
+      "creators": "Sebastià V. Amengual Garí, Banu Sahin, Dusty Eddy, Malte Kob (Erich Thienhaus Institute, Detmold University of Music)",
+      "record": "https://zenodo.org/records/4116247",
+      "doi": "10.5281/zenodo.4116247",
+      "archive": "https://zenodo.org/api/records/4116247/files/DetmoldSRIR_v01.zip/content",
+      "archive_md5": "dce94799dbab211b72f537395b3b4e47",
+      "licence": "CC BY 4.0",
+      "licence_file": "CC-BY-4.0.txt",
+      "citation": "Amengual Garí, S. V.; Sahin, B.; Eddy, D.; Kob, M.: Open Database of Spatial Room Impulse Responses at Detmold University of Music, 149th Convention of the Audio Engineering Society, 2020"
+    },
+    "maida_vale": {
+      "title": "BBC Maida Vale Impulse Response Dataset",
+      "creators": "Gavin Kearney, Helena Daffern, Patrick Cairns, Anthony Hunt, Ben Lee, Jacob Cooper, Panos Tsagkarakis, Tomasz Rudzki, Daniel Johnston (University of York, with BBC R&D)",
+      "record": "https://zenodo.org/records/10020866",
+      "doi": "10.5281/zenodo.10020866",
+      "archive": "https://zenodo.org/api/records/10020866/files/MV5.zip/content",
+      "archive_md5": "b5cdc058b59c980d61df36649b3b54be",
+      "licence": "CC BY 3.0",
+      "licence_file": "CC-BY-3.0.txt",
+      "citation": "Kearney, G., Daffern, H., Cairns, P., Hunt, A., Lee, B., Cooper, J., Tsagkarakis, P., Rudzki, T. and Johnston, D.: Measuring the Acoustical Properties of the BBC Maida Vale Recording Studios for Virtual Reality, Acoustics 4(3), 783-799, 2022"
+    },
+    "church_ir": {
+      "title": "ChurchIR: A Dataset of Multichannel Church Impulse Responses for Spatial Audio Applications",
+      "creators": "Riccardo Giampiccolo, Sofia Parrinelli, Fabio Antonacci",
+      "record": "https://zenodo.org/records/14901751",
+      "doi": "10.5281/zenodo.14901751",
+      "archive": "https://zenodo.org/api/records/14901751/files/ChurchIR.zip/content",
+      "archive_md5": "cfbb325ca3e81b1ccf34f3ff0cc84b3b",
+      "licence": "CC BY 4.0",
+      "licence_file": "CC-BY-4.0.txt",
+      "citation": "Giampiccolo, R., Parrinelli, S., Antonacci, F.: ChurchIR: A Dataset of Multichannel Church Impulse Responses for Spatial Audio Applications, Zenodo, 2025, doi:10.5281/zenodo.14901751"
+    },
+    "recordinghopkins": {
+      "title": "Impulse Responses (Freesound pack 11031)",
+      "creators": "Greg Hopkins (recordinghopkins on Freesound)",
+      "record": "https://freesound.org/people/recordinghopkins/packs/11031/",
+      "dir": "recordinghopkins",
+      "licence": "CC BY 4.0",
+      "licence_file": "CC-BY-4.0.txt",
+      "citation": "\"<sound name>\" by recordinghopkins (Greg Hopkins), https://freesound.org/s/<id>/, CC BY 4.0"
+    }
+  },
+  "irs": {
+    "studio_live_room": {
+      "description": "Recording studio live room: BBC Maida Vale Studio 5, about 7 by 7 m, short and close",
+      "source": "maida_vale",
+      "files": [
+        {
+          "path": "MV5/AS1/AS1/TOA/MV5_AS1_Eigen_R_PA-02_S_PA-7B_N_3OA.wav",
+          "sha256": "3467f9b24982b78dacf050493d04c3f7166b4eedd8dd6e3c5ef3cc1eaf5bb950"
+        }
+      ],
+      "stereo": {
+        "kind": "ambisonic_cardioids",
+        "half_angle_deg": 50,
+        "note": "third-order ambisonics (ACN, SN3D) from an Eigenmike at receiver PA-02, Genelec 8030 at PA-7B facing north; decoded to a pair of virtual cardioids 50 degrees either side of the direct sound's direction"
+      },
+      "decay_seconds": 0.5
+    },
+    "theatre": {
+      "description": "Theatre, about 300 seats: Detmold Sommertheater, from the stalls",
+      "source": "detmold",
+      "files": [
+        {
+          "path": "SetA_SingleSources/Data/SommerTheater/OpenArray/C1S1R3.wav",
+          "sha256": "d26cdd184f697525e0609e64f4ed281a14b0cb78907decccd598e9fb8683385a"
+        }
+      ],
+      "stereo": {
+        "kind": "channels",
+        "channels": [3, 2],
+        "note": "the left and right omni capsules (10 cm apart) of the open array at R3, source S1 on stage"
+      },
+      "decay_seconds": 1.0
+    },
+    "chamber_hall": {
+      "description": "Chamber music hall, about 100 seats: Detmold Brahmssaal, row 3",
+      "source": "detmold",
+      "files": [
+        {
+          "path": "SetA_SingleSources/Data/Brahmssaal/OpenArray/C1S1R3.wav",
+          "sha256": "9f2c2b175f10f82903da1e341b12913a7976b111856157b1bbff90cb951bddb2"
+        }
+      ],
+      "stereo": {
+        "kind": "channels",
+        "channels": [3, 2],
+        "note": "the left and right omni capsules (10 cm apart) of the open array at R3, source S1 on stage"
+      },
+      "decay_seconds": 1.3
+    },
+    "concert_hall": {
+      "description": "Concert hall, about 600 seats: Detmold Konzerthaus, seat 163, its own acoustics",
+      "source": "detmold",
+      "files": [
+        {
+          "path": "SetA_SingleSources/Data/KonzertHaus/OpenArray/C1S1R2_RevC1.wav",
+          "sha256": "3d1731d790e11cb24ac25f9978053e9d2a61840dfbbc33ccec31990b04c83c60"
+        }
+      ],
+      "stereo": {
+        "kind": "channels",
+        "channels": [3, 2],
+        "note": "the left and right omni capsules (10 cm apart) of the open array at seat 163 (R2), source S1 on stage, the room enhancement system off"
+      },
+      "decay_seconds": 1.6
+    },
+    "concert_hall_long": {
+      "description": "The same concert hall with its room enhancement system at its choir and orchestra setting: a large, long hall",
+      "source": "detmold",
+      "files": [
+        {
+          "path": "SetA_SingleSources/Data/KonzertHaus/OpenArray/ArtificialReverb/C1S1R2_RevC5.wav",
+          "sha256": "229619c6b2162a2a9ab1baee391dd9748a055985f883b635c1e20db3f2e6b221"
+        }
+      ],
+      "stereo": {
+        "kind": "channels",
+        "channels": [3, 2],
+        "note": "the left and right omni capsules (10 cm apart) of the open array at seat 163 (R2), source S1 on stage, the room enhancement system at its choir and orchestra preset (RevC5)"
+      },
+      "decay_seconds": 2.3
+    },
+    "church": {
+      "description": "Church used as a concert venue: Santi Marcellino e Pietro, Cremona, from the stalls; long and dense",
+      "source": "church_ir",
+      "files": [
+        {
+          "path": "OMNI/SC_ML_OMNI_5.wav",
+          "sha256": "ccb04d2ef66bc34ea41c64273d571a68941c4e17460d811a43380c266a2738b8"
+        },
+        {
+          "path": "OMNI/SC_MR_OMNI_5.wav",
+          "sha256": "19620ce5e133f47b1375834713a145d0a90eaeab6b127255a97046345f2d467e"
+        }
+      ],
+      "stereo": {
+        "kind": "files",
+        "note": "two omnidirectional measurements, ML and MR at position 5, source SC: a widely spaced pair"
+      },
+      "decay_seconds": 4.1
+    },
+    "large_bright_plate": {
+      "description": "Plate reverb: a large German analog plate of the 1950s, brightened (the classic studio plate for vocals and snares)",
+      "source": "recordinghopkins",
+      "files": [
+        {
+          "path": "175310__recordinghopkins__large-bright-plate-02.wav",
+          "url": "https://freesound.org/s/175310/",
+          "sha256": "fe574832b6ed20af69a71909fd94ebe24555ff0def46ccf375aea61245e9d02b"
+        }
+      ],
+      "stereo": {
+        "kind": "channels",
+        "channels": [0, 1],
+        "note": "\"Large Bright Plate 02\" (damper setting 2 of 5); true stereo as recorded (two pickups, L/R correlation about 0); low-passed at 16 kHz, where the measurement is only noise (above its sweep)"
+      },
+      "lowpass_hz": 16000,
+      "decay_seconds": 2.4
+    },
+    "large_dark_plate": {
+      "description": "Plate reverb: the same large plate without the brightening, dark and warm",
+      "source": "recordinghopkins",
+      "files": [
+        {
+          "path": "175313__recordinghopkins__large-dark-plate-02.wav",
+          "url": "https://freesound.org/s/175313/",
+          "sha256": "b720392eafdffd1322badc2528b423593477a334374914359d64500ea04946bd"
+        }
+      ],
+      "stereo": {
+        "kind": "channels",
+        "channels": [0, 1],
+        "note": "\"Large Dark Plate 02\" (damper setting 2 of 5); true stereo as recorded (two pickups, L/R correlation about 0); low-passed at 16 kHz, where the measurement is only noise (above its sweep)"
+      },
+      "lowpass_hz": 16000,
+      "decay_seconds": 2.4
+    },
+    "small_plate": {
+      "description": "Plate reverb: a small American stainless steel plate, short and bright",
+      "source": "recordinghopkins",
+      "files": [
+        {
+          "path": "175306__recordinghopkins__small-plate-01.wav",
+          "url": "https://freesound.org/s/175306/",
+          "sha256": "b3b11b8d53a6078e0a9c9fd36c44b417ae4fc8097721cf38e58845f4736354d4"
+        }
+      ],
+      "stereo": {
+        "kind": "channels",
+        "channels": [0, 1],
+        "note": "\"Small Plate 01\" (damper setting 1 of 5); true stereo as recorded (two pickups, L/R correlation about 0); low-passed at 16 kHz, where the measurement is only noise (above its sweep)"
+      },
+      "lowpass_hz": 16000,
+      "decay_seconds": 0.5
+    },
+    "spring": {
+      "description": "Spring reverb: a Swiss analog spring unit, the boing of guitar amps and dub",
+      "source": "recordinghopkins",
+      "files": [
+        {
+          "path": "175301__recordinghopkins__bx-spring-01.wav",
+          "url": "https://freesound.org/s/175301/",
+          "sha256": "e430d75c2ad2d72d7064e0e70c35bd1ebc6b371be5b648a4b0d1b92a0b1476ec"
+        }
+      ],
+      "stereo": {
+        "kind": "channels",
+        "channels": [0, 1],
+        "note": "\"BX Spring 01\" (damper setting 1 of 5); true stereo as recorded (two pickups, L/R correlation about 0); low-passed at 16 kHz, where the measurement is only noise (above its sweep)"
+      },
+      "lowpass_hz": 16000,
+      "decay_seconds": 3.1
+    }
+  }
+}
