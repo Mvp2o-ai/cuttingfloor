@@ -983,11 +983,13 @@ def sfz_adjust(regions, src):
 
 
 def pitch_window(x):
-    """The part of a recorded note its pitch is measured on: from 80 ms (a fifth of a short note's sound) after it first comes
+    """The part of a recorded note its pitch is measured on: from 80 ms (a fifth of a short note's
+    sound) after its level (RMS over 20 ms, so a click at the start does not set it) first comes
     within 20 dB of its peak (past the attack, a player's scoop into the note) until it falls
     25 dB under its peak (a damped note's few sounding cycles, not the noise after), at most
     0.82 s."""
-    level = np.abs(x).max(axis=1)
+    win = int(0.02 * SR)
+    level = np.sqrt(np.convolve((x ** 2).mean(axis=1), np.ones(win) / win, mode="same"))
     peak = level.max()
     onset = int(np.argmax(level > peak * 0.1))
     loud = np.nonzero(level > peak * 10 ** (-25 / 20))[0]
