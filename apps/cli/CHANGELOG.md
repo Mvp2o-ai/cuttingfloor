@@ -1,5 +1,19 @@
 # cuttingfloor
 
+## 0.101.0
+
+### Minor Changes
+
+- 5231602: media.analyze measures what a mix needs to be compared with a reference track. stereo: left, right, mid and side levels, side less mid (width_db) and the left/right correlation, over the whole band and per third-octave band. dynamics: sample peak, RMS and crest factor, over the whole band and per third-octave band. onsets on a beat grid: with beat_division and a tempo (and first_bar_seconds) or beat times (beat_seconds, as beats gives them), each onset gives its nearest grid point in beats and its offset in ms. Both new kinds read media or a timeline's mix.
+- ae50b88: Mix tools for the music engine. The compressor takes a key (sidechain): score.add_send to_device_id sends a part to a compressor on another part or the master, whose detector then hears only its keys (a kick ducking a bass); it also has knee_db (soft knee), mix (parallel compression), detector peak or rms (rms_ms) and key_highpass_hz. New effects: transient (attack and sustain shaping), width (mid and side, with the lows mono below mono_below_hz) and convolution, a reverb from recorded spaces and devices (studio_live_room, theatre, chamber_hall, concert_hall, concert_hall_long, church, large_bright_plate, large_dark_plate, small_plate, spring; CC BY, credited in the image's music licences). The synth and its presets (pluck, sub_bass) now sound 12 dB down, as the recorded instruments do, so parts at gain 0 no longer clip (MVP-324). A master with more than four devices, or a part with a long chain, now plays every device: the engine used to drop those past Tracktion's default limits without a word. Every new device plays the same in score.play as in score.render.
+- a419eb0: More recorded instruments for music, and the plain names now play them. New: hollowbody_bass (fingered, every note from low B, 4 velocity layers, 4 takes, finger-off noise), hollowbody_bass_ghost and hollowbody_bass_staccato, solidbody_bass (picked), upright_bass (pizzicato), bass_808 (the 808 bass drum circuit on every note, glides), kit_modern and kit_modern_room (a multi-mic kit with 10 takes a hit; the room mics as their own layer to blend), kit_vintage (a dry funk kit), kit_808_analogue (synthesised after the 808's circuits), and VSCO 2 strings, brass and winds: violin_section, viola_section, cello_section, violin_solo, contrabass, trumpet, french_horn, trombone, tuba, oboe, clarinet and bassoon. grand_piano, electric_bass, acoustic_bass, kit_acoustic, strings, brass and flute keep their names and now sound recorded: existing scores play them with the better sound. Every note of the new recorded basses, strings, brass and winds is measured and tuned at image build.
+- 538a900: Recorded instruments play as a sampler does: every round robin and random alternate of the SFZ libraries is kept and played in turn (kit_studio's drums with no recorded takes use the velocity layers either side), so repeated hits differ; release-triggered samples (concert_grand's damper, hollowbody_guitar's key-off noise) sound when notes end. Notes take a glide (their pitch slides to another over the note or a set time) and a part takes a sustain_pedal automation lane. score.play and score.render choose the same takes. live_studio's native view is now version 2.
+
+### Patch Changes
+
+- 08d4f89: media.analyze's description fits the 4,096 characters clients show: the look question guide moves to the questions parameter, and a test holds every tool description to the limit.
+- 7e19ef7: score.play's instrument sounds are reachable only under the live link: zones.json and each zone's FLAC now sit at `/v1/score.feed/<token>/music/<name>/…`, answer only while the link lasts and only for instruments its score plays, and are sent with `Cache-Control: no-store`. The public `/v1/music/…` addresses are gone.
+
 ## 0.100.0
 
 ### Minor Changes

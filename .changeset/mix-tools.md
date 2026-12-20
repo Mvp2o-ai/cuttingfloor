@@ -1,5 +1,0 @@
----
-'cuttingfloor': minor
----
-
-Mix tools for the music engine. The compressor takes a key (sidechain): score.add_send to_device_id sends a part to a compressor on another part or the master, whose detector then hears only its keys (a kick ducking a bass); it also has knee_db (soft knee), mix (parallel compression), detector peak or rms (rms_ms) and key_highpass_hz. New effects: transient (attack and sustain shaping), width (mid and side, with the lows mono below mono_below_hz) and convolution, a reverb from recorded spaces and devices (studio_live_room, theatre, chamber_hall, concert_hall, concert_hall_long, church, large_bright_plate, large_dark_plate, small_plate, spring; CC BY, credited in the image's music licences). The synth and its presets (pluck, sub_bass) now sound 12 dB down, as the recorded instruments do, so parts at gain 0 no longer clip (MVP-324). A master with more than four devices, or a part with a long chain, now plays every device: the engine used to drop those past Tracktion's default limits without a word. Every new device plays the same in score.play as in score.render.
