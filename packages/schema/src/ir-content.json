@@ -1,5 +1,5 @@
 {
-  "about": "The recorded impulse responses the convolution device plays (its `ir` param). tools/music/content/build_irs.py makes them at image build into /usr/share/cuttingfloor/music (irs.json, and a folder ir_<name> each with zones.json and ir.flac): it reads each source file out of its Zenodo archive by HTTP range requests and checks the file's SHA-256, makes a stereo pair as `stereo` says, and trims the travel time before the first sound. The measurements have 45 to 60 dB of decay above their noise floor, so in each octave band, where the decay comes within 10 dB of the floor, the decay fitted above that point is carried on with band-limited noise down to 100 dB under the peak (seeded: the same every build). Stored at -1 dBFS peak as 24-bit FLAC, with the gain (zones.json gain_db) that gives the response unit energy, so wet 1 passes as much power as it takes in (for noise). decay_seconds is the result's T30 (Schroeder, -5 to -35 dB, doubled); the build fails if it moves more than 20% from this file. Every source is CC BY: the credits and changes are in licences/impulse-responses-ATTRIBUTION.txt, the licence texts beside it.",
+  "about": "The recorded impulse responses the convolution device plays (its `ir` param). tools/music/content/build_irs.py makes them at image build into /usr/share/cuttingfloor/music (irs.json, and a folder ir_<name> each with zones.json and ir.flac): it reads each source file out of its Zenodo archive by HTTP range requests (or, for a source with a `dir`, from that folder of tools/music/content/irs, where files that need a sign-in to download are kept as published) and checks the file's SHA-256, makes a stereo pair as `stereo` says, low-passes it at `lowpass_hz` (a measurement's noise above its sweep), and trims the travel time before the first sound. The measurements have 45 to 60 dB of decay above their noise floor, so in each octave band, where the decay comes within 10 dB of the floor, the decay fitted above that point is carried on with band-limited noise down to 100 dB under the peak (seeded: the same every build). Stored at -1 dBFS peak as 24-bit FLAC, with the gain (zones.json gain_db) that gives the response unit energy, so wet 1 passes as much power as it takes in (for noise). decay_seconds is the result's T30 (Schroeder, -5 to -35 dB, doubled); the build fails if it moves more than 20% from this file. Every source is CC BY: the credits and changes are in licences/impulse-responses-ATTRIBUTION.txt, the licence texts beside it.",
   "sample_rate": 48000,
   "sources": {
     "detmold": {
@@ -34,6 +34,15 @@
       "licence": "CC BY 4.0",
       "licence_file": "CC-BY-4.0.txt",
       "citation": "Giampiccolo, R., Parrinelli, S., Antonacci, F.: ChurchIR: A Dataset of Multichannel Church Impulse Responses for Spatial Audio Applications, Zenodo, 2025, doi:10.5281/zenodo.14901751"
+    },
+    "recordinghopkins": {
+      "title": "Impulse Responses (Freesound pack 11031)",
+      "creators": "Greg Hopkins (recordinghopkins on Freesound)",
+      "record": "https://freesound.org/people/recordinghopkins/packs/11031/",
+      "dir": "recordinghopkins",
+      "licence": "CC BY 4.0",
+      "licence_file": "CC-BY-4.0.txt",
+      "citation": "\"<sound name>\" by recordinghopkins (Greg Hopkins), https://freesound.org/s/<id>/, CC BY 4.0"
     }
   },
   "irs": {
@@ -135,6 +144,78 @@
         "note": "two omnidirectional measurements, ML and MR at position 5, source SC: a widely spaced pair"
       },
       "decay_seconds": 4.1
+    },
+    "large_bright_plate": {
+      "description": "Plate reverb: a large German analog plate of the 1950s, brightened (the classic studio plate for vocals and snares)",
+      "source": "recordinghopkins",
+      "files": [
+        {
+          "path": "175310__recordinghopkins__large-bright-plate-02.wav",
+          "url": "https://freesound.org/s/175310/",
+          "sha256": "fe574832b6ed20af69a71909fd94ebe24555ff0def46ccf375aea61245e9d02b"
+        }
+      ],
+      "stereo": {
+        "kind": "channels",
+        "channels": [0, 1],
+        "note": "\"Large Bright Plate 02\" (damper setting 2 of 5); true stereo as recorded (two pickups, L/R correlation about 0); low-passed at 16 kHz, where the measurement is only noise (above its sweep)"
+      },
+      "lowpass_hz": 16000,
+      "decay_seconds": 2.4
+    },
+    "large_dark_plate": {
+      "description": "Plate reverb: the same large plate without the brightening, dark and warm",
+      "source": "recordinghopkins",
+      "files": [
+        {
+          "path": "175313__recordinghopkins__large-dark-plate-02.wav",
+          "url": "https://freesound.org/s/175313/",
+          "sha256": "b720392eafdffd1322badc2528b423593477a334374914359d64500ea04946bd"
+        }
+      ],
+      "stereo": {
+        "kind": "channels",
+        "channels": [0, 1],
+        "note": "\"Large Dark Plate 02\" (damper setting 2 of 5); true stereo as recorded (two pickups, L/R correlation about 0); low-passed at 16 kHz, where the measurement is only noise (above its sweep)"
+      },
+      "lowpass_hz": 16000,
+      "decay_seconds": 2.4
+    },
+    "small_plate": {
+      "description": "Plate reverb: a small American stainless steel plate, short and bright",
+      "source": "recordinghopkins",
+      "files": [
+        {
+          "path": "175306__recordinghopkins__small-plate-01.wav",
+          "url": "https://freesound.org/s/175306/",
+          "sha256": "b3b11b8d53a6078e0a9c9fd36c44b417ae4fc8097721cf38e58845f4736354d4"
+        }
+      ],
+      "stereo": {
+        "kind": "channels",
+        "channels": [0, 1],
+        "note": "\"Small Plate 01\" (damper setting 1 of 5); true stereo as recorded (two pickups, L/R correlation about 0); low-passed at 16 kHz, where the measurement is only noise (above its sweep)"
+      },
+      "lowpass_hz": 16000,
+      "decay_seconds": 0.5
+    },
+    "spring": {
+      "description": "Spring reverb: a Swiss analog spring unit, the boing of guitar amps and dub",
+      "source": "recordinghopkins",
+      "files": [
+        {
+          "path": "175301__recordinghopkins__bx-spring-01.wav",
+          "url": "https://freesound.org/s/175301/",
+          "sha256": "e430d75c2ad2d72d7064e0e70c35bd1ebc6b371be5b648a4b0d1b92a0b1476ec"
+        }
+      ],
+      "stereo": {
+        "kind": "channels",
+        "channels": [0, 1],
+        "note": "\"BX Spring 01\" (damper setting 1 of 5); true stereo as recorded (two pickups, L/R correlation about 0); low-passed at 16 kHz, where the measurement is only noise (above its sweep)"
+      },
+      "lowpass_hz": 16000,
+      "decay_seconds": 3.1
     }
   }
 }

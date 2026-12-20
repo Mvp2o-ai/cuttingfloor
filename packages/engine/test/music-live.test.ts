@@ -519,7 +519,7 @@ function samples(sweep: string, loop: string, clip: string): MusicProjectInput {
 /**
  * The mix tools: a kick keying a bass compressor (soft knee, RMS, parallel, key high-pass) and a
  * master compressor, a transient shaper on the drums, width on a pad (lows mono), a convolution
- * room on a send, with the key level and the width automated.
+ * room and a plate on sends, with the key level and the width automated.
  */
 function mixTools(): MusicProjectInput {
   return {
@@ -539,6 +539,7 @@ function mixTools(): MusicProjectInput {
           { id: 'key-bass', to: 'bass-comp', level_db: -3, before_gain: true },
           { id: 'key-master', to: 'm-comp', level_db: 0 },
           { id: 'drums-room', to: 'room', level_db: -12 },
+          { id: 'drums-plate', to: 'plate', level_db: -14 },
         ],
       },
       {
@@ -586,6 +587,16 @@ function mixTools(): MusicProjectInput {
         ],
         notes: chord(0, [48, 55, 64], 1.9, 90),
         sends: [{ id: 'pad-room', to: 'room', level_db: -8 }],
+      },
+      {
+        id: 'plate',
+        devices: [
+          {
+            id: 'plate-ir',
+            name: 'convolution',
+            params: { ir: 'large_bright_plate', predelay_ms: 20, wet: 1, dry: 0 },
+          },
+        ],
       },
       {
         id: 'room',

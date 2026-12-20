@@ -161,17 +161,22 @@ RUN cd /tmp && python3 -I /src/build_content.py /src/music-content.json /music \
 
 # The convolution device's recorded impulse responses (packages/schema/src/ir-content.json):
 # tools/music/content/build_irs.py reads each source file out of its Zenodo archive by HTTP range
-# requests (only those files are downloaded), checks its SHA-256, and writes irs.json and an
-# ir_<name> folder each (zones.json, ir.flac). All are CC BY 4.0 or CC BY 3.0: the licence texts
-# and the attribution it writes go to /music/licences. Merged into the music content folder.
+# requests (only those files are downloaded), or from tools/music/content/irs for sources that
+# need a sign-in to download (the plates and spring, Freesound, kept there as published), checks
+# its SHA-256, and writes irs.json and an ir_<name> folder each (zones.json, ir.flac). All are
+# CC BY 4.0 or CC BY 3.0: the licence texts and the attribution it writes go to /music/licences.
+# Merged into the music content folder.
 FROM --platform=$BUILDPLATFORM node:24-trixie-slim@sha256:7f486cabe892bff8fef04c0f7da8dba84a560be3e4e2740b7a86afc57ebec315 AS music-irs
 RUN apt-get update \
  && apt-get install -y --no-install-recommends python3 python3-numpy flac ca-certificates \
  && rm -rf /var/lib/apt/lists/*
 COPY packages/schema/src/ir-content.json /src/ir-content.json
 COPY tools/music/content/build_irs.py /src/build_irs.py
+COPY tools/music/content/irs/ /src/irs/
 COPY tools/music/content/licences/ /irs/licences/
-RUN cd /tmp && python3 -I /src/build_irs.py /src/ir-content.json /irs && du -sh /irs
+RUN cd /tmp && python3 -I /src/build_irs.py /src/ir-content.json /irs \
+ && cp /src/irs/recordinghopkins/freesound-pack-11031-readme.txt /irs/licences/recordinghopkins-freesound-pack-11031-readme.txt \
+ && du -sh /irs
 
 # cf-live (tools/music/live): the live score player's core, C++ on cf-music's own DSP (no
 # JUCE, no Tracktion), sounding as cf-music renders. Native: the cf-live CLI (renders through

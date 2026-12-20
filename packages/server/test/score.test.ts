@@ -861,6 +861,10 @@ describe('score tools', () => {
       'concert_hall',
       'concert_hall_long',
       'church',
+      'large_bright_plate',
+      'large_dark_plate',
+      'small_plate',
+      'spring',
     ]);
     expect(Object.keys(body.effects.compressor.params)).toEqual(
       expect.arrayContaining(['knee_db', 'mix', 'detector', 'rms_ms', 'key_highpass_hz']),

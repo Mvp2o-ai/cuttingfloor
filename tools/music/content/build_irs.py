@@ -6,11 +6,12 @@
 
 For each response: reads its source files out of their Zenodo archives (HTTP range requests on
 the zip: only the files used are downloaded; with --sources, from <dir>/<archive path> instead),
-checks each file's SHA-256, makes a stereo pair as the entry's `stereo` says, trims the travel
-time before the first sound, carries each octave band's decay on past the measurement's noise
-floor (extend_tail), fades the last 5%, measures its T30, stores it as 24-bit FLAC at -1 dBFS
-peak and writes
-the gain to unit energy into zones.json. Fails if the measured decay is more than 20% from the
+or, for a source with a `dir`, from that folder of tools/music/content/irs (the folder `irs`
+beside this script), checks each file's SHA-256, makes a stereo pair as the entry's `stereo`
+says, low-passes it where `lowpass_hz` says (a measurement's noise above its sweep), trims the
+travel time before the first sound, carries each octave band's decay on past the measurement's noise floor
+(extend_tail), fades the last 5%, measures its T30, stores it as 24-bit FLAC at -1 dBFS peak and
+writes the gain to unit energy into zones.json. Fails if the measured decay is more than 20% from the
 content file's decay_seconds. Writes <out>/irs.json, <out>/ir_<name>/{zones.json, ir.flac} and
 <out>/licences/impulse-responses-ATTRIBUTION.txt.
 """
@@ -72,7 +73,10 @@ class RemoteFile(io.RawIOBase):
 
 
 def read_source(source, path, sha256, local):
-    if local:
+    if 'dir' in source:
+        here = os.path.join(os.path.dirname(os.path.abspath(__file__)), 'irs', source['dir'])
+        data = open(os.path.join(here, path), 'rb').read()
+    elif local:
         data = open(os.path.join(local, path), 'rb').read()
     else:
         z = zipfile.ZipFile(io.BufferedReader(RemoteFile(source['archive']), buffer_size=1 << 20))
@@ -222,6 +226,14 @@ def extend_tail(x, rate, seed):
     return out[:last], float(np.median(floors))
 
 
+def lowpass(x, rate, hz):
+    """Zero-phase low-pass: a raised-cosine fall over the 2 kHz above hz."""
+    X = np.fft.rfft(x, axis=0)
+    f = np.fft.rfftfreq(len(x), 1 / rate)
+    t = np.clip((f - hz) / 2000, 0, 1)
+    return np.fft.irfft(X * (0.5 + 0.5 * np.cos(np.pi * t))[:, None], len(x), axis=0)
+
+
 def shape(x, rate, seed):
     """Trims the travel time, carries the tail on past the noise floor (extend_tail) and fades
     the last 5%; returns the response, its T30 (s) and the floor it replaced (dB)."""
@@ -277,8 +289,8 @@ def main():
         '',
         'Each response below is an adaptation of a recording published under a Creative Commons',
         'Attribution licence; the licence texts are in this folder. Changes made: a stereo pair',
-        'taken (or decoded) from the recording as stated, the travel time before the first sound',
-        'trimmed; in each octave band, past the point where its decay comes within 10 dB of the',
+        'taken (or decoded) from the recording as stated, low-passed where stated, the travel time',
+        'before the first sound trimmed; in each octave band, past the point where its decay comes within 10 dB of the',
         'measurement noise, the fitted decay carried on with band-limited noise; the end faded,',
         'the level scaled, and stored as 24-bit FLAC. The adaptations are shared under the same',
         'licence as their source.',
@@ -295,6 +307,8 @@ def main():
                 sys.exit(f'{name}: {f["path"]} is {r} Hz, not {rate}')
             loaded.append(x)
         x = stereo(spec['stereo'], loaded)
+        if 'lowpass_hz' in spec:
+            x = lowpass(x, rate, spec['lowpass_hz'])
         x, t30, floor_db = shape(x, rate, seed=sum(name.encode()))
         stated = spec['decay_seconds']
         if not (abs(t30 - stated) <= 0.2 * stated):
@@ -314,11 +328,13 @@ def main():
             'licence': source['licence'],
         }
         print(f'{name}: {len(x) / rate:.2f} s, T30 {t30:.2f} s, floor {floor_db:.1f} dB', flush=True)
+        doi = f' (doi:{source["doi"]})' if 'doi' in source else ''
+        files = ', '.join(f['path'] + (f' ({f["url"]})' if 'url' in f else '') for f in spec['files'])
         credits += [
             f'ir_{name}: {spec["description"]}',
             f'  From: {source["title"]}, by {source["creators"]}',
-            f'  {source["record"]} (doi:{source["doi"]}), licence {source["licence"]} ({source["licence_file"]})',
-            f'  Files: {", ".join(f["path"] for f in spec["files"])}',
+            f'  {source["record"]}{doi}, licence {source["licence"]} ({source["licence_file"]})',
+            f'  Files: {files}',
             f'  Stereo: {spec["stereo"]["note"]}',
             f'  Please cite: {source["citation"]}',
             '',
