@@ -843,6 +843,122 @@ describe.skipIf(!ready)('live player', () => {
           ],
         },
       },
+      // Recorded basses (release zones, retuned notes, ghost notes, a glide), the synthesised 808
+      // bass sliding, and the plain names that link to recorded content.
+      basses: {
+        dry: true,
+        project: {
+          sample_rate: 48000,
+          until: 2.5,
+          tracks: [
+            {
+              id: 'fingers',
+              devices: [{ id: 'b', name: 'hollowbody_bass' }],
+              notes: [28, 28, 31, 33, 40, 38].map((pitch, i) => ({
+                start: i * 0.3,
+                length: 0.25,
+                pitch,
+                velocity: 70 + i * 10,
+                ...(i === 4 ? { glide: { pitch: 45, start: 0.05, length: 0.15 } } : {}),
+              })),
+            },
+            {
+              id: 'ghosts',
+              devices: [{ id: 'g', name: 'hollowbody_bass_ghost' }],
+              notes: hits([0.15, 0.45, 0.75].map((t): [number, number, number] => [t, 28, 50])),
+            },
+            {
+              id: 'linked-bass',
+              devices: [{ id: 'p', name: 'electric_bass' }],
+              notes: [33, 33, 33, 33].map((pitch, i) => ({
+                start: 1.8 + i * 0.1,
+                length: 0.08,
+                pitch,
+                velocity: 100,
+              })),
+            },
+            {
+              id: 'upright',
+              devices: [{ id: 'u', name: 'acoustic_bass' }],
+              notes: [{ start: 0.2, length: 0.6, pitch: 36, velocity: 90 }],
+            },
+            {
+              id: '808',
+              devices: [{ id: 'e', name: 'bass_808' }],
+              notes: [
+                {
+                  start: 1,
+                  length: 1.2,
+                  pitch: 28,
+                  velocity: 120,
+                  glide: { pitch: 31, start: 0.5, length: 0.3 },
+                },
+              ],
+            },
+          ],
+        },
+      },
+      // Kits: a close kit with its room mics on a second part (the same takes), cymbals one
+      // library borrows from another, the synthesised 808's takes, the linked kit_acoustic.
+      kits: {
+        dry: true,
+        project: {
+          sample_rate: 48000,
+          until: 2,
+          tracks: [
+            { id: 'close', devices: [{ id: 'km', name: 'kit_modern' }], notes: drumPattern },
+            {
+              id: 'room',
+              devices: [{ id: 'kr', name: 'kit_modern_room', params: { gain_db: -6 } }],
+              notes: drumPattern,
+            },
+            { id: 'vintage', devices: [{ id: 'kv', name: 'kit_vintage' }], notes: drumPattern },
+            {
+              id: 'analogue',
+              devices: [{ id: 'ka', name: 'kit_808_analogue' }],
+              notes: hits(
+                [0, 0.125, 0.25, 0.375, 0.5, 0.625].map((t): [number, number, number] => [
+                  t,
+                  42,
+                  100,
+                ]),
+              ),
+            },
+            { id: 'linked', devices: [{ id: 'kl', name: 'kit_acoustic' }], notes: drumPattern },
+          ],
+        },
+      },
+      // Recorded sustains held past their loop's start and end (the baked crossfade), an
+      // ensemble of layered sections, and a solo wind line.
+      sustains: {
+        dry: true,
+        project: {
+          sample_rate: 48000,
+          until: 7,
+          tracks: [
+            {
+              id: 'strings',
+              devices: [{ id: 's', name: 'strings' }],
+              notes: chord(0, [36, 48, 55, 64], 6.5, 90),
+            },
+            {
+              id: 'brass',
+              devices: [{ id: 'b', name: 'brass' }],
+              notes: chord(1, [41, 53, 60], 2, 100),
+            },
+            {
+              id: 'flute',
+              devices: [{ id: 'f', name: 'flute' }],
+              notes: [72, 74, 76, 79].map((pitch, i) => ({
+                start: 3 + i * 0.4,
+                length: 0.38,
+                pitch,
+                velocity: 100,
+              })),
+            },
+          ],
+        },
+      },
       band_with_effects: { dry: false, project: band() },
       sends_groups_returns: { dry: false, project: sends() },
       automation: { dry: false, project: automation() },
