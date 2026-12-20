@@ -621,7 +621,7 @@ def sfz_regions(path, defines=None):
     marks = list(re.finditer(r"<(\w+)>|([A-Za-z0-9_$]+)=", text))
     order = ["global", "master", "group"]
     # A region inherits the levels as they stood where it was declared: replay in order.
-    regions, current = [], None
+    regions, current, curves = [], None, []
     levels = {"control": {}, "global": {}, "master": {}, "group": {}}
     for i, m in enumerate(marks):
         if m.group(1):
@@ -635,6 +635,9 @@ def sfz_regions(path, defines=None):
                 current.update(levels["master"])
                 current.update(levels["group"])
                 regions.append(current)
+            elif header == "curve":
+                current = {}
+                curves.append(current)
             else:
                 current = None
             continue
@@ -652,8 +655,22 @@ def sfz_regions(path, defines=None):
             cc[int(k[6:])] = float(v)
         elif k.startswith("set_hdcc"):
             cc[int(k[8:])] = float(v) * 127
+    # The library's own curves (<curve>: curve_index and points vNNN), which its opcodes'
+    # _curveccN name by index.
+    shapes = {}
+    for c in curves:
+        if "curve_index" in c:
+            points = sorted((int(k[1:]), float(v)) for k, v in c.items() if re.fullmatch(r"v\d+", k))
+            xs = [p for p, _ in points]
+            ys = [v for _, v in points]
+            if not xs or xs[0] != 0:
+                xs, ys = [0] + xs, [0.0] + ys
+            if xs[-1] != 127:
+                xs, ys = xs + [127], ys + [1.0]
+            shapes[int(c["curve_index"])] = (xs, ys)
     base = os.path.join(os.path.dirname(path), control.get("default_path", "").replace("\\", "/"))
     for r in regions:
+        r["_curves"] = shapes
         r["_path"] = os.path.normpath(os.path.join(base, r.get("sample", "").replace("\\", "/")))
     return regions, cc
 
@@ -708,10 +725,13 @@ def xfade(value, lo, hi, fading_in):
 
 
 def cc_curve(r, opcode, n, value):
-    """A controller's value (0-127) through the opcode's curve (SFZ's built-in curves 0-6) as 0-1
-    or -1-1."""
+    """A controller's value (0-127) through the opcode's curve (one the library defines, else
+    SFZ's built-in curves 0-6) as 0-1 or -1-1."""
     x = value / 127
     shape = int(r.get(f"{opcode}_curvecc{n}", 0))
+    if shape in r.get("_curves", {}):
+        xs, ys = r["_curves"][shape]
+        return float(np.interp(value, xs, ys))
     return {0: x, 1: 2 * x - 1, 2: 1 - x, 3: 1 - 2 * x, 4: x * x, 5: math.sqrt(x),
             6: math.sqrt(1 - x)}.get(shape, x)
 
@@ -807,14 +827,38 @@ def read_sample(path):
     return _SAMPLES[path]
 
 
+def sfz_value(r, opcode, cc):
+    """An opcode's value with what the controllers add at their values (opcode_ccN,
+    opcode_onccN, through their curves)."""
+    value = float(r.get(opcode, 0))
+    for k, v in r.items():
+        m = re.fullmatch(rf"{opcode}_?(?:on)?cc(\d+)", k)
+        if m:
+            value += float(v) * cc_curve(r, opcode, m.group(1), cc.get(int(m.group(1)), 0))
+    return value
+
+
+def sfz_offset(r, cc):
+    """Where a region's playback starts in its sample, in the sample's frames: its offset with
+    the controllers at their values, as a library's pre-roll control sets it (Black And Blue
+    Basses skip a finger's 20 ms run-up at their Preroll control's default)."""
+    return max(0, int(round(sfz_value(r, "offset", cc))))
+
+
 def sfz_voice(r, root, vel, cc):
     """A region's sample as heard when a note plays it, at 48 kHz, pitched so that `root` plays
-    it at the region's own pitch (tune and transpose applied), with its gain and pan."""
+    it at the region's own pitch (tune and transpose applied), with its gain and pan. Started
+    part-way into the recording (an offset), it fades in over the region's ampeg_attack, as a
+    sampler's amplitude envelope opens."""
     cc = {**cc, 131: vel}  # SFZ's extended controller 131: the note's velocity
     data, rate = read_sample(r["_path"])
-    start = int(r.get("offset", 0))
+    start = sfz_offset(r, cc)
     end = int(r["end"]) + 1 if "end" in r else len(data)
-    x = data[start:end]
+    x = data[start:end].copy()
+    fade = int(round(sfz_value(r, "ampeg_attack", cc) * rate)) if start else 0
+    if fade > 0:
+        n = min(fade, len(x))
+        x[:n] *= (np.arange(n) / fade)[:, None]
     keycenter = sfz_key(r.get("pitch_keycenter", r.get("key", "60")))
     track = float(r.get("pitch_keytrack", 100)) / 100
     cents = (root - keycenter) * 100 * track + float(r.get("transpose", 0)) * 100 + float(r.get("tune", 0))
@@ -1038,7 +1082,7 @@ def sfz_retune(regions, cc, keyswitch, file, low, high):
         if not sfz_plays(r, cc, keyswitch, "attack") or keys[1] < low or keys[0] > high:
             continue
         data, rate = read_sample(r["_path"])
-        x = data[int(r.get("offset", 0)):]
+        x = data[sfz_offset(r, cc):]
         if rate != SR:
             ratio = Fraction(rate, SR).limit_denominator(1000)
             x = resample_poly(x, ratio.denominator, ratio.numerator, axis=0)
@@ -1161,6 +1205,64 @@ def sfz_trigger_zones(spec, kit, src, regions, cc, keyswitch, trigger):
     return zones
 
 
+ONSET_LIMIT_MS = 10
+
+
+def onset_ms(x):
+    """How long a zone takes to speak: milliseconds from its first frame to the first frame
+    louder than a tenth of its peak (20 dB under it)."""
+    level = np.abs(x).max(axis=1)
+    return 1000 * int(np.argmax(level > level.max() * 0.1)) / SR
+
+
+def onset_check(name, spec, zones, kit):
+    """Every recorded zone a note-on plays must speak within ONSET_LIMIT_MS of the note's start,
+    so a note written on the beat sounds on it. An instrument that speaks later by nature (a bow
+    or a breath building the tone, a shaker's rattle) or by its recordings' lead-in declares it:
+    onset_ms {typical, longest} (a kit: per pitch), the median and longest measured here, which
+    its description states as "<typical> ms" and "<longest> ms". Fails on an undeclared late
+    zone, a declaration where none is late, or stated numbers more than 2 ms or 15% off."""
+    measured = {}
+    seen = set()
+    for z in zones:
+        if z.get("trigger") == "release" or id(z["audio"]) in seen:
+            continue
+        seen.add(id(z["audio"]))
+        measured.setdefault(str(z["root"]) if kit else "", []).append(onset_ms(z["audio"]))
+    declared = spec.get("onset_ms", {})
+    if not kit:
+        declared = {"": declared} if declared else {}
+    problems = []
+    for key, values in sorted(measured.items()):
+        typical, longest = float(np.median(values)), max(values)
+        where = f"pitch {key}" if kit else "its zones"
+        stated = declared.get(key)
+        if longest <= ONSET_LIMIT_MS:
+            if stated:
+                problems.append(f"{where} speak within {ONSET_LIMIT_MS} ms (longest {longest:.1f}): "
+                                f"drop its onset_ms")
+            continue
+        if not stated:
+            problems.append(f"{where} speak {typical:.1f} ms after the note starts (longest "
+                            f"{longest:.1f} ms), over {ONSET_LIMIT_MS} ms: set onset_ms "
+                            f"{{\"typical\": {round(typical)}, \"longest\": {round(longest)}}} and "
+                            f"state both in the description")
+            continue
+        for label, value in (("typical", typical), ("longest", longest)):
+            if abs(stated[label] - value) > max(2.0, 0.15 * value):
+                problems.append(f"{where}: onset_ms {label} says {stated[label]} ms, measured "
+                                f"{value:.1f} ms")
+            if f"{stated[label]} ms" not in spec["description"]:
+                problems.append(f"{where}: the description does not state its {label} onset "
+                                f"\"{stated[label]} ms\"")
+    for key in set(declared) - set(measured):
+        problems.append(f"onset_ms names pitch {key}, which the kit does not play")
+    if problems:
+        sys.exit(f"{name}: " + "; ".join(problems))
+    every = [v for values in measured.values() for v in values]
+    print(f"{name}: onset typical {np.median(every):.1f} ms, longest {max(every):.1f} ms", flush=True)
+
+
 def borrowed_zones(spec, borrow, own, libraries):
     """A kit's pitches read from another library ("borrow": the drums a kit has no recording of,
     such as cymbals), kept at that library's own balance against a drum both kits have
@@ -1241,6 +1343,7 @@ def main():
         if "sfz" in spec or spec.get("synthesised") == "808_bass":
             if "sfz" in spec:
                 zones = sfz_zones(spec, libraries[spec["sfz"]["library"]]["dir"], kit=False)
+                onset_check(name, spec, zones, kit=False)
             else:
                 zones = bass_808(spec)
             gain = level(name, spec, zones)
@@ -1257,6 +1360,7 @@ def main():
             zones = sfz_zones({**spec, "pitches": own}, libraries[spec["sfz"]["library"]]["dir"], kit=True)
             for b in spec.get("borrow", []):
                 zones += borrowed_zones(spec, b, zones, libraries)
+            onset_check(name, spec, zones, kit=True)
         elif "source" in spec:
             hits = kit_hits(sf2, spec, spec["pitches"])
             if spec.get("lofi"):

@@ -1,5 +1,12 @@
 # cuttingfloor
 
+## 0.101.1
+
+### Patch Changes
+
+- 808da7c: score.play's live_studio native view is version 3: scores may now use the transient, width and convolution devices, the compressor's new settings and keyed sends, so app builds made for version 2 show the web view instead.
+- e6ad74e: Recorded basses on the beat: hollowbody_bass, its ghost notes and staccato, and solidbody_bass now skip the library's 20 ms finger run-up (its Preroll control at its default), so a note written on the beat sounds on it (attack about 5 ms in, was 25). Instruments that speak late by nature or by their recordings (bowed strings, winds, brass, the grand piano, the hollow-body guitar, shakers and whistles) state their typical and longest delay in their description.
+
 ## 0.101.0
 
 ### Minor Changes
