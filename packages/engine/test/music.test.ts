@@ -1391,8 +1391,10 @@ describe.skipIf(!ready)('music engine', () => {
       })),
     });
     const x = r.wav?.left as Float64Array;
+    // Sounding, not level: recorded instruments keep their own balance across the range (a
+    // flute's low C peaks some 19 dB under its top notes and takes a third of a second to speak).
     for (const [i, d] of devices.entries())
-      expect(rmsDb(span(x, i, i + 0.9)), d.name).toBeGreaterThan(-45);
+      expect(rmsDb(span(x, i, i + 0.9)), d.name).toBeGreaterThan(-60);
   }, 120_000);
 
   it('plays a band’s takes in turn: repeated hits at one velocity differ, the cycle comes round', async () => {
