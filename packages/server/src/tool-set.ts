@@ -14,6 +14,7 @@ import { registerInterchangeTools } from './tools/interchange.ts';
 import { registerJudgeTools } from './tools/judge.ts';
 import { registerListenTools } from './tools/listen.ts';
 import { registerMediaTools } from './tools/media.ts';
+import { registerProgressTools } from './tools/progress.ts';
 import { registerRenderTools } from './tools/render.ts';
 import {
   type LoadScore,
@@ -256,6 +257,7 @@ export function buildTools(deps: ServerDeps): ToolSet {
   registerScoreRenderTools(tools, deps);
   registerInterchangeTools(tools, deps);
   registerSkillTools(tools);
+  registerProgressTools(tools, deps);
   // support.contact only on the hosted service: a server you run yourself has no team reading
   // its messages.
   if (deps.runtime.config.mode === 'hosted') registerSupportTools(tools, deps);

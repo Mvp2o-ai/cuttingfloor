@@ -13,6 +13,7 @@ export * from './lipsync.ts';
 export * from './measure.ts';
 export * from './motion.ts';
 export * from './native-view.ts';
+export * from './progress.ts';
 export * from './render-sound.ts';
 export * from './score.ts';
 export * from './score-play.ts';

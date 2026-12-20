@@ -30,6 +30,11 @@ export {
 } from './meter.ts';
 export { outputMime } from './mime.ts';
 export {
+  PROGRESS_METERS,
+  type ProgressFeedAnswer,
+  progressFeed,
+} from './progress.ts';
+export {
   RECORD_SESSIONS,
   RECORD_TAKES,
   type RecordDeps,

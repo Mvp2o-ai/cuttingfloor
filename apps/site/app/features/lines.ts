@@ -303,4 +303,12 @@ export const LINES: Record<string, Line> = {
   'job.cancel': { group: 'basics', say: 'Stop a running job.' },
   'skills.search': { group: 'basics', say: 'Find step-by-step instructions for a common job.' },
   'skills.get': { group: 'basics', say: 'Read one skill in full.' },
+  'progress.start': {
+    group: 'basics',
+    say: 'Show a progress bar beside the chat while something is being made over many steps.',
+  },
+  'progress.set': {
+    group: 'basics',
+    say: 'Move the progress bar along, with a word on what is happening.',
+  },
 };

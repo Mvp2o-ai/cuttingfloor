@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>cuttingfloor progress</title>
+<style>
+  /*
+   * The progress meter, for progress.start: it follows the meter's feed, so each progress.set the
+   * agent makes moves it. It asks to sit beside the conversation while it runs and steps back into
+   * the chat by itself when it ends (100) or goes stale, so it never holds the place another view needs.
+   */
+  :root {
+    --bg: #0e0d0b; --bg-3: #1d1b17; --ink: #eee8dc; --mute: #8f887c;
+    --rule: #2a2722; --rule-2: #3a362f; --key: #00b140; --amber: #fdcb2e; --red: #e0573f;
+    --font: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+    color-scheme: dark;
+  }
+  * { box-sizing: border-box; }
+  /* biome-ignore lint/complexity/noImportantStyles: hidden must beat every display rule below */
+  [hidden] { display: none !important; }
+  html, body { margin: 0; background: transparent; }
+  body { font: 13px/1.45 var(--font); color: var(--ink); -webkit-font-smoothing: antialiased; }
+  button { font: inherit; color: inherit; background: none; border: 0; padding: 0; cursor: pointer; }
+  button:focus-visible { outline: 2px solid var(--key); outline-offset: 2px; }
+  .mono { font-family: var(--mono); font-variant-numeric: tabular-nums; }
+  .card { background: var(--bg); border: 1px solid var(--rule); border-radius: 14px; padding: 12px 14px; display: flex; flex-direction: column; gap: 8px; }
+  .top { display: flex; align-items: baseline; gap: 10px; }
+  #title { font-weight: 600; flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #pct { color: var(--key); font-weight: 600; }
+  .ghost { border: 1px solid var(--rule-2); border-radius: 8px; padding: 3px 9px; color: var(--mute); white-space: nowrap; font-size: 12px; }
+  .ghost:hover { color: var(--ink); border-color: var(--mute); }
+  .track { height: 8px; border-radius: 4px; background: var(--bg-3); overflow: hidden; }
+  #fill { display: block; height: 100%; width: 0; background: var(--key); border-radius: 4px; transition: width 600ms ease-out; }
+  .row { display: flex; gap: 10px; align-items: baseline; }
+  #msg { flex: 1; min-width: 0; margin: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #when { color: var(--mute); font-size: 11.5px; white-space: nowrap; }
+  .done #fill { background: var(--mute); }
+  .done #pct { color: var(--mute); }
+  .stale #when { color: var(--amber); }
+  .gone #msg { color: var(--mute); }
+  /* Beside the chat: the same meter, bigger, at the top of the panel. */
+  html.full, html.full body { height: 100%; }
+  html.full #root { padding: 20px; }
+  html.full .card { gap: 14px; padding: 18px 20px; }
+  html.full #title { font-size: 16px; }
+  html.full #pct { font-size: 22px; }
+  html.full .track { height: 12px; border-radius: 6px; }
+  html.full #msg { white-space: normal; font-size: 14px; }
+</style>
+</head>
+<body>
+<div id="root">
+  <div class="card" id="card">
+    <div class="top">
+      <span id="title">Working…</span>
+      <span id="pct" class="mono">0%</span>
+      <button class="ghost" id="pin" type="button" hidden>Beside chat</button>
+    </div>
+    <div class="track"><i id="fill"></i></div>
+    <div class="row">
+      <p id="msg">Starting…</p>
+      <span id="when" class="mono"></span>
+    </div>
+  </div>
+</div>
+<script>
+(() => {
+  const VERSION = '__VERSION__';
+  // Without an update for this long, the meter says so and steps back into the chat.
+  const STALE_MS = __STALE_MS__;
+  const $ = (s) => document.querySelector(s);
+  const html = document.documentElement;
+  const root = $('#root');
+  const card = $('#card');
+
+  const S = { feedUrl: null, etag: null, meter: null, seenAt: 0, startedAt: Date.now(), timer: 0, backoff: 0, ended: false, placed: false, left: false };
+
+  // ---------------------------------------------------------------- the host (MCP Apps)
+  let nextId = 1;
+  const pending = new Map();
+  const host = { ready: false, mode: 'inline', modes: ['inline'] };
+  const post = (msg) => window.parent.postMessage(msg, '*');
+  const request = (method, params) => new Promise((resolve, reject) => {
+    const id = nextId++;
+    pending.set(id, { resolve, reject });
+    post({ jsonrpc: '2.0', id, method, params });
+  });
+  const notify = (method, params) => post({ jsonrpc: '2.0', method, params });
+
+  function applyContext(ctx) {
+    if (!ctx) return;
+    if (Array.isArray(ctx.availableDisplayModes)) host.modes = ctx.availableDisplayModes;
+    if (ctx.displayMode) host.mode = ctx.displayMode;
+    html.classList.toggle('full', host.mode === 'fullscreen');
+    const pin = $('#pin');
+    pin.hidden = !host.modes.includes('fullscreen');
+    pin.textContent = host.mode === 'fullscreen' ? 'Back to chat' : 'Beside chat';
+  }
+
+  async function setMode(mode) {
+    if (host.mode === mode) return;
+    try {
+      const r = await request('ui/request-display-mode', { mode });
+      if (r?.mode) applyContext({ displayMode: r.mode });
+    } catch {}
+  }
+
+  // Ended or stale: leave the place beside the chat for whatever comes next. Once, and never
+  // after the user has placed the meter themselves.
+  function stepBack() {
+    if (S.left || S.placed) return;
+    S.left = true;
+    setMode('inline');
+  }
+
+  // ---------------------------------------------------------------- the meter
+  const ago = (ms) => {
+    const s = Math.round(ms / 1000);
+    return s < 60 ? `${s} s ago` : `${Math.round(s / 60)} min ago`;
+  };
+
+  // When an update was made, by the server's clock, never later than now by this one.
+  const seen = (at) => Math.min(Date.now(), Date.parse(at) || Date.now());
+
+  function paint() {
+    const m = S.meter;
+    if (!m) return;
+    const pct = Math.max(0, Math.min(100, m.percent));
+    $('#title').textContent = m.title || (m.done ? 'Done' : 'Working…');
+    $('#pct').textContent = `${Math.round(pct)}%`;
+    $('#fill').style.width = `${pct}%`;
+    $('#msg').textContent = m.done ? `Done: ${m.message}` : m.message;
+    const quiet = Date.now() - S.seenAt;
+    const stale = !m.done && quiet >= STALE_MS;
+    card.classList.toggle('done', !!m.done);
+    card.classList.toggle('stale', stale);
+    $('#when').textContent = m.done ? '' : stale ? `no update for ${ago(quiet).replace(' ago', '')}` : `updated ${ago(quiet)}`;
+    if (m.done || stale) stepBack();
+  }
+
+  function gone(text) {
+    S.ended = true;
+    card.classList.add('gone');
+    $('#msg').textContent = text;
+    $('#when').textContent = '';
+    stepBack();
+  }
+
+  // Quick while the meter is young, then every 2 s; nobody looking, no reading.
+  const pause = () => (S.backoff ? S.backoff : Date.now() - S.startedAt < 10_000 ? 1000 : 2000);
+
+  async function poll() {
+    clearTimeout(S.timer);
+    if (!S.feedUrl || S.ended) return;
+    if (document.hidden) return;
+    try {
+      const r = await fetch(S.feedUrl, { headers: S.etag ? { 'if-none-match': S.etag } : {}, cache: 'no-cache' });
+      if (r.status === 200) {
+        S.etag = r.headers.get('etag');
+        const m = await r.json();
+        // A host that hides the ETag answers 200 each time: only a new update counts as one.
+        if (!S.meter || m.updated_at !== S.meter.updated_at) S.seenAt = seen(m.updated_at);
+        S.meter = m;
+        S.backoff = 0;
+      } else if (r.status === 304) {
+        S.backoff = 0;
+      } else if (r.status === 404 || r.status === 410) {
+        return gone(S.meter ? `Ended: ${S.meter.message}` : 'This meter has ended.');
+      } else {
+        S.backoff = Math.min((S.backoff || 1000) * 2, 15_000);
+      }
+    } catch {
+      S.backoff = Math.min((S.backoff || 1000) * 2, 15_000);
+    }
+    paint();
+    if (S.meter?.done) return;
+    S.timer = setTimeout(poll, pause());
+  }
+  // "updated 12 s ago" keeps counting between readings.
+  setInterval(() => { if (!S.ended && !S.meter?.done) paint(); }, 1000);
+
+  function onResult(data) {
+    if (!data?.feed?.url) return gone('No meter to follow.');
+    S.meter = data;
+    S.seenAt = seen(data.updated_at);
+    S.feedUrl = data.feed.url;
+    paint();
+    poll();
+  }
+
+  $('#pin').addEventListener('click', () => {
+    S.placed = true;
+    setMode(host.mode === 'fullscreen' ? 'inline' : 'fullscreen');
+  });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
+
+  // For tests and support.
+  window.cfProgress = { S, host };
+
+  window.addEventListener('message', (event) => {
+    if (event.source !== window.parent) return;
+    const msg = event.data;
+    if (msg?.jsonrpc !== '2.0') return;
+    if (msg.id !== undefined && pending.has(msg.id) && !msg.method) {
+      const p = pending.get(msg.id);
+      pending.delete(msg.id);
+      if (msg.error) p.reject(new Error(msg.error.message || 'error'));
+      else p.resolve(msg.result);
+      return;
+    }
+    const params = msg.params || {};
+    if (msg.method === 'ui/notifications/tool-result') whenReady(() => {
+      let data = params.structuredContent;
+      if (!data && Array.isArray(params.content)) {
+        const t = params.content.find((c) => c?.type === 'text');
+        try { data = t && JSON.parse(t.text); } catch {}
+      }
+      if (params.isError) return gone(data?.message || 'The meter could not start.');
+      onResult(data);
+    });
+    else if (msg.method === 'ui/notifications/host-context-changed') applyContext(params);
+    else if (msg.method === 'ui/resource-teardown' && msg.id !== undefined) {
+      S.ended = true;
+      clearTimeout(S.timer);
+      post({ jsonrpc: '2.0', id: msg.id, result: {} });
+    }
+  });
+  const queue = [];
+  function whenReady(fn) { if (host.ready) fn(); else queue.push(fn); }
+  new ResizeObserver(() => {
+    if (host.mode === 'fullscreen') return;
+    notify('ui/notifications/size-changed', { width: Math.ceil(html.scrollWidth), height: Math.ceil(root.getBoundingClientRect().height) });
+  }).observe(root);
+  request('ui/initialize', {
+    appInfo: { name: 'cuttingfloor-progress', version: VERSION },
+    appCapabilities: { availableDisplayModes: ['inline', 'fullscreen'] },
+    protocolVersion: '2026-01-26',
+  }).then((r) => applyContext(r?.hostContext), () => {}).finally(() => {
+    host.ready = true;
+    notify('ui/notifications/initialized', {});
+    for (const fn of queue.splice(0)) fn();
+  });
+})();
+</script>
+</body>
+</html>

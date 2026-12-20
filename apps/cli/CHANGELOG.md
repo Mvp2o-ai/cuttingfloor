@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.102.0
+
+### Minor Changes
+
+- 346489b: progress.start and progress.set: a meter the agent moves while it makes something over many calls. It sits beside the chat while it runs and steps back into the chat by itself at 100 or after 3 minutes without an update; any view opened after it takes its place.
+
 ## 0.101.1
 
 ### Patch Changes

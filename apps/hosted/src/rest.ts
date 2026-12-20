@@ -18,6 +18,7 @@ import {
   liveMedia,
   liveZoneFile,
   liveZones,
+  progressFeed,
   type RecordDeps,
   type RenderScoreDoc,
   type Runtime,
@@ -156,6 +157,7 @@ export class RestApi {
     if (url.pathname === '/v1/record.session' || url.pathname === '/v1/record.take')
       return this.#record(req, res, url, authenticate);
     if (url.pathname.startsWith('/v1/score.feed/')) return this.#live(req, res, url);
+    if (url.pathname.startsWith('/v1/progress.feed/')) return this.#live(req, res, url);
     const name = decodeURIComponent(url.pathname.slice('/v1/'.length));
     const tool = (await this.#listTools()).find((t) => t.name === name);
     if (!tool) {
@@ -373,6 +375,7 @@ export class RestApi {
 
   /**
    * GET /v1/score.feed/<token> (score.play's feed: the track's latest version, ETag its score_id),
+   * GET /v1/progress.feed/<progress_id> (progress.start's feed: the meter, ETag its revision),
    * /v1/score.feed/<token>/media/<id>.flac, and /v1/score.feed/<token>/music/<name>/zones.json
    * with its zone files. The token is the credential, for as long as its link lasts; zones answer
    * only for instruments the link's score plays, and are never stored by a cache (no-store).
@@ -384,9 +387,15 @@ export class RestApi {
     const rt = this.#runtime;
     const parts = url.pathname.split('/').slice(2).map(decodeURIComponent);
     try {
-      if (parts[0] === 'score.feed' && parts.length === 2) {
+      const feed =
+        parts[0] === 'score.feed'
+          ? liveFeed
+          : parts[0] === 'progress.feed'
+            ? progressFeed
+            : undefined;
+      if (feed && parts.length === 2) {
         const etag = req.headers['if-none-match'];
-        const answer = await liveFeed(
+        const answer = await feed(
           rt,
           parts[1] as string,
           typeof etag === 'string' ? etag : undefined,
