@@ -1,5 +1,5 @@
 {
-  "about": "The named instruments and drum kits of the music engine. tools/music/content/build_content.py renders them at image build into /usr/share/cuttingfloor/music (one folder each: zones.json and FLAC files), and fails the build if a listed kit pitch comes out silent. packages/schema/src/device-catalog.ts reads this file for the device catalog; peak_db is the level each one's loudest note is recorded at. Sources: MuseScore General SF2 0.2.1 (MIT; its piano Public Domain, its strings and drumline samples CC0), via Debian trixie's musescore-general-soundfont-lossless 0.2.1-1, rendered by FluidSynth; kit_909, kit_808_analogue and bass_808 are synthesised by the build script itself; kit_lofi is the SoundFont's standard kit through the script's lo-fi chain; pluck and sub_bass are presets of the engine's own synth. Instruments and kits with an sfz source are recorded multisamples read from the SFZ libraries in sfz_libraries (each pinned by the Dockerfile at a release's SHA-256 or a commit): their key ranges, velocity layers, tuning and levels come from the library played with its controllers at their defaults, every round robin and random alternate kept as a take (alternate_layers: a drum with no recorded takes also takes that many velocity layers either side); layers mixes several programs of a library into one ensemble; a sustained one's held notes loop; retune measures every recorded note's pitch and tunes it (retune_from: by another program's notes on the same key), and key_offset moves a library whose note names are an octave off; borrow reads a kit's missing drums from another library at its level; level_with keeps a name at another's level (ghost notes beside plucks, room mics beside close mics); same_as makes a name a link to another's content (the plain names pointed at the recorded instruments); each library's licence and credit is listed with it and its licence text ships in the image's music/licences folder.",
+  "about": "The named instruments and drum kits of the music engine. tools/music/content/build_content.py renders them at image build into /usr/share/cuttingfloor/music (one folder each: zones.json and FLAC files), and fails the build if a listed kit pitch comes out silent. packages/schema/src/device-catalog.ts reads this file for the device catalog; peak_db is the level each one's loudest note is recorded at. Sources: MuseScore General SF2 0.2.1 (MIT; its piano Public Domain, its strings and drumline samples CC0), via Debian trixie's musescore-general-soundfont-lossless 0.2.1-1, rendered by FluidSynth; kit_909, kit_808_analogue and bass_808 are synthesised by the build script itself; kit_lofi is the SoundFont's standard kit through the script's lo-fi chain; pluck and sub_bass are presets of the engine's own synth. Instruments and kits with an sfz source are recorded multisamples read from the SFZ libraries in sfz_libraries (each pinned by the Dockerfile at a release's SHA-256 or a commit): their key ranges, velocity layers, tuning and levels come from the library played with its controllers at their defaults, every round robin and random alternate kept as a take (alternate_layers: a drum with no recorded takes also takes that many velocity layers either side); layers mixes several programs of a library into one ensemble; a sustained one's held notes loop; retune measures every recorded note's pitch and tunes it (retune_from: by another program's notes on the same key), and key_offset moves a library whose note names are an octave off; a library's controls are read at their defaults, its own curves included (Black And Blue Basses skip their recordings' 20 ms finger run-up at their Preroll control's default); every zone a note-on plays must reach its attack (a tenth of its peak) within 10 ms of its start, or the build fails, unless onset_ms declares the measured typical and longest delay (a kit: per pitch), which the description states; borrow reads a kit's missing drums from another library at its level; level_with keeps a name at another's level (ghost notes beside plucks, room mics beside close mics); same_as makes a name a link to another's content (the plain names pointed at the recorded instruments); each library's licence and credit is listed with it and its licence text ships in the image's music/licences folder.",
   "sample_rate": 48000,
   "peak_db": -12,
   "soundfont": {
@@ -102,7 +102,11 @@
       "release_ms": 80
     },
     "strings": {
-      "description": "String section, recorded: violin, viola and cello sections and a double bass bowing together with vibrato, each where it plays, at 2 to 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "String section, recorded: violin, viola and cello sections and a double bass bowing together with vibrato, each where it plays, at 2 to 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the bow builds each note: a note reaches its attack a typical 32 ms after it starts (up to 400 ms)",
+      "onset_ms": {
+        "typical": 32,
+        "longest": 400
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "layers": [
@@ -149,7 +153,11 @@
       "release_ms": 900
     },
     "brass": {
-      "description": "Brass section, recorded: trumpet, French horn, tenor trombone and tuba holding the note together, each where it plays, at up to 6 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "Brass section, recorded: trumpet, French horn, tenor trombone and tuba holding the note together, each where it plays, at up to 6 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the breath builds each note: a note reaches its attack a typical 16 ms after it starts (up to 50 ms)",
+      "onset_ms": {
+        "typical": 16,
+        "longest": 50
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "layers": [
@@ -180,7 +188,11 @@
       "release_ms": 150
     },
     "flute": {
-      "description": "Concert flute with vibrato, recorded, at 1 to 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "Concert flute with vibrato, recorded, at 1 to 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the breath builds each note: a note reaches its attack a typical 53 ms after it starts (up to 173 ms)",
+      "onset_ms": {
+        "typical": 53,
+        "longest": 173
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "file": "FluteSusVib.sfz",
@@ -325,7 +337,11 @@
       "release_ms": 400
     },
     "concert_grand": {
-      "description": "Concert grand piano, recorded: a Yamaha C5 at 16 velocity layers (Salamander Grand Piano by Alexander Holm, CC BY 3.0)",
+      "description": "Concert grand piano, recorded: a Yamaha C5 at 16 velocity layers (Salamander Grand Piano by Alexander Holm, CC BY 3.0). Its recordings start before the note sounds: a note reaches its attack a typical 13 ms after it starts (up to 56 ms)",
+      "onset_ms": {
+        "typical": 13,
+        "longest": 56
+      },
       "sfz": {
         "library": "salamander-grand-piano",
         "file": "Salamander Grand Piano V3.sfz"
@@ -351,7 +367,11 @@
       "release_ms": 200
     },
     "wurlitzer": {
-      "description": "Wurlitzer electric piano, recorded: an EP200 at 4 velocity layers (Greg Sullivan, CC BY 3.0)",
+      "description": "Wurlitzer electric piano, recorded: an EP200 at 4 velocity layers (Greg Sullivan, CC BY 3.0). Its recordings start before the note sounds: a note reaches its attack a typical 1 ms after it starts (up to 12 ms)",
+      "onset_ms": {
+        "typical": 1,
+        "longest": 12
+      },
       "sfz": {
         "library": "e-pianos",
         "file": "Wurlitzer EP200/Wurlitzer EP200.sfz"
@@ -364,7 +384,11 @@
       "release_ms": 200
     },
     "hollowbody_guitar": {
-      "description": "Clean hollow-body electric guitar, recorded: a Gretsch Anniversary, every note at 3 velocity layers (Karoryfer Black And Green Guitars, CC0)",
+      "description": "Clean hollow-body electric guitar, recorded: a Gretsch Anniversary, every note at 3 velocity layers (Karoryfer Black And Green Guitars, CC0). Its recordings start before the note sounds: a note reaches its attack a typical 22 ms after it starts (up to 33 ms)",
+      "onset_ms": {
+        "typical": 22,
+        "longest": 33
+      },
       "sfz": {
         "library": "black-and-green-guitars",
         "file": "Programs/04-green_twang.sfz"
@@ -486,7 +510,11 @@
       "release_ms": 60
     },
     "violin_section": {
-      "description": "Violin section bowing with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "Violin section bowing with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the bow builds each note: a note reaches its attack a typical 141 ms after it starts (up to 522 ms)",
+      "onset_ms": {
+        "typical": 141,
+        "longest": 522
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "file": "ViolinEnsSusVib.sfz",
@@ -500,7 +528,11 @@
       "release_ms": 400
     },
     "viola_section": {
-      "description": "Viola section bowing with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "Viola section bowing with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the bow builds each note: a note reaches its attack a typical 101 ms after it starts (up to 438 ms)",
+      "onset_ms": {
+        "typical": 101,
+        "longest": 438
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "file": "ViolaEnsSusVib.sfz",
@@ -514,7 +546,11 @@
       "release_ms": 400
     },
     "cello_section": {
-      "description": "Cello section bowing with vibrato, recorded, at 2 to 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "Cello section bowing with vibrato, recorded, at 2 to 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the bow builds each note: a note reaches its attack a typical 41 ms after it starts (up to 205 ms)",
+      "onset_ms": {
+        "typical": 41,
+        "longest": 205
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "file": "CelloEnsSusVib.sfz",
@@ -528,7 +564,11 @@
       "release_ms": 400
     },
     "violin_solo": {
-      "description": "Solo violin bowing with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "Solo violin bowing with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the bow builds each note: a note reaches its attack a typical 16 ms after it starts (up to 544 ms)",
+      "onset_ms": {
+        "typical": 16,
+        "longest": 544
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "file": "SViolinVib.sfz",
@@ -542,7 +582,11 @@
       "release_ms": 300
     },
     "contrabass": {
-      "description": "Solo double bass bowing with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "Solo double bass bowing with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the bow builds each note: a note reaches its attack a typical 13 ms after it starts (up to 89 ms)",
+      "onset_ms": {
+        "typical": 13,
+        "longest": 89
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "file": "ContrabassSusVB.sfz",
@@ -556,7 +600,11 @@
       "release_ms": 300
     },
     "trumpet": {
-      "description": "Trumpet holding the note, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "Trumpet holding the note, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the breath builds each note: a note reaches its attack a typical 11 ms after it starts (up to 47 ms)",
+      "onset_ms": {
+        "typical": 11,
+        "longest": 47
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "file": "TrumpetSus.sfz",
@@ -570,7 +618,11 @@
       "release_ms": 150
     },
     "french_horn": {
-      "description": "French horn holding the note, recorded, at up to 4 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "French horn holding the note, recorded, at up to 4 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the breath builds each note: a note reaches its attack a typical 27 ms after it starts (up to 129 ms)",
+      "onset_ms": {
+        "typical": 27,
+        "longest": 129
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "file": "FHornSus.sfz",
@@ -584,7 +636,11 @@
       "release_ms": 200
     },
     "trombone": {
-      "description": "Tenor trombone holding the note, recorded, at 2 to 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "Tenor trombone holding the note, recorded, at 2 to 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the breath builds each note: a note reaches its attack a typical 19 ms after it starts (up to 56 ms)",
+      "onset_ms": {
+        "typical": 19,
+        "longest": 56
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "file": "TromboneSus.sfz",
@@ -598,7 +654,11 @@
       "release_ms": 150
     },
     "tuba": {
-      "description": "Tuba holding the note, recorded, at up to 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "Tuba holding the note, recorded, at up to 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the breath builds each note: a note reaches its attack a typical 33 ms after it starts (up to 55 ms)",
+      "onset_ms": {
+        "typical": 33,
+        "longest": 55
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "file": "TubaSus.sfz",
@@ -612,7 +672,11 @@
       "release_ms": 150
     },
     "oboe": {
-      "description": "Oboe with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "Oboe with vibrato, recorded, at 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the breath builds each note: a note reaches its attack a typical 19 ms after it starts (up to 47 ms)",
+      "onset_ms": {
+        "typical": 19,
+        "longest": 47
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "file": "OboeSusVib.sfz",
@@ -626,7 +690,11 @@
       "release_ms": 120
     },
     "clarinet": {
-      "description": "Clarinet holding the note, recorded, at 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "Clarinet holding the note, recorded, at 3 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the breath builds each note: a note reaches its attack a typical 91 ms after it starts (up to 247 ms)",
+      "onset_ms": {
+        "typical": 91,
+        "longest": 247
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "file": "ClarinetSus.sfz",
@@ -640,7 +708,11 @@
       "release_ms": 120
     },
     "bassoon": {
-      "description": "Bassoon holding the note, recorded, at 1 to 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0)",
+      "description": "Bassoon holding the note, recorded, at 1 to 2 velocity layers, held notes looping so they sustain for any length (VSCO 2 Community Edition by Versilian Studios, CC0). Slow to speak, as the breath builds each note: a note reaches its attack a typical 28 ms after it starts (up to 270 ms)",
+      "onset_ms": {
+        "typical": 28,
+        "longest": 270
+      },
       "sfz": {
         "library": "vsco-2-ce",
         "file": "BassoonSus.sfz",
@@ -700,7 +772,41 @@
       ]
     },
     "kit_studio": {
-      "description": "Recorded acoustic drum kit, close and overhead mics, up to 32 velocity layers a drum (Virtuosity Drums by Versilian Studios and Karoryfer Samples, CC0)",
+      "description": "Recorded acoustic drum kit, close and overhead mics, up to 32 velocity layers a drum (Virtuosity Drums by Versilian Studios and Karoryfer Samples, CC0). Some of its percussion speaks late (shakers and whistles build, the pedal hi-hat's recordings lead in), a typical delay from the note's start to its attack: pedal hi-hat (44) 25 ms, up to 30 ms; tambourine (54) 15 ms, up to 28 ms; vibraslap (58) 7 ms, up to 40 ms; low conga (64) 1 ms, up to 15 ms; cabasa (69) 6 ms, up to 11 ms; maracas (70) 21 ms, up to 28 ms; short whistle (71) 15 ms, up to 37 ms; long whistle (72) 22 ms, up to 28 ms",
+      "onset_ms": {
+        "44": {
+          "typical": 25,
+          "longest": 30
+        },
+        "54": {
+          "typical": 15,
+          "longest": 28
+        },
+        "58": {
+          "typical": 7,
+          "longest": 40
+        },
+        "64": {
+          "typical": 1,
+          "longest": 15
+        },
+        "69": {
+          "typical": 6,
+          "longest": 11
+        },
+        "70": {
+          "typical": 21,
+          "longest": 28
+        },
+        "71": {
+          "typical": 15,
+          "longest": 37
+        },
+        "72": {
+          "typical": 22,
+          "longest": 28
+        }
+      },
       "sfz": {
         "library": "virtuosity-drums",
         "file": "Programs/01-basic-kit.sfz"
@@ -713,7 +819,41 @@
       ]
     },
     "kit_vintage": {
-      "description": "Recorded vintage drum kit, dry and tight: a 1970s-style kick, snare, three deadened toms and hi-hat at up to 6 velocity layers with 3 to 4 takes each (Karoryfer Gogodze Phu Vol II, CC0); cymbals and percussion are kit_studio's (Virtuosity Drums, CC0)",
+      "description": "Recorded vintage drum kit, dry and tight: a 1970s-style kick, snare, three deadened toms and hi-hat at up to 6 velocity layers with 3 to 4 takes each (Karoryfer Gogodze Phu Vol II, CC0); cymbals and percussion are kit_studio's (Virtuosity Drums, CC0). Some of its percussion speaks late (shakers and whistles build, the pedal hi-hat's recordings lead in), a typical delay from the note's start to its attack: pedal hi-hat (44) 24 ms, up to 54 ms; tambourine (54) 15 ms, up to 28 ms; vibraslap (58) 7 ms, up to 40 ms; low conga (64) 1 ms, up to 15 ms; cabasa (69) 6 ms, up to 11 ms; maracas (70) 21 ms, up to 28 ms; short whistle (71) 15 ms, up to 37 ms; long whistle (72) 22 ms, up to 28 ms",
+      "onset_ms": {
+        "44": {
+          "typical": 24,
+          "longest": 54
+        },
+        "54": {
+          "typical": 15,
+          "longest": 28
+        },
+        "58": {
+          "typical": 7,
+          "longest": 40
+        },
+        "64": {
+          "typical": 1,
+          "longest": 15
+        },
+        "69": {
+          "typical": 6,
+          "longest": 11
+        },
+        "70": {
+          "typical": 21,
+          "longest": 28
+        },
+        "71": {
+          "typical": 15,
+          "longest": 37
+        },
+        "72": {
+          "typical": 22,
+          "longest": 28
+        }
+      },
       "sfz": {
         "library": "gogodze-phu-vol-ii",
         "file": "Programs/Kit.sfz"
@@ -753,7 +893,37 @@
       ]
     },
     "kit_modern": {
-      "description": "Recorded modern drum kit, close and overhead mics: a Yamaha Recording Custom with five toms, Ayotte and Pearl snares and Sabian and Zildjian cymbals, up to 5 velocity layers with 10 takes each (Naked Drums by Wilkinson Audio, CC BY 4.0); its hand percussion from kit_studio (Virtuosity Drums, CC0). Its room mics are kit_modern_room: the same notes on both blend the room in",
+      "description": "Recorded modern drum kit, close and overhead mics: a Yamaha Recording Custom with five toms, Ayotte and Pearl snares and Sabian and Zildjian cymbals, up to 5 velocity layers with 10 takes each (Naked Drums by Wilkinson Audio, CC BY 4.0); its hand percussion from kit_studio (Virtuosity Drums, CC0). Its room mics are kit_modern_room: the same notes on both blend the room in. Some of its percussion speaks late (shakers and whistles build), a typical delay from the note's start to its attack: tambourine (54) 15 ms, up to 28 ms; vibraslap (58) 7 ms, up to 40 ms; low conga (64) 1 ms, up to 15 ms; cabasa (69) 6 ms, up to 11 ms; maracas (70) 21 ms, up to 28 ms; short whistle (71) 15 ms, up to 37 ms; long whistle (72) 22 ms, up to 28 ms",
+      "onset_ms": {
+        "54": {
+          "typical": 15,
+          "longest": 28
+        },
+        "58": {
+          "typical": 7,
+          "longest": 40
+        },
+        "64": {
+          "typical": 1,
+          "longest": 15
+        },
+        "69": {
+          "typical": 6,
+          "longest": 11
+        },
+        "70": {
+          "typical": 21,
+          "longest": 28
+        },
+        "71": {
+          "typical": 15,
+          "longest": 37
+        },
+        "72": {
+          "typical": 22,
+          "longest": 28
+        }
+      },
       "sfz": {
         "library": "naked-drums",
         "file": "Wilkinson Audio/Naked Drums/Stereo/Naked Drums.sfz",
