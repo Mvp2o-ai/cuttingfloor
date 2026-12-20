@@ -102,7 +102,10 @@ int main (int argc, char** argv)
             must (cf_live_add_instrument (live, name, doc.data(), doc.size(), err, sizeof (err)), "instrument");
             std::vector<float> z (48000);
             for (size_t i = 0; i < z.size(); ++i) z[i] = (float) (0.2 * std::sin (2 * M_PI * 220 * (double) i / 48000) * std::exp (-(double) i / 12000));
-            for (int k = 0; k < 400; ++k) cf_live_add_zone (live, name, k, z.data(), nullptr, (int) z.size(), 48000);
+            // Every zone (each has a "file"), or the version waits for the rest of its audio.
+            int zones = 0;
+            for (size_t at = doc.find ("\"file\""); at != std::string::npos; at = doc.find ("\"file\"", at + 1)) ++zones;
+            for (int k = 0; k < zones; ++k) cf_live_add_zone (live, name, k, z.data(), nullptr, (int) z.size(), 48000);
         }
     }
     long blocks = 0;
