@@ -6,6 +6,7 @@ import { EDITOR_TOOL_META, registerEditor } from './editor.ts';
 import { LIBRARY_TOOL_META, registerLibrary } from './library.ts';
 import { logToolCalls } from './mcp-calls.ts';
 import { PLAYER_TOOL_META, registerPlayer } from './player.ts';
+import { PROGRESS_TOOL_META, registerProgressView } from './progress-view.ts';
 import { RECORD_TOOL_META, registerRecordView } from './record-view.ts';
 import { registerResources } from './resources.ts';
 import type { Runtime } from './runtime.ts';
@@ -69,6 +70,7 @@ const TOOL_VIEWS: Record<string, Record<string, unknown>> = {
   'media.get': PLAYER_TOOL_META,
   'score.record': RECORD_TOOL_META,
   'score.play': STUDIO_TOOL_META,
+  'progress.start': PROGRESS_TOOL_META,
 };
 
 /**
@@ -103,6 +105,7 @@ export function createServer(deps: ServerDeps): McpServer {
   registerUpload(server, deps);
   registerRecordView(server, deps);
   registerStudioView(server, deps);
+  registerProgressView(server, deps);
   for (const tool of buildTools(deps).list()) {
     const view = TOOL_VIEWS[tool.name];
     server.registerTool(

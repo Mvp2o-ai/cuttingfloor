@@ -582,6 +582,18 @@ export const TOOLS: ToolEntry[] = [
     readOnly: true,
     longRunning: 'never',
   },
+  {
+    name: 'progress.start',
+    title: 'Show progress',
+    readOnly: false,
+    longRunning: 'never',
+  },
+  {
+    name: 'progress.set',
+    title: 'Move progress',
+    readOnly: false,
+    longRunning: 'never',
+  },
 ];
 
 /** How many tools the server lists: say this number instead of writing one. */
