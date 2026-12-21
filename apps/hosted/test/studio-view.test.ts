@@ -62,6 +62,10 @@ window.addEventListener('message', async (e) => {
 const NO_WASM = (origin: string) =>
   `<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline' ${origin}; style-src 'unsafe-inline'; connect-src ${origin}; media-src blob: ${origin}">`;
 
+/** The same policy as WebKit applies it: the page's compile passes, the worklet's instance is refused. */
+const LATE_NO_WASM = (origin: string) =>
+  `${NO_WASM(origin)}<script>WebAssembly.compile = async () => ({});</script>`;
+
 describe.skipIf(!browserFound || !engineFound)('the live player', () => {
   let runtime: Runtime;
   let http: Server;
@@ -257,11 +261,15 @@ describe.skipIf(!browserFound || !engineFound)('the live player', () => {
   for (const [name, policy] of [
     ['plays and follows an edit while it plays', ''],
     ['plays under a host policy with no WebAssembly', 'no-wasm'],
+    ['plays when only the worklet refuses WebAssembly', 'late-no-wasm'],
   ] as const) {
     it(name, async () => {
       const { score_id, parts } = await track();
       const play = await call('score.play', { score_id });
-      const view = await open(play, policy ? NO_WASM(base) : '');
+      const view = await open(
+        play,
+        policy === 'no-wasm' ? NO_WASM(base) : policy ? LATE_NO_WASM(base) : '',
+      );
       await view.waitForFunction(
         () => !(document.getElementById('play') as HTMLButtonElement).disabled,
         { timeout: 20_000 },
