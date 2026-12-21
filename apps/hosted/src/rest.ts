@@ -18,6 +18,8 @@ import {
   liveMedia,
   liveZoneFile,
   liveZones,
+  PLAY_URL,
+  PLAY_URLS,
   progressFeed,
   type RecordDeps,
   type RenderScoreDoc,
@@ -215,11 +217,18 @@ export class RestApi {
     if (!result.isError) {
       // What a Kazi caller's call costs, in Kazi's credits: the body stays the tool's result, as
       // the OpenAPI document describes it, so the price goes in a header (contract v1.3).
-      const credits = (result as { _meta?: Record<string, unknown> })._meta?.[KAZI_CREDITS];
+      const meta = (result as { _meta?: Record<string, unknown> })._meta;
+      const credits = meta?.[KAZI_CREDITS];
+      // A watermarked file's play links (no download) are for the app, as a view gets them in
+      // the tool result's _meta: the body carries them under the same keys.
+      const play = Object.fromEntries(
+        Object.entries(meta ?? {}).filter(([k]) => k === PLAY_URL || k === PLAY_URLS),
+      );
+      const body = result.structuredContent ?? result;
       return send(
         res,
         200,
-        result.structuredContent ?? result,
+        Object.keys(play).length && result.structuredContent ? { ...body, _meta: play } : body,
         typeof credits === 'number' ? { [KAZI_CREDITS_HEADER]: String(credits) } : {},
       );
     }

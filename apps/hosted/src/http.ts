@@ -541,6 +541,9 @@ export function createHttpServer(options: HttpOptions): Server {
           }
         }
         const cache = served.marked ? 'no-store' : undefined;
+        // Says what it serves, so a service that saves files (Kazi's from-url) can refuse a
+        // watermarked copy: it has no download until it is released.
+        if (served.marked) res.setHeader('x-cuttingfloor-watermarked', 'true');
         // Files in a bucket are fetched from it: the link is checked here, then answered with
         // a short-lived link to the file itself.
         if (served.blob && runtime.ws.blobs.remote) {

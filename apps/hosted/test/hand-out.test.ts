@@ -149,6 +149,26 @@ describe('a watermarked file leaves with no download', () => {
     await alice.close();
   });
 
+  it('REST: the body carries the play link under _meta; the file says it is watermarked', async () => {
+    balances.set('alice', 0);
+    const { jobId } = await exported('alice', 'app.mp4');
+    const res = await fetch(`${base}/v1/job.get`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', authorization: `Bearer ${KEY}` },
+      body: JSON.stringify({ job_id: jobId }),
+    });
+    expect(res.status).toBe(200);
+    const body = (await res.json()) as {
+      result: { url: unknown; page_url: string };
+      _meta: Record<string, string>;
+    };
+    expect(body.result.url).toBeNull();
+    expect(body.result.page_url).toBe(`${KAZI}/v/cuttingfloor/${jobId}`);
+    const play = body._meta[PLAY_URL] as string;
+    const head = await fetch(play, { method: 'HEAD' });
+    expect(head.headers.get('x-cuttingfloor-watermarked')).toBe('true');
+  });
+
   it('/watch/ goes to its page, and the final copy short of credits offers no download', async () => {
     balances.set('alice', 0);
     const { jobId, pageUrl } = await exported('alice', 'old-link.mp4');
