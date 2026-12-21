@@ -537,9 +537,14 @@ __FINAL_COPY__
           for (const part of up.parts) {
             setNote(`Uploading ${file.name}…`);
             const start = (part.part_number - 1) * up.part_size;
-            const put = await fetch(part.upload_url, { method: 'PUT', body: file.slice(start, start + up.part_size) });
+            // Through this server: the storage takes no upload from a view's origin.
+            const via = new URL(data.share_url);
+            via.pathname += '/part';
+            via.searchParams.set('to', part.upload_url);
+            const put = await fetch(via, { method: 'POST', body: file.slice(start, start + up.part_size) });
+            const got = await put.json().catch(() => ({}));
             if (!put.ok) throw new Error(`${file.name} did not upload.`);
-            parts.push({ part_number: part.part_number, etag: put.headers.get('etag') });
+            parts.push({ part_number: part.part_number, etag: got.etag });
           }
           const done = await fetch(up.complete_url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ parts }) });
           if (!done.ok) throw new Error(`${file.name} did not upload.`);

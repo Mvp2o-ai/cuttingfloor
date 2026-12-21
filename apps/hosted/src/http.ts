@@ -60,6 +60,9 @@ import { jsonBody, report, share } from './sound-routes.ts';
 import { uploadPage } from './upload-page.ts';
 import { WATCH_SCRIPT_SRC, watchPage } from './watch-page.ts';
 
+/** The largest attachment part a share passes on (Kazi's parts are 8 MB). */
+const SHARE_PART_BYTES = 16 * 1024 * 1024;
+
 export interface HttpOptions {
   runtime: Runtime;
   credentials: CredentialStore;
@@ -314,6 +317,45 @@ export function createHttpServer(options: HttpOptions): Server {
     options.accountUrl && isUser(owner) && /^[jm]_/.test(fileId)
       ? new URL(`/r/${fileId}/kazi`, options.accountUrl).href
       : undefined;
+  /**
+   * One attachment part (at most SHARE_PART_BYTES) PUT on to `to`, a presigned upload link on
+   * the page host's storage (an origin the gate names), with the ETag it answers.
+   */
+  const passPart = async (
+    req: IncomingMessage,
+    to: string,
+  ): Promise<{ code: number; body: unknown }> => {
+    let target: URL;
+    try {
+      target = new URL(to);
+    } catch {
+      req.resume();
+      return { code: 400, body: { code: 'bad_request', message: 'No upload link' } };
+    }
+    if (target.protocol !== 'https:' || !runtime.gate?.pageOrigins.includes(target.origin)) {
+      req.resume();
+      return { code: 400, body: { code: 'bad_request', message: 'Not an upload link here' } };
+    }
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += (chunk as Buffer).length;
+      if (size > SHARE_PART_BYTES)
+        return { code: 413, body: { code: 'bad_request', message: 'The part is too large' } };
+      chunks.push(chunk as Buffer);
+    }
+    const put = await fetch(target, {
+      method: 'PUT',
+      body: Buffer.concat(chunks),
+      signal: AbortSignal.timeout(120_000),
+    }).catch(() => undefined);
+    if (!put?.ok)
+      return {
+        code: 502,
+        body: { code: 'service_unavailable', message: 'The file did not upload. Try again.' },
+      };
+    return { code: 200, body: { etag: put.headers.get('etag') } };
+  };
   /** The page a watermarked file plays and is shared on (Kazi's); undefined once it is clean. */
   const watchPageOf = async (owner: string, fileId: string) => {
     const release = await runtime.gate?.markedRelease(owner, fileId).catch(() => undefined);
@@ -906,8 +948,12 @@ export function createHttpServer(options: HttpOptions): Server {
           res.writeHead(405, { ...cors, allow: 'POST, OPTIONS' }).end();
           return;
         }
+        // /part carries one part of an attachment on to the page host's storage: views run on
+        // origins that storage won't take a browser upload from, so the bytes pass through here
+        // (never kept), under the same signed link.
+        const part = url.pathname.endsWith('/part');
         const target = await runtime.shareTarget(
-          url.pathname,
+          part ? url.pathname.slice(0, -'/part'.length) : url.pathname,
           url.searchParams.get('exp'),
           url.searchParams.get('sig'),
         );
@@ -917,6 +963,11 @@ export function createHttpServer(options: HttpOptions): Server {
             code: 'forbidden',
             message: 'This share link has run out. Open the video again.',
           });
+          return;
+        }
+        if (part) {
+          const status = await passPart(req, url.searchParams.get('to') ?? '');
+          answer(status.code, status.body);
           return;
         }
         const body = VideoShareInput.safeParse(await jsonBody(req, 64 * 1024));

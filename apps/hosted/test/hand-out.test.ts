@@ -54,6 +54,7 @@ beforeAll(async () => {
         await writeFile(output, `${await readFile(input, 'utf8')}${MARK}`);
       },
       watchPage: (id) => `${KAZI}/v/cuttingfloor/${id}`,
+      pageOrigins: [KAZI],
       watched: async (owner, file) => {
         watched.push({ owner, release: file.release, sourceUrl: file.sourceUrl });
       },
@@ -235,6 +236,18 @@ describe('a watermarked file leaves with no download', () => {
         .status,
     ).toBe(400);
     expect(shared.length).toBe(before);
+    // An attachment part passes on only to the page host's storage, under the same link.
+    const part = (to: string, sig = link) => {
+      const u = new URL(sig);
+      u.pathname += '/part';
+      u.searchParams.set('to', to);
+      return fetch(u, { method: 'POST', body: 'bytes' });
+    };
+    expect((await part('https://elsewhere.example/upload')).status).toBe(400);
+    expect((await part('http://kazi.test/upload')).status).toBe(400);
+    expect(
+      (await part('https://kazi.test/upload', link.replace(/sig=[^&]+/, 'sig=AAAA'))).status,
+    ).toBe(403);
     await alice.close();
   });
 
