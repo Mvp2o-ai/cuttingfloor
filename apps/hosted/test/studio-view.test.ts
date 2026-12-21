@@ -185,6 +185,13 @@ describe.skipIf(!browserFound || !engineFound)('the live player', () => {
         (r) => r.status() >= 400 && process.stdout.write(`[view] ${r.status()} ${r.url()}\n`),
       );
     }
+    // The kick's zone list comes back late, so versions are prepared while it loads (as on a slow
+    // network): each asks for it, and it must still be sent, and the score applied, once.
+    await page.setRequestInterception(true);
+    page.on('request', (req) => {
+      if (!req.url().endsWith('/kit_808/zones.json')) return void req.continue();
+      setTimeout(() => req.continue(), 2000);
+    });
     await page.goto(`${base}/healthz`);
     await page.setContent(HOST_PAGE);
     await page.evaluate(
@@ -208,7 +215,15 @@ describe.skipIf(!browserFound || !engineFound)('the live player', () => {
 
   type Live = {
     cfLive: {
-      S: { playingRev: number; revision: number; peak: number; playing: boolean; applied: number };
+      S: {
+        playingRev: number;
+        revision: number;
+        peak: number;
+        playing: boolean;
+        applied: number;
+        instruments: Map<string, { zones: unknown }>;
+        busy: Set<string>;
+      };
     };
   };
   // Silence is -Infinity dB, which comes back from the page as null.
@@ -260,9 +275,18 @@ describe.skipIf(!browserFound || !engineFound)('the live player', () => {
         timeout: 60_000,
       });
       expect(await loudest(view, 1000)).toBeGreaterThan(-40);
-      // Playing shows Stop, and a version is applied once, not again at every poll.
+      // Both instruments in: the version was applied at Play and once more as each instrument's
+      // zone list came in, not again for each version that asked for it, nor at every poll.
+      await view.waitForFunction(
+        () => {
+          const S = (window as unknown as Live).cfLive.S;
+          return [...S.instruments.values()].filter((i) => i.zones).length === 2 && !S.busy.size;
+        },
+        { timeout: 30_000 },
+      );
       const steady = await state(view);
       expect(steady.stopShown).toBe(true);
+      expect(steady.applied).toBe(3);
       await new Promise((r) => setTimeout(r, 3000));
       expect((await state(view)).applied).toBe(steady.applied);
       if (policy) return;
