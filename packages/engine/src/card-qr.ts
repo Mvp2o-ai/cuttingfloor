@@ -1,21 +1,23 @@
 import { writeFile } from 'node:fs/promises';
 import QRCode from 'qrcode';
 
-// The QR code on a review copy's cards: it opens the file's release page, where its owner signs in
-// and removes the watermark. Dark modules on the cards' warm white, with the cut-square mark on a
-// dark badge in the middle (error correction H carries the modules the badge covers). Drawn
-// straight to a PPM, which ffmpeg overlays on the card, so no image library is needed.
+// The QR code that fades in over the last second of a review copy's end plate: it opens the link
+// burnMark is given (the file's watch page). Dark modules on the brand's warm white, with the
+// cut-square mark on a dark badge in the middle (error correction H carries the modules the badge
+// covers). Drawn straight to a PPM, which ffmpeg overlays on the plate, so no image library is
+// needed.
 
 export type CardShape = 'landscape' | 'portrait' | 'square';
 
 /**
- * Where the code sits on each card, in the card's own pixels (scripts/build-cards.ts draws the
- * warm white tile around it and the caption under it): the square's left, top and side.
+ * Where the code sits on each end plate, in the plate's own pixels (1920x1080, 1080x1920,
+ * 1080x1080; scripts/build-end-plate.ts keeps the words above it): the square's left, top and
+ * side, centred near the bottom, above the strip a phone app's own buttons cover on a tall frame.
  */
 export const CARD_QR: Record<CardShape, { x: number; y: number; size: number }> = {
-  landscape: { x: 1460, y: 520, size: 280 },
-  portrait: { x: 660, y: 1440, size: 300 },
-  square: { x: 820, y: 790, size: 180 },
+  landscape: { x: 840, y: 788, size: 240 },
+  portrait: { x: 390, y: 1380, size: 300 },
+  square: { x: 435, y: 818, size: 210 },
 };
 
 const BG = [0x08, 0x0a, 0x09] as const;

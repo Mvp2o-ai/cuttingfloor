@@ -1,0 +1,45 @@
+{
+  "take": "christian",
+  "voice": "Christian - Warm Documentary Narrator",
+  "voice_id": "KMLpM4tgKxYUlv81Ue0p",
+  "model_id": "eleven_multilingual_v2",
+  "text": "Cutting Floor. AI editing\u2026 solved.",
+  "voice_settings": {
+    "stability": 0.45,
+    "similarity_boost": 0.8,
+    "style": 0.25,
+    "speed": 1.0
+  },
+  "words": [
+    {
+      "word": "Cutting",
+      "start": 0.0,
+      "end": 0.302
+    },
+    {
+      "word": "Floor",
+      "start": 0.372,
+      "end": 0.685
+    },
+    {
+      "word": "AI",
+      "start": 0.848,
+      "end": 1.196
+    },
+    {
+      "word": "editing",
+      "start": 1.265,
+      "end": 1.683
+    },
+    {
+      "word": "solved",
+      "start": 2.101,
+      "end": 2.682
+    }
+  ],
+  "ping": 2.682,
+  "length": 3.582,
+  "loudness_lufs": -14.0,
+  "true_peak_dbfs": -1.0,
+  "ping_partials_hz": [1568, 2349]
+}
