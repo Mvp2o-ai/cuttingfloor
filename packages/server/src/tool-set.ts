@@ -242,6 +242,7 @@ export function buildTools(deps: ServerDeps): ToolSet {
   }
   drainTools(tools, deps.runtime);
   if (deps.access) gateTools(tools, deps.access);
+  handOutTools(tools, deps);
   registerTimelineTools(tools, deps);
   registerScoreTools(tools, deps);
   registerScoreRecordTool(tools, deps);
@@ -300,6 +301,18 @@ function drainTools(tools: ToolSet, runtime: Runtime): void {
     if (runtime.drain?.active && config.annotations?.readOnlyHint !== true)
       return toErrorResult(drainingError());
     return handler(args, ctx);
+  });
+}
+
+/**
+ * Every result leaves without a link to a file that has the watermark (Runtime.handOut): its
+ * page in place of its /watch/ link, a play link for views in `_meta`, no download.
+ */
+function handOutTools(tools: ToolSet, deps: ServerDeps): void {
+  wrapTools(tools, (_name, handler) => async (args, ctx) => {
+    const result = await handler(args, ctx);
+    if (!result || result.isError || !deps.runtime.gate) return result;
+    return (await deps.runtime.handOut(deps.owner(), result as never)) as typeof result;
   });
 }
 

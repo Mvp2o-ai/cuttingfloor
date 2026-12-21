@@ -80,8 +80,10 @@ function format(mime: unknown): string {
 export function exportText(
   out: Record<string, unknown>,
   job?: { id: string; status?: string; updated_at?: string },
+  /** The file's own link, for its name, where the result no longer gives it (watermarked). */
+  link?: string,
 ): string {
-  const name = nameOf(out.url);
+  const name = nameOf(typeof out.url === 'string' ? out.url : (link ?? ''));
   const audio = /^audio\//.test(String(out.mime_type ?? ''));
   const preview = out.preset === 'mp4_h264_fast';
   const lines: string[] = [];
@@ -98,10 +100,16 @@ export function exportText(
   lines.push(shape.join(' · '), '');
 
   const watch = audio ? 'Listen in a browser' : 'Watch in a browser';
-  const reviewLinks = [
-    `[Download](${out.url})`,
-    ...(out.page_url ? [`[${watch}](${out.page_url})`] : []),
-  ].join(' · ');
+  // A watermarked copy has no download: it plays in this server's player and on its page, where
+  // the user watches it and shares it for discussion (signed in).
+  const reviewLinks =
+    typeof out.url === 'string'
+      ? [`[Download](${out.url})`, ...(out.page_url ? [`[${watch}](${out.page_url})`] : [])].join(
+          ' · ',
+        )
+      : out.page_url
+        ? `Plays in the player; to watch or share it: [its page](${out.page_url}) (no download)`
+        : 'Plays in the player (no download); read the job again for its page';
   const qa =
     typeof out.qa_note === 'string' && !preview
       ? `Before you send it, check it against what they asked for with the QA skill: skills.get {slug: "${QA_SKILL}"}.`

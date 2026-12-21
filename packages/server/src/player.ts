@@ -51,6 +51,11 @@ export function mediaOrigins(runtime: ServerDeps['runtime']): string[] {
   return bucket && bucket !== origin ? [origin, bucket] : [origin];
 }
 
+const DISPLAY = {
+  availableDisplayModes: ['inline', 'fullscreen'],
+  preferredDisplayMode: 'fullscreen',
+};
+
 /** `_meta` for a tool whose results the player shows. */
 export const PLAYER_TOOL_META = { ui: { resourceUri: PLAYER_URI } };
 
@@ -58,8 +63,13 @@ export function registerPlayer(server: McpServer, deps: ServerDeps): void {
   // The page loads the file from this server, so the host lets the sandbox fetch media from it;
   // clipboard-write backs its Copy link button.
   const origin = new URL(deps.runtime.config.publicUrl).origin;
+  // Share for discussion posts to this server (a signed /share/ link) and sends attachments
+  // straight to the page's host (Kazi) and its storage: the gate's page origins.
   const ui = {
-    csp: { resourceDomains: mediaOrigins(deps.runtime) },
+    csp: {
+      resourceDomains: mediaOrigins(deps.runtime),
+      connectDomains: [origin, ...(deps.runtime.gate?.pageOrigins ?? [])],
+    },
     permissions: { clipboardWrite: {} },
     prefersBorder: false,
   };
@@ -78,7 +88,8 @@ export function registerPlayer(server: McpServer, deps: ServerDeps): void {
           uri: uri.href,
           mimeType: MCP_APP_MIME,
           text: PLAYER_HTML.replaceAll('__CONTRACTS__', JSON.stringify(contractOf(server))),
-          _meta: { ui: viewUi(server, ctx, ui, origin) },
+          // Pinned beside the chat where the host can (a side panel), as progress and studio are.
+          _meta: { ui: { ...viewUi(server, ctx, ui, origin), ...DISPLAY }, 'openai/ui': DISPLAY },
         },
       ],
     }),

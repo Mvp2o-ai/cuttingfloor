@@ -144,7 +144,11 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
     http?.close();
   });
 
-  async function open(caps: Rec, sameOrigin = false): Promise<{ page: Page; view: Frame }> {
+  async function open(
+    caps: Rec,
+    sameOrigin = false,
+    result: Rec = { content: [], structuredContent: got },
+  ): Promise<{ page: Page; view: Frame }> {
     const page = await browser.newPage();
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e instanceof Error ? e.message : String(e)));
@@ -173,7 +177,7 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
         (document.getElementById('v') as HTMLIFrameElement).srcdoc = html;
       },
       caps,
-      { content: [], structuredContent: got },
+      result,
       playerHtml,
     );
     const view = await new Promise<Frame>((resolve) => {
@@ -206,6 +210,85 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
       { timeout: 5000 },
       test,
     );
+
+  it('plays a watermarked file from its play link, with no download, and shares it for discussion', async () => {
+    // A share endpoint standing in for this server's /share/ route: what the dialog posts.
+    const posted: Rec[] = [];
+    const shareServer = createServer((req, res) => {
+      res.setHeader('access-control-allow-origin', '*');
+      res.setHeader('access-control-allow-headers', 'content-type');
+      if (req.method === 'OPTIONS') return void res.writeHead(204).end();
+      let body = '';
+      req.on('data', (c) => {
+        body += c;
+      });
+      req.on('end', () => {
+        posted.push(JSON.parse(body) as Rec);
+        res.setHeader('content-type', 'application/json');
+        res.end(
+          JSON.stringify({
+            version: 1,
+            page_url: 'https://kazi.test/v/cuttingfloor/m_x',
+            post_id: 'p1',
+            recipients: [{ email: 'friend@example.com', status: 'sent' }],
+            uploads: [],
+          }),
+        );
+      });
+    });
+    await new Promise<void>((r) => shareServer.listen(0, '127.0.0.1', r));
+    const shareUrl = `http://127.0.0.1:${(shareServer.address() as AddressInfo).port}/share/x`;
+    const page_url = `https://kazi.test/v/cuttingfloor/${mediaId}`;
+    const { page, view } = await open({}, false, {
+      content: [],
+      structuredContent: { ...got, url: null, watermarked: true, release_credits: 1, page_url },
+      _meta: {
+        'cuttingfloor/play_url': got.url,
+        'cuttingfloor/share_urls': { [mediaId]: shareUrl },
+      },
+    });
+    const state = await view.evaluate(() => ({
+      src: document.querySelector('video')?.getAttribute('src'),
+      nodownload: document.querySelector('video')?.getAttribute('controlslist'),
+      labels: [...document.querySelectorAll('.acts .lbl')].map((x) => x.textContent),
+    }));
+    expect(state.src).toBe(got.url);
+    expect(state.nodownload).toBe('nodownload');
+    expect(state.labels).toContain('Share');
+    expect(state.labels.some((l) => /^Remove the watermark/.test(l ?? ''))).toBe(true);
+    expect(state.labels).not.toContain('Download');
+    expect(state.labels).not.toContain('Copy link');
+
+    await view.evaluate(() => {
+      const share = [...document.querySelectorAll('.acts .act')].find(
+        (b) => b.textContent === 'Share',
+      ) as HTMLButtonElement;
+      share.click();
+    });
+    await view.waitForSelector('.sh');
+    await view.type('.sh input[type="text"]', 'friend@example.com');
+    await view.type('.sh textarea', 'Thoughts on the cut?');
+    await view.evaluate(() => {
+      const send = [...document.querySelectorAll('.sh .act')].find(
+        (b) => b.textContent === 'Send',
+      ) as HTMLButtonElement;
+      send.click();
+    });
+    await view.waitForFunction(
+      () => /Sent to 1 person/.test(document.querySelector('.sh .note')?.textContent ?? ''),
+      {
+        timeout: 5000,
+      },
+    );
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatchObject({
+      recipients: ['friend@example.com'],
+      message: 'Thoughts on the cut?',
+    });
+    expect(typeof posted[0]?.idempotency_key).toBe('string');
+    await page.close();
+    shareServer.close();
+  });
 
   it('keeps the agent current from the first render: playhead, marked range, playing', async () => {
     const { page, view } = await open({ updateModelContext: { text: {} } });

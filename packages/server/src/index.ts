@@ -53,6 +53,8 @@ export {
   type DownloadDay,
   FUNNEL_DAYS,
   HOSTED_SOUNDS,
+  PLAY_URL,
+  PLAY_URLS,
   Runtime,
   type RuntimeConfig,
   urlSecretKey,

@@ -5,9 +5,11 @@ import { agentName } from './funnel.ts';
 // What leaves the server through a signed link: one record per owner, file and UTC day
 // (`owners/{owner}/downloads/{file_id}.{day}.json`), counting saves, plays and watch pages. A
 // player asks for a file in many ranges; only a request from the start counts, so a play is one.
-// The baseline for the download gate: which exports people take away, and from where.
+// The baseline for the download gate: which exports people take away, and from where; and the
+// way to a clean copy: watch pages opened short of credits, presses of Remove that got it or were
+// refused, and refusals followed to Get credits.
 
-export type DownloadHow = 'download' | 'play' | 'page';
+export type DownloadHow = 'download' | 'play' | 'page' | 'released' | 'refused' | 'get_credits';
 
 export interface DownloadSeen {
   /** The owner key from the signed path. */
@@ -20,9 +22,18 @@ export interface DownloadSeen {
   range?: string | undefined;
   /** Where the link was used from, when it says (`via=view`: a chat view's Download button). */
   via?: string | undefined;
+  /** A watch page opened while the account has too few credits to remove the watermark. */
+  short?: boolean;
 }
 
-const FIELD = { download: 'downloads', play: 'plays', page: 'page_views' } as const;
+const FIELD = {
+  download: 'downloads',
+  play: 'plays',
+  page: 'page_views',
+  released: 'released',
+  refused: 'refused_short',
+  get_credits: 'get_credits',
+} as const;
 
 /** Whether a request is the start of a fetch, not a later range of one. */
 export function startsFetch(range: string | undefined): boolean {
@@ -50,13 +61,19 @@ export async function recordDownload(ws: Workspace, seen: DownloadSeen): Promise
   first[field] = 1;
   const viewSave = seen.how === 'download' && seen.via === 'view';
   if (viewSave) first.from_view = 1;
+  const shortView = seen.how === 'page' && seen.short === true;
+  if (shortView) first.short_views = 1;
   // Whichever request's write lands first makes the record; the others add to it (one that went
   // between the two, by expiring, is written again).
   for (let attempt = 0; attempt < 3; attempt += 1) {
     if (await days.insertOnce(id, first)) return;
     const now = await days.update(id, {
       set: { last_at: at },
-      inc: { [field]: 1, ...(viewSave ? { from_view: 1 } : {}) },
+      inc: {
+        [field]: 1,
+        ...(viewSave ? { from_view: 1 } : {}),
+        ...(shortView ? { short_views: 1 } : {}),
+      },
     });
     if (!now) continue;
     // Writes land in any order, so the earliest request names the day's first client, not the

@@ -86,6 +86,25 @@ export interface GateHooks {
    * review copy's cards opens. Without it the cards carry no code.
    */
   releasePage?: (id: string) => string;
+  /**
+   * The page a watermarked file is watched and shared on, by its release id (Kazi's page for the
+   * video). While the file is watermarked, results give it as page_url and no link to the file.
+   */
+  watchPage?: (releaseId: string) => string;
+  /**
+   * A watermarked file was handed out with its page: the hosting app tells the page's host
+   * (Kazi registers the video, idempotently) with a fresh signed link to the marked copy.
+   * Called at most once a day per file on this server; a failure is only logged.
+   */
+  /**
+   * The origins a view's share sends attachments to (the page's host and its storage), for the
+   * view's connectDomains.
+   */
+  pageOrigins?: string[];
+  watched?: (
+    owner: string,
+    file: { release: string; id: string; name: string; sourceUrl: string },
+  ) => Promise<void>;
 }
 
 /** Whether a file has the watermark now, and what removing the watermark costs. */
@@ -180,6 +199,49 @@ export class DownloadGate {
       return { watermarked: false };
     if (await this.#released(owner, gated.releaseId)) return { watermarked: false };
     return { watermarked: true, release_credits: gated.credits };
+  }
+
+  /**
+   * The release id of the file a signed link names while it has the watermark, undefined while
+   * it is clean: what a result hands out in its place (watchPage).
+   */
+  async markedRelease(owner: string, id: string): Promise<string | undefined> {
+    const gated = await this.#gated(owner, id);
+    if (!gated) return undefined;
+    if (!(await this.#kaziMade(owner, gated)) && (await this.#exempt(owner))) return undefined;
+    if (await this.#released(owner, gated.releaseId)) return undefined;
+    return gated.releaseId;
+  }
+
+  /** When each release was last told to the page's host (watched), on this server. */
+  readonly #told = new Map<string, number>();
+
+  /**
+   * Tells the hosting app a watermarked file was handed out with its page (GateHooks.watched),
+   * at most once a day per release here, in the background: the result never waits on it.
+   */
+  watched(owner: string, release: string, id: string, name: string): void {
+    const hook = this.#hooks.watched;
+    const at = this.#told.get(release) ?? 0;
+    if (!hook || Date.now() - at < 24 * 3_600_000) return;
+    this.#told.set(release, Date.now());
+    void (async () => {
+      const { url } = await this.#rt.signOutput(owner, id, name);
+      await hook(owner, { release, id, name, sourceUrl: url });
+    })().catch((error: Error) => {
+      this.#told.delete(release);
+      process.stderr.write(`gate: telling ${release}'s page: ${error.message}\n`);
+    });
+  }
+
+  /** Where a view's share sends attachments (GateHooks.pageOrigins). */
+  get pageOrigins(): string[] {
+    return this.#hooks.pageOrigins ?? [];
+  }
+
+  /** The page a watermarked file is watched and shared on; undefined where there is none. */
+  watchPage(releaseId: string): string | undefined {
+    return this.#hooks.watchPage?.(releaseId);
   }
 
   /** Whether a Kazi caller started the job that made a gated file. */
@@ -414,7 +476,7 @@ export class DownloadGate {
         'quota_exceeded',
         `Removing the watermark from this file uses ${credits(price)}; this account has ${credits(left)}`,
         {
-          hint: 'The file still downloads with the cuttingfloor watermark, and editing and exports keep working. Tell the user the watermark can be removed once their account has the credits',
+          hint: 'The file still plays and is shared with the cuttingfloor watermark (page_url; no download), and editing and exports keep working. Tell the user the watermark can be removed once their account has the credits',
           detail: { price, credits_left: left },
         },
       );
@@ -518,7 +580,7 @@ function kaziShort(price: number, left: number): CfError {
     'quota_exceeded',
     `Removing the watermark from this file uses ${credits(price)}; the user has ${credits(left)}`,
     {
-      hint: 'The file still downloads with the cuttingfloor watermark, and editing keeps working. Tell the user the watermark can be removed once they have the credits',
+      hint: 'The file still plays and is shared with the cuttingfloor watermark (page_url; no download), and editing keeps working. Tell the user the watermark can be removed once they have the credits',
       detail: { price, credits_left: left },
     },
   );
@@ -566,14 +628,15 @@ export function watermarkNote(
       : left === null
         ? '; their account has no credit cap'
         : `; they have ${credits(left)}${short ? ', too few' : ''}`;
-  const review = "Review copy, with watermark (cuttingfloor's logo on the picture): free";
+  const review =
+    "Review copy, with watermark (cuttingfloor's logo on the picture): free, no download; it plays in the player and on page_url, its page where they watch it and share it for discussion";
   if (final)
     return `Ask the user which copy they want, and give them that link. Final copy, without watermark (no QA required): final_url, ${credits(price)} once${has}${
       short ? ', so final_url shows how to get more' : ''
-    }. ${review}, url; check it against their request with the QA skill before sending it.`;
+    }. ${review}; check it against their request with the QA skill before sending it.`;
   return `This is the review copy, with watermark (cuttingfloor's logo on the picture), free. Final copy, without watermark: ${credits(price)}${has}. ${
     short
-      ? 'The review copy is what downloads until then.'
+      ? 'Until then it plays and is shared on page_url, with no download.'
       : 'Ask the user whether they want the final copy; export.release removes the watermark when they do.'
   }`;
 }

@@ -162,6 +162,18 @@
   .chip[data-k="ctx"] { transition: background .3s, color .3s; }
   .chip[data-k="ctx"].fresh { background: rgba(43,214,101,.22); color: #2bd665; }
   .acts { display: flex; gap: 6px; flex: none; }
+  .sh-back { position: fixed; inset: 0; z-index: 40; background: rgba(0,0,0,.45); display: grid; place-items: center; padding: 12px; }
+  .sh { width: min(440px, 100%); max-height: calc(100vh - 24px); overflow: auto; background: var(--card); color: var(--fg); border: 1px solid var(--line); border-radius: var(--radius); padding: 16px; display: grid; gap: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.4); }
+  .sh h2 { margin: 0; font-size: 16px; }
+  .sh p { margin: 0; color: var(--muted); font-size: 13px; }
+  .sh label { display: grid; gap: 4px; font-size: 12px; font-weight: 600; color: var(--muted); }
+  .sh input[type="text"], .sh textarea { font: inherit; font-size: 14px; color: var(--fg); background: var(--card-2); border: 1px solid var(--line); border-radius: 9px; padding: 8px 10px; }
+  .sh textarea { min-height: 72px; resize: vertical; }
+  .sh .row { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+  .sh .row.end { justify-content: flex-end; }
+  .sh .files { font-size: 12px; color: var(--muted); }
+  .sh .note { font-size: 12px; min-height: 1em; }
+  .sh .note.err { color: #e5484d; }
   .act { display: inline-flex; align-items: center; gap: 6px; height: 34px; padding: 0 12px; border-radius: 9px; font-weight: 600; font-size: 13px;
     background: var(--card-2); color: var(--fg); border: 1px solid var(--line); transition: background .15s, transform .1s; white-space: nowrap; }
   .act svg { width: 16px; height: 16px; }
@@ -371,7 +383,34 @@ __FINAL_COPY__
   }
   function nameOf(data) {
     if (data.name) return data.name;
-    try { return decodeURIComponent(new URL(data.url).pathname.split('/').pop()); } catch { return 'Untitled'; }
+    try { return decodeURIComponent(new URL(srcOf(data)).pathname.split('/').pop()); } catch { return 'Untitled'; }
+  }
+  // A watermarked file has no download link (url null): it plays from the short-lived link the
+  // result gives views in _meta, never shown to the model.
+  const PLAY = 'cuttingfloor/play_url';
+  const PLAYS = 'cuttingfloor/play_urls';
+  const SHARES = 'cuttingfloor/share_urls';
+  function srcOf(data) { return data.url || data.play_url || ''; }
+  /** Puts a result's play link (its _meta) on the file it is for, and on a job's result inside. */
+  function withPlay(data, meta) {
+    if (!data || !meta) return data;
+    const one = meta[PLAY];
+    const many = meta[PLAYS] || {};
+    const put = (d) => {
+      if (!d || typeof d !== 'object' || d.url) return;
+      const id = d.job_id || d.media_id || (/\/(j_[0-9a-z]{26}|m_[A-Za-z0-9_-]+)\b/.exec(d.uri || '') || [])[1];
+      d.play_url = (id && many[id]) || one || d.play_url;
+    };
+    put(data);
+    put(data.result);
+    // The owner's share link for the file's page, by release id (the page's last segment).
+    const shares = meta[SHARES] || {};
+    for (const d of [data, data.result]) {
+      if (!d || typeof d !== 'object' || !d.page_url) continue;
+      const release = String(d.page_url).split('/').pop();
+      if (shares[release]) d.share_url = shares[release];
+    }
+    return data;
   }
   function doing() {
     if (host.tool === 'media.get') return 'Getting the file';
@@ -431,6 +470,99 @@ __FINAL_COPY__
     return { node: el('div', { class: 'card' }, stage) };
   }
 
+  // Share for discussion: the people added get an email with a link to the video's page (Kazi),
+  // where they sign in, watch it and talk about it; the message and files start that discussion.
+  // The link itself is here too, and "See what they'll see" opens it.
+  function shareDialog(data) {
+    const back = el('div', { class: 'sh-back' });
+    const emails = el('input', { type: 'text', placeholder: 'name@example.com, another@example.com', autocomplete: 'email' });
+    const message = el('textarea', { placeholder: 'What should they look at?' });
+    const files = el('input', { type: 'file', multiple: true });
+    const list = el('div', { class: 'files' });
+    const note = el('div', { class: 'note', role: 'status' });
+    const send = el('button', { class: 'act primary' }, el('span', { class: 'lbl' }, 'Send'));
+    const copy = el('button', { class: 'act' }, icon('link'), el('span', { class: 'lbl' }, 'Copy link'));
+    const see = el('button', { class: 'act' }, icon('open'), el('span', { class: 'lbl' }, "See what they'll see"));
+    const cancel = el('button', { class: 'act' }, el('span', { class: 'lbl' }, 'Close'));
+    const box = el('div', { class: 'sh', role: 'dialog', 'aria-label': 'Share for discussion' },
+      el('h2', {}, 'Share for discussion'),
+      el('p', {}, "Each person gets an email with a link to the video's page. They sign in with that email to watch it and talk about it with you. It plays with the watermark; nobody can download it."),
+      el('label', {}, 'Emails', emails),
+      el('label', {}, 'Message', message),
+      el('label', {}, 'Attach files', files), list,
+      note,
+      el('div', { class: 'row end' }, copy, see, cancel, send));
+    back.append(box);
+    const close = () => back.remove();
+    back.addEventListener('click', (e) => { if (e.target === back) close(); });
+    cancel.addEventListener('click', close);
+    see.addEventListener('click', () => openLink(data.page_url));
+    function setNote(text, err) { note.textContent = text; note.classList.toggle('err', Boolean(err)); }
+    copy.addEventListener('click', async () => {
+      try { await navigator.clipboard.writeText(data.page_url); setNote('Link copied. Whoever opens it signs in to watch.'); }
+      catch { openLink(data.page_url); }
+    });
+    files.addEventListener('change', () => {
+      list.textContent = [...files.files].map((f) => `${f.name} (${bytes(f.size)})`).join(', ');
+    });
+    // One key per dialog: sending again after a dropped answer emails nobody twice.
+    const key = (crypto.randomUUID && crypto.randomUUID()) || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+    if (!data.share_url) {
+      send.disabled = true;
+      setNote('Sharing needs a fresh link: ask for the video again, then share.');
+    }
+    send.addEventListener('click', async () => {
+      const recipients = emails.value.split(/[\s,;]+/).map((x) => x.trim()).filter(Boolean);
+      if (!recipients.length) return setNote('Add at least one email.', true);
+      const picked = [...files.files];
+      send.disabled = true;
+      setNote('Sending…');
+      try {
+        const r = await fetch(data.share_url, {
+          method: 'POST',
+          headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({
+            recipients,
+            ...(message.value.trim() ? { message: message.value.trim() } : {}),
+            ...(picked.length ? { attachments: picked.map((f) => ({ name: f.name, content_type: f.type || 'application/octet-stream', size_bytes: f.size })) } : {}),
+            idempotency_key: key,
+          }),
+        });
+        const out = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(out.message || 'The share could not be sent.');
+        for (const [i, up] of (out.uploads || []).entries()) {
+          const file = picked.find((f) => f.name === up.name) || picked[i];
+          if (!file) continue;
+          const parts = [];
+          for (const part of up.parts) {
+            setNote(`Uploading ${file.name}…`);
+            const start = (part.part_number - 1) * up.part_size;
+            // Through this server: the storage takes no upload from a view's origin.
+            const via = new URL(data.share_url);
+            via.pathname += '/part';
+            via.searchParams.set('to', part.upload_url);
+            const put = await fetch(via, { method: 'POST', body: file.slice(start, start + up.part_size) });
+            const got = await put.json().catch(() => ({}));
+            if (!put.ok) throw new Error(`${file.name} did not upload.`);
+            parts.push({ part_number: part.part_number, etag: got.etag });
+          }
+          const done = await fetch(up.complete_url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ parts }) });
+          if (!done.ok) throw new Error(`${file.name} did not upload.`);
+        }
+        const all = out.recipients || [];
+        const failed = all.filter((x) => x.status === 'failed').map((x) => x.email);
+        const sent = all.length - failed.length;
+        setNote(failed.length ? `Sent to ${sent}; not to ${failed.join(', ')}.` : `Sent to ${sent} ${sent === 1 ? 'person' : 'people'}.`, failed.length > 0);
+        send.querySelector('.lbl').textContent = 'Sent';
+      } catch (e) {
+        setNote(String(e?.message || 'The share could not be sent.'), true);
+        send.disabled = false;
+      }
+    });
+    document.body.append(back);
+    emails.focus();
+  }
+
   // The strip under the stage: what it is, how big, and what to do with it.
   function infoStrip(data, kind) {
     const chips = el('div', { class: 'chips' });
@@ -448,7 +580,12 @@ __FINAL_COPY__
       el('div', { class: 'who' }, el('div', { class: 'name', title: name }, name), chips));
     const acts = el('div', { class: 'acts' });
     const shareUrl = data.page_url || data.url;
-    if (shareUrl) {
+    if (data.watermarked && data.page_url) {
+      // Its page on Kazi: where the people it is shared with watch and discuss it (signed in).
+      const share = el('button', { class: 'act', title: 'Share it for discussion: the people you add watch it on its page' }, icon('link'), el('span', { class: 'lbl' }, 'Share'));
+      share.addEventListener('click', () => shareDialog(data));
+      acts.append(share);
+    } else if (shareUrl) {
       // The link is signed for a while (24 hours by default); say how long, from its own expiry.
       let lasts = 'for a while';
       try {
@@ -474,11 +611,11 @@ __FINAL_COPY__
       acts.append(copy);
     }
     if (data.page_url) {
-      acts.append(el('button', { class: 'act', title: 'Open the watch page', onclick: () => openLink(data.page_url) },
+      acts.append(el('button', { class: 'act', title: data.watermarked ? "Open its page: what the people you share it with see" : 'Open the watch page', onclick: () => openLink(data.page_url) },
         icon('open'), el('span', { class: 'lbl' }, 'Open')));
     }
-    if (data.url) {
-      // Download: a watermarked file offers the final copy (watermark removed) or the review copy.
+    if (data.url || data.watermarked) {
+      // Download: a watermarked file has none until its watermark is removed (final-copy.js).
       const saver = window.cfFinalCopy({
         btnClass: 'act primary',
         icon: icon('down').outerHTML,
@@ -493,6 +630,7 @@ __FINAL_COPY__
         onReleased: (f) => {
           Object.assign(data, f);
           delete data.watermarked;
+          delete data.play_url;
           chips.querySelector('[data-k="mark"]')?.remove();
         },
       });
@@ -507,7 +645,7 @@ __FINAL_COPY__
     chip('bytes', bytes(data.bytes));
     if (data.preset) chip('preset', data.preset);
     if (data.expires_at) chip('expires', untilText(data.expires_at), new Date(data.expires_at).toLocaleString());
-    if (data.watermarked) chip('mark', 'Watermarked', 'The review copy. Download final removes the watermark.');
+    if (data.watermarked) chip('mark', 'Watermarked', 'Plays and shares free. Remove the watermark to download it.');
     return { node: info, chip, chips };
   }
 
@@ -535,7 +673,12 @@ __FINAL_COPY__
   // Video and audio share one player: custom controls over the stage.
   function mediaView(data, kind) {
     const isAudio = kind === 'audio';
-    const media = el(isAudio ? 'audio' : 'video', { src: data.url, preload: 'metadata', playsinline: true });
+    const media = el(isAudio ? 'audio' : 'video', { src: srcOf(data), preload: 'metadata', playsinline: true });
+    if (data.watermarked) {
+      // Plays, never offered for download.
+      media.setAttribute('controlslist', 'nodownload');
+      media.addEventListener('contextmenu', (e) => e.preventDefault());
+    }
     const stage = el('div', { class: `stage${isAudio ? ' audio' : ''}`, tabindex: '-1' });
     if (data.width && data.height) stage.style.setProperty('--ar', `${data.width} / ${data.height}`);
     const strip = infoStrip(data, kind);
@@ -574,7 +717,7 @@ __FINAL_COPY__
     const tip = el('div', { class: 'tip' });
     let thumb = null;
     if (!isAudio && matchMedia('(hover: hover)').matches) {
-      thumb = el('video', { src: data.url, muted: true, preload: 'none', playsinline: true });
+      thumb = el('video', { src: srcOf(data), muted: true, preload: 'none', playsinline: true });
       thumb.muted = true;
       tip.append(el('div', { class: 'thumb' }, thumb));
     }
@@ -888,7 +1031,7 @@ __FINAL_COPY__
 
     // Keyboard, the usual player keys.
     const onKey = (e) => {
-      if (e.target instanceof HTMLInputElement || e.metaKey || e.ctrlKey || e.altKey) return;
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement || e.metaKey || e.ctrlKey || e.altKey) return;
       const k = e.key.toLowerCase();
       if (k === ' ' || k === 'k') { if (e.target instanceof HTMLButtonElement && k === ' ') return; e.preventDefault(); toggle(); }
       else if (k === 'j' || k === 'arrowleft') { e.preventDefault(); nudge(-5); }
@@ -930,7 +1073,8 @@ __FINAL_COPY__
   }
 
   function imageView(data) {
-    const img = el('img', { class: 'pic', src: data.url, alt: nameOf(data) });
+    const img = el('img', { class: 'pic', src: srcOf(data), alt: nameOf(data) });
+    if (data.watermarked) img.addEventListener('contextmenu', (e) => e.preventDefault());
     const ambient = el('canvas', { class: 'ambient', width: '48', height: '27' });
     const stage = el('div', { class: 'stage' }, ambient, img);
     if (data.width && data.height) stage.style.setProperty('--ar', `${data.width} / ${data.height}`);
@@ -1014,7 +1158,7 @@ __FINAL_COPY__
         const r = await request('tools/call', { name: 'job.get', arguments: { job_id: jobId, contract: CONTRACTS['job.get'] } });
         if (mine !== following) return;
         misses = 0;
-        job = r?.structuredContent;
+        job = withPlay(r?.structuredContent, r?._meta);
         if (r?.isError) return failed((job?.message) || 'The job could not be read.');
       } catch (e) {
         if (mine !== following) return;
@@ -1033,7 +1177,7 @@ __FINAL_COPY__
 
   function render(data, fetched) {
     if (!data) return failed('Nothing to show.');
-    if (data.url) {
+    if (srcOf(data)) {
       const kind = kindOf(data);
       if (kind === 'video' || kind === 'audio') return show(mediaView(data, kind));
       if (kind === 'image') return show(imageView(data));
@@ -1058,7 +1202,7 @@ __FINAL_COPY__
       const r = await request('tools/call', { name: 'media.get', arguments: { media_id: mediaId, contract: CONTRACTS['media.get'] } });
       if (mine !== following) return;
       if (r?.isError) return failed((r.structuredContent?.message) || 'The file could not be read.');
-      render(r?.structuredContent, true);
+      render(withPlay(r?.structuredContent, r?._meta), true);
     } catch (e) {
       if (mine !== following) return;
       failed(`The file could not be read: ${e?.message ? e.message : 'the host did not answer'}.`, () => play(mediaId));
@@ -1073,7 +1217,7 @@ __FINAL_COPY__
       try { data = t && JSON.parse(t.text); } catch {}
     }
     if (result.isError) return failed((data?.message) || 'The call failed.');
-    render(data);
+    render(withPlay(data, result._meta));
   }
 
   window.addEventListener('message', (event) => {

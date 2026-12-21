@@ -55,7 +55,7 @@ export function expiryMessage(due: Due, accountUrl: string) {
       `cuttingfloor is a place to work, not storage: files go ${span(KEEP_MS.media)} after they were last used, and exports ${span(KEEP_MS.job)} after they finished.`,
       ...(due.soon.length ? [`Going within a day:\n${list(due.soon)}`] : []),
       ...(due.later.length ? [`Going in about 3 days:\n${list(due.later)}`] : []),
-      `Download what you want to keep. Using a file in an edit keeps it another ${span(KEEP_MS.media)}.`,
+      `Download what you want to keep (a watermarked video's link is its page, where it plays and is shared; it downloads once the watermark is removed). Using a file in an edit keeps it another ${span(KEEP_MS.media)}.`,
       `You get these emails because file reminders are on. Turn them off on your account page: ${accountUrl}#notifications`,
     ],
   };

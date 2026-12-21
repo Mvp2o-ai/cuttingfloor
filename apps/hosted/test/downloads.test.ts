@@ -41,4 +41,28 @@ describe('download records', () => {
       from_view: 1,
     });
   });
+
+  it('counts the way to a clean copy: short views, refusals, Get credits and releases', async () => {
+    const ws = new Workspace(await mkdtemp(join(tmpdir(), 'cf-downloads-')));
+    const seen = { owner: 'o', file_id: 'j_z', name: 'doc.mp4', userAgent: 'Mozilla/5.0' };
+    // The first write makes the record with the counter; the later ones add to it.
+    await recordDownload(ws, { ...seen, how: 'page', short: true });
+    await recordDownload(ws, { ...seen, how: 'page', short: true });
+    await recordDownload(ws, { ...seen, how: 'refused' });
+    await recordDownload(ws, { ...seen, how: 'get_credits' });
+    await recordDownload(ws, { ...seen, how: 'page' });
+    await recordDownload(ws, { ...seen, how: 'released' });
+    expect((await readDownloads(ws, 'o'))[0]).toMatchObject({
+      page_views: 3,
+      short_views: 2,
+      refused_short: 1,
+      get_credits: 1,
+      released: 1,
+    });
+    const other = { ...seen, file_id: 'j_w' };
+    await recordDownload(ws, { ...other, how: 'refused' });
+    const first = (await readDownloads(ws, 'o')).find((d) => d.file_id === 'j_w');
+    expect(first).toMatchObject({ refused_short: 1, page_views: 0 });
+    expect(first?.short_views).toBeUndefined();
+  });
 });

@@ -48,6 +48,7 @@ import {
 import { addressPage, wantsPage } from './address-page.ts';
 import type { DownloadSeen } from './downloads.ts';
 import { finalShortPage } from './final-page.ts';
+import { KaziRefused, type VideoShare, type VideoShareAnswer, VideoShareInput } from './kazi.ts';
 import type { KaziAdapter, KaziAuth } from './kazi-auth.ts';
 import { clientName } from './lifecycle.ts';
 import type { JwtTokenVerifier } from './oauth.ts';
@@ -59,9 +60,16 @@ import { jsonBody, report, share } from './sound-routes.ts';
 import { uploadPage } from './upload-page.ts';
 import { WATCH_SCRIPT_SRC, watchPage } from './watch-page.ts';
 
+/** The largest attachment part a share passes on (Kazi's parts are 8 MB). */
+const SHARE_PART_BYTES = 16 * 1024 * 1024;
+
 export interface HttpOptions {
   runtime: Runtime;
   credentials: CredentialStore;
+  /** A watermarked file's page on Kazi: sharing it for discussion (POST /share/…). */
+  videoPages?: {
+    share(owner: string, release: string, share: VideoShare): Promise<VideoShareAnswer>;
+  };
   /**
    * Hosted mode: bearer API keys, each mapped to the owner it acts as. Local mode passes none and
    * the server only answers on loopback host names.
@@ -309,6 +317,50 @@ export function createHttpServer(options: HttpOptions): Server {
     options.accountUrl && isUser(owner) && /^[jm]_/.test(fileId)
       ? new URL(`/r/${fileId}/kazi`, options.accountUrl).href
       : undefined;
+  /**
+   * One attachment part (at most SHARE_PART_BYTES) PUT on to `to`, a presigned upload link on
+   * the page host's storage (an origin the gate names), with the ETag it answers.
+   */
+  const passPart = async (
+    req: IncomingMessage,
+    to: string,
+  ): Promise<{ code: number; body: unknown }> => {
+    let target: URL;
+    try {
+      target = new URL(to);
+    } catch {
+      req.resume();
+      return { code: 400, body: { code: 'bad_request', message: 'No upload link' } };
+    }
+    if (target.protocol !== 'https:' || !runtime.gate?.pageOrigins.includes(target.origin)) {
+      req.resume();
+      return { code: 400, body: { code: 'bad_request', message: 'Not an upload link here' } };
+    }
+    const chunks: Buffer[] = [];
+    let size = 0;
+    for await (const chunk of req) {
+      size += (chunk as Buffer).length;
+      if (size > SHARE_PART_BYTES)
+        return { code: 413, body: { code: 'bad_request', message: 'The part is too large' } };
+      chunks.push(chunk as Buffer);
+    }
+    const put = await fetch(target, {
+      method: 'PUT',
+      body: Buffer.concat(chunks),
+      signal: AbortSignal.timeout(120_000),
+    }).catch(() => undefined);
+    if (!put?.ok)
+      return {
+        code: 502,
+        body: { code: 'service_unavailable', message: 'The file did not upload. Try again.' },
+      };
+    return { code: 200, body: { etag: put.headers.get('etag') } };
+  };
+  /** The page a watermarked file plays and is shared on (Kazi's); undefined once it is clean. */
+  const watchPageOf = async (owner: string, fileId: string) => {
+    const release = await runtime.gate?.markedRelease(owner, fileId).catch(() => undefined);
+    return release ? runtime.gate?.watchPage(release) : undefined;
+  };
   const hashedKeys = [...(options.apiKeys ?? new Map()).entries()].map(([key, owner]) => ({
     digest: createHash('sha256').update(key).digest(),
     owner,
@@ -536,6 +588,13 @@ export function createHttpServer(options: HttpOptions): Server {
           }
         }
         const cache = served.marked ? 'no-store' : undefined;
+        // Says why it is not for keeping, so a service that saves files (Kazi's from-url) refuses
+        // it and tells the person: a watermarked copy has no download until it is released.
+        if (served.marked)
+          res.setHeader(
+            'x-save-refused',
+            'watermarked review copy; remove the watermark to keep it',
+          );
         // Files in a bucket are fetched from it: the link is checked here, then answered with
         // a short-lived link to the file itself.
         if (served.blob && runtime.ws.blobs.remote) {
@@ -565,12 +624,6 @@ export function createHttpServer(options: HttpOptions): Server {
           return;
         }
         const name = decodeURIComponent(filePath.split('/').pop() ?? '');
-        if (req.method === 'GET')
-          options.onDownload?.({
-            ...signedFile(filePath, name),
-            how: 'page',
-            userAgent: req.headers['user-agent'] ?? '',
-          });
         // The page plays the file from where it is served: this server, or the bucket its link
         // redirects to, which the page must then be allowed to load from.
         const bucket = target.blob && runtime.ws.blobs.remote ? runtime.bucketOrigin : undefined;
@@ -585,6 +638,27 @@ export function createHttpServer(options: HttpOptions): Server {
           mark?.watermarked && req.method === 'GET'
             ? await runtime.gate?.credits(owner)
             : undefined;
+        if (req.method === 'GET')
+          options.onDownload?.({
+            ...signedFile(filePath, name),
+            how: 'page',
+            userAgent: req.headers['user-agent'] ?? '',
+            short: typeof left === 'number' && left < (mark?.release_credits ?? 0),
+          });
+        // A watermarked file has no download: its page (Kazi's), where it plays and is shared.
+        const page = mark?.watermarked
+          ? await watchPageOf(owner, signedFile(filePath, name).file_id)
+          : undefined;
+        if (page) {
+          res
+            .writeHead(302, {
+              location: page,
+              'cache-control': 'private, no-store',
+              'referrer-policy': 'no-referrer',
+            })
+            .end();
+          return;
+        }
         const from = bucket ? `'self' ${bucket}` : "'self'";
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8',
@@ -658,6 +732,13 @@ export function createHttpServer(options: HttpOptions): Server {
           } catch (error) {
             const detail = (error as { detail?: { price?: number; credits_left?: number } }).detail;
             if ((error as { code?: string }).code === 'quota_exceeded' && detail) {
+              options.onDownload?.({
+                owner,
+                file_id,
+                name,
+                how: 'refused',
+                userAgent: req.headers['user-agent'] ?? '',
+              });
               res.writeHead(402, {
                 'content-type': 'text/html; charset=utf-8',
                 'cache-control': 'private, no-store',
@@ -668,8 +749,8 @@ export function createHttpServer(options: HttpOptions): Server {
                   name,
                   price: detail.price ?? 0,
                   left: detail.credits_left ?? 0,
-                  reviewUrl: file,
-                  accountUrl: options.accountUrl ?? 'https://cuttingfloor.ai/account',
+                  watchUrl: await watchPageOf(owner, file_id),
+                  creditsUrl: `/credits/${url.pathname.slice('/final/'.length)}?${new URLSearchParams({ exp: exp ?? '', sig: sig ?? '' })}`,
                   kaziUrl: kaziWay(owner, file_id),
                 }),
               );
@@ -682,11 +763,47 @@ export function createHttpServer(options: HttpOptions): Server {
             return;
           }
         }
+        if (req.method !== 'HEAD' && runtime.gate && ref)
+          options.onDownload?.({
+            owner,
+            file_id,
+            name,
+            how: 'released',
+            userAgent: req.headers['user-agent'] ?? '',
+          });
         const back = `/watch/${url.pathname.slice('/final/'.length)}?${new URLSearchParams({ exp: exp ?? '', sig: sig ?? '' })}`;
         res
           .writeHead(req.method === 'POST' ? 303 : 302, {
             location: req.method === 'POST' ? back : file,
             'cache-control': 'private, no-store',
+          })
+          .end();
+        return;
+      }
+      // Get credits on the page a refused final copy shows: counted against that file, then on to
+      // the account page, where credits are bought. The same signature as the file's link.
+      if (url.pathname.startsWith('/credits/') && req.method === 'GET') {
+        const filePath = `/outputs/${url.pathname.slice('/credits/'.length)}`;
+        const target = await runtime.outputTarget(
+          filePath,
+          url.searchParams.get('exp'),
+          url.searchParams.get('sig'),
+        );
+        if (!target) {
+          res.writeHead(403, { 'content-type': 'text/plain' }).end(refusedLink(url));
+          return;
+        }
+        const name = decodeURIComponent(filePath.split('/').pop() ?? '');
+        options.onDownload?.({
+          ...signedFile(filePath, name),
+          how: 'get_credits',
+          userAgent: req.headers['user-agent'] ?? '',
+        });
+        res
+          .writeHead(302, {
+            location: options.accountUrl ?? 'https://cuttingfloor.ai/account',
+            'cache-control': 'private, no-store',
+            'referrer-policy': 'no-referrer',
           })
           .end();
         return;
@@ -802,6 +919,81 @@ export function createHttpServer(options: HttpOptions): Server {
             'cache-control': 'no-store',
           })
           .end(JSON.stringify(body));
+        return;
+      }
+      // Share for discussion, from the owner's own view: the link it posts to is signed for the
+      // owner and the file (a result's _meta), and the share is made on Kazi, which emails each
+      // recipient a link to the video's page.
+      if (url.pathname.startsWith('/share/')) {
+        const cors = {
+          'access-control-allow-origin': '*',
+          'access-control-allow-methods': 'POST, OPTIONS',
+          'access-control-allow-headers': 'content-type',
+          'access-control-max-age': '86400',
+        };
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204, cors).end();
+          return;
+        }
+        const answer = (status: number, body: unknown) =>
+          res
+            .writeHead(status, {
+              ...cors,
+              'content-type': 'application/json',
+              'cache-control': 'no-store',
+            })
+            .end(JSON.stringify(body));
+        if (req.method !== 'POST') {
+          req.resume();
+          res.writeHead(405, { ...cors, allow: 'POST, OPTIONS' }).end();
+          return;
+        }
+        // /part carries one part of an attachment on to the page host's storage: views run on
+        // origins that storage won't take a browser upload from, so the bytes pass through here
+        // (never kept), under the same signed link.
+        const part = url.pathname.endsWith('/part');
+        const target = await runtime.shareTarget(
+          part ? url.pathname.slice(0, -'/part'.length) : url.pathname,
+          url.searchParams.get('exp'),
+          url.searchParams.get('sig'),
+        );
+        if (!target) {
+          req.resume();
+          answer(403, {
+            code: 'forbidden',
+            message: 'This share link has run out. Open the video again.',
+          });
+          return;
+        }
+        if (part) {
+          const status = await passPart(req, url.searchParams.get('to') ?? '');
+          answer(status.code, status.body);
+          return;
+        }
+        const body = VideoShareInput.safeParse(await jsonBody(req, 64 * 1024));
+        if (!body.success) {
+          answer(400, {
+            code: 'bad_request',
+            message: body.error.issues[0]?.message ?? 'Bad share',
+          });
+          return;
+        }
+        if (!options.videoPages) {
+          answer(503, { code: 'service_unavailable', message: 'Sharing is not set up here' });
+          return;
+        }
+        try {
+          answer(200, await options.videoPages.share(target.owner, target.release, body.data));
+        } catch (error) {
+          process.stderr.write(`share: ${target.release}: ${(error as Error).message}\n`);
+          answer(error instanceof KaziRefused ? 400 : 502, {
+            code: error instanceof KaziRefused ? 'bad_request' : 'service_unavailable',
+            message:
+              error instanceof KaziRefused
+                ? (error as Error).message
+                : 'The share could not be sent just now. Try again in a moment.',
+          });
+        }
         return;
       }
       if (options.route && (await options.route(req, res, url))) return;

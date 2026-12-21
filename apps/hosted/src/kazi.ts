@@ -1,7 +1,10 @@
+import * as z from 'zod/v4';
+
 // Kazi, cuttingfloor's sister product, over its partner API: the one-time link that takes someone
-// who just signed up on our site on into Kazi. Nothing else: each product keeps its own credits
-// (ours are ledger.ts) and its own activity. Server to server, with a bearer key whose hash Kazi
-// holds.
+// who just signed up on our site on into Kazi, and the page a watermarked video is watched and
+// shared on (/v/cuttingfloor/<release id>, video page contract v1). Nothing else: each product
+// keeps its own credits (ours are ledger.ts) and its own activity. Server to server, with a bearer
+// key whose hash Kazi holds.
 
 /** Kazi refused the request's shape: sending it again won't help. */
 export class KaziRefused extends Error {}
@@ -33,6 +36,31 @@ export class Kazi {
     return this.#call('POST', '/api/partner/cuttingfloor/handoff', body);
   }
 
+  /**
+   * Registers a watermarked file's page, idempotently: Kazi fetches `source_url` (the marked
+   * copy) only later, and a fresh one replaces the old until it has.
+   */
+  registerVideo(
+    id: string,
+    body: {
+      source_url: string;
+      content_type: string;
+      title?: string;
+      owner_email: string;
+      release_url: string;
+    },
+  ): Promise<{ version: number; page_url: string; status: string }> {
+    return this.#call('PUT', `/api/partner/videos/${encodeURIComponent(id)}`, body);
+  }
+
+  /**
+   * Shares a registered video for discussion: Kazi emails each new recipient a link to its page
+   * and posts the message and attachments there; `uploads` are where the attachments' bytes go.
+   */
+  shareVideo(id: string, body: VideoShare & { owner_email: string }): Promise<VideoShareAnswer> {
+    return this.#call('POST', `/api/partner/videos/${encodeURIComponent(id)}/shares`, body);
+  }
+
   async #call<T>(method: string, path: string, body?: unknown): Promise<T> {
     const res = await fetch(`${this.#url}${path}`, {
       method,
@@ -48,4 +76,41 @@ export class Kazi {
     if (!res.ok) throw new Error(`Kazi ${method} ${path.split('?')[0]}: ${res.status}`);
     return out;
   }
+}
+
+/** A share of a video for discussion, as the owner's view sends it (Kazi's limits). */
+export const VideoShareInput = z.object({
+  recipients: z.array(z.email()).min(1).max(20),
+  message: z.string().max(4000).optional(),
+  attachments: z
+    .array(
+      z.object({
+        name: z.string().min(1).max(255),
+        content_type: z.string().min(1).max(255),
+        size_bytes: z
+          .number()
+          .int()
+          .positive()
+          .max(200 * 1024 * 1024),
+      }),
+    )
+    .max(10)
+    .optional(),
+  idempotency_key: z.string().min(8).max(200),
+});
+export type VideoShare = z.infer<typeof VideoShareInput>;
+
+/** Kazi's answer to a share: who was emailed, and where each attachment's bytes go. */
+export interface VideoShareAnswer {
+  version: number;
+  page_url: string;
+  post_id: string;
+  recipients: Array<{ email: string; status: string }>;
+  uploads: Array<{
+    name: string;
+    asset_id: string;
+    part_size: number;
+    parts: Array<{ part_number: number; upload_url: string }>;
+    complete_url: string;
+  }>;
 }

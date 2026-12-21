@@ -86,7 +86,7 @@ export function registerRenderTools(server: ToolHost, deps: ServerDeps): void {
     {
       title: 'Render frames',
       description:
-        'Look at a timeline (or a media file): up to 16 frames as one contact-sheet image (layout grid) or one image each (single). Times are timeline seconds, or media seconds for a media, each showing the nearest frame (the result gives its time); a picture that can be see-through (alpha or a palette) is shown over a light checkerboard, so transparency shows as checks and a background baked into the file as itself. size full: up to 4 frames at the sequence (or media) size from the original media, for thumbnails and stills to keep. format webp (default), png or jpeg, with quality for webp and jpeg. Each image comes inline and with a signed download url.',
+        'Look at a timeline (or a media file): up to 16 frames as one contact-sheet image (layout grid) or one image each (single). Times are timeline seconds, or media seconds for a media, each showing the nearest frame (the result gives its time); a picture that can be see-through (alpha or a palette) is shown over a light checkerboard, so transparency shows as checks and a background baked into the file as itself. size full: up to 4 frames at the sequence (or media) size from the original media, for thumbnails and stills to keep. format webp (default), png or jpeg, with quality for webp and jpeg. Each image comes inline and with a signed download url (hosted: none while it has the watermark; full-size images come inline with it).',
       inputSchema: RenderFramesInput,
       outputSchema: RenderFramesResult,
       // Not read-only: each image is kept under outputs/ for its signed link.
@@ -108,11 +108,17 @@ export function registerRenderTools(server: ToolHost, deps: ServerDeps): void {
         data: Buffer,
         fps: { num: number; den: number },
       ) => {
-        content.push({ type: 'image', data: data.toString('base64'), mimeType: mime });
         const key = `${uri}\0${args.size}\0${args.long_edge}\0${quality ?? ''}`;
         const dir = `f_${createHash('sha256').update(key).digest('hex').slice(0, 26)}`;
         const name = `${uri.split('/')[3]}-${frames.join('_')}.${imageExtension(args.format)}`;
         await rt.outputs.write(owner, dir, name, data, 'frames');
+        // A full-size frame is a picture to keep: inline it comes as its link does, with the
+        // watermark while that is on. Smaller ones are for looking and come as rendered.
+        const shown =
+          args.size === 'full' && rt.gate
+            ? await markedBytes(rt, owner, dir, name).catch(() => undefined)
+            : undefined;
+        content.push({ type: 'image', data: (shown ?? data).toString('base64'), mimeType: mime });
         const { url, expiresAt } = await rt.signOutput(owner, dir, name);
         images.push({
           uri,
@@ -182,7 +188,7 @@ export function registerRenderTools(server: ToolHost, deps: ServerDeps): void {
           ? [
               deps.payer === 'kazi'
                 ? 'A picture export (video, GIF) comes without watermark and costs the user\'s Kazi credits once, priced by its finished length, when its finished result reaches you (_meta["ai.apifunnel/credits"] says how many); when their credits don\'t cover it, it is the review copy with a watermark until export.release.'
-                : "A picture export (video, GIF) downloads with a cuttingfloor watermark, for reviewing, which is free, until it is released (export.release, priced by length); the result says when it has one, the price and the user's credits.",
+                : "A picture export (video, GIF) has a cuttingfloor watermark until it is released (export.release, priced by length): until then it has no download (url null) and plays and is shared on page_url, its page; the result says when it has one, the price and the user's credits.",
             ]
           : []),
         'The server keeps the file 7 days, as a working copy: when the user has a finished piece to keep, offer to save it from the url where they keep their files, and media.import it to use it again.',
@@ -459,7 +465,9 @@ export function registerRenderTools(server: ToolHost, deps: ServerDeps): void {
           throw new CfError('not_found', `No job ${args.job_id}`, {
             hint: `Finished jobs are kept ${span(KEEP_MS.job)}`,
           });
-        const shown = ok(view(job), extra(job));
+        // The result's _meta comes along too (a view's play link for a watermarked file).
+        const meta = mode === 'full' ? (job.result as ToolResult | undefined)?._meta : undefined;
+        const shown = { ...ok(view(job), extra(job)), ...(meta ? { _meta: meta } : {}) };
         // A finished export reads as its own result does: the copies to offer first, in words.
         const words = (
           job.result as { content?: Array<{ type: string; text?: string }> } | undefined
@@ -546,6 +554,22 @@ export function registerRenderTools(server: ToolHost, deps: ServerDeps): void {
       return ok(jobView(job));
     }),
   );
+}
+
+/** A kept file's bytes as its signed link serves them: its watermarked copy while it has one. */
+async function markedBytes(
+  rt: ServerDeps['runtime'],
+  owner: string,
+  id: string,
+  name: string,
+): Promise<Buffer | undefined> {
+  const gate = rt.gate;
+  if (!gate || !(await gate.markedRelease(owner, id))) return undefined;
+  const served = await gate.serve(owner, id, name, { blob: rt.outputs.key(owner, id, name) });
+  if (!served.marked || !served.blob) return undefined;
+  const chunks: Buffer[] = [];
+  for await (const chunk of await rt.ws.blobs.get(served.blob)) chunks.push(chunk as Buffer);
+  return Buffer.concat(chunks);
 }
 
 /**

@@ -113,7 +113,7 @@ ${og}
   <div class="stage">${player}${o.mark && kind === 'video' ? overButton(o.mark) : ''}</div>
   <footer>
     <h1>${name}</h1>
-    <span class="meta"><a href="${href}" download>Download</a> · link works until <time datetime="${o.expiresAt.toISOString()}">${o.expiresAt.toUTCString()}</time></span>
+    <span class="meta">${o.mark ? '' : `<a href="${href}" download>Download</a> · `}link works until <time datetime="${o.expiresAt.toISOString()}">${o.expiresAt.toUTCString()}</time></span>
   </footer>
   ${o.mark ? markBlock(o.mark) : ''}
   ${o.madeWith ? `<p class="made">Made with <a href="${esc(o.madeWith)}">cuttingfloor</a></p>` : ''}
@@ -137,7 +137,7 @@ function markBlock(mark: {
   kaziUrl?: string | undefined;
 }) {
   const has = typeof mark.left === 'number' ? `; you have ${credits(mark.left)}` : '';
-  return `<p class="mark">This file has a cuttingfloor watermark. Removing it uses ${credits(mark.credits)}${has}. From then on this link plays and downloads it without the watermark.</p>
+  return `<p class="mark">This file has a cuttingfloor watermark, and no download until it is removed. Removing it uses ${credits(mark.credits)}${has}. From then on this link plays and downloads it without the watermark.</p>
   <form method="post" action="${esc(mark.finalUrl)}"><button type="submit">Remove the watermark · ${credits(mark.credits)}</button></form>${mark.kaziUrl ? `\n  ${kaziOffer(mark.kaziUrl)}` : ''}`;
 }
 

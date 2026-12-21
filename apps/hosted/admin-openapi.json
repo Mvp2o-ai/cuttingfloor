@@ -460,6 +460,22 @@
             "description": "Of the saves, those from a chat view's Download button",
             "type": "number"
           },
+          "short_views": {
+            "description": "Of the watch pages, those opened while the account had too few credits to remove the watermark. Recorded from 2026-12-21",
+            "type": "number"
+          },
+          "released": {
+            "description": "Presses of Remove the watermark (the page button or the final link) that got the clean copy. Recorded from 2026-12-21",
+            "type": "number"
+          },
+          "refused_short": {
+            "description": "Presses refused for too few credits. Recorded from 2026-12-21",
+            "type": "number"
+          },
+          "get_credits": {
+            "description": "Of those refusals, the times Get credits was followed to the account page. Recorded from 2026-12-21",
+            "type": "number"
+          },
           "agent": {
             "type": "string",
             "description": "The client of the day's first request, from its User-Agent (e.g. Mozilla, openai-mcp)"

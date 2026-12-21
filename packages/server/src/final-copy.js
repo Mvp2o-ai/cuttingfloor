@@ -1,7 +1,8 @@
-// The Download control the player and the editor share: a watermarked file downloads as the final
-// copy (the watermark removed with export.release, which spends its release_credits once) or as
-// the review copy (watermarked, free). The user's click on "Download final", with the price shown
-// beside their balance, is their go-ahead. A file without the watermark downloads as it is.
+// The Download control the player and the editor share. A watermarked file has no download: the
+// control is "Remove the watermark · N", which spends its release_credits once (export.release)
+// and then downloads the clean file; the user's click, with the price shown beside their balance,
+// is their go-ahead. Short of credits, it says so and links pricing. Until then the file plays in
+// the view and on its page (page_url). A file without the watermark downloads as it is.
 // player.ts inlines it at the top of each view's script; it defines window.cfFinalCopy.
 (() => {
   const CSS = `
@@ -40,7 +41,7 @@
   function releaseRef(file) {
     if (file.media_id) return { media_id: file.media_id };
     const job = /\/(j_[0-9a-z]{26})(?:\/|$)/.exec(
-      `${file.uri || ''} ${file.url ? new URL(file.url).pathname : ''}`,
+      `${file.uri || ''} ${file.url ? new URL(file.url).pathname : ''} ${file.page_url ? new URL(file.page_url).pathname : ''}`,
     );
     return job ? { job_id: job[1] } : null;
   }
@@ -73,7 +74,6 @@
     const lbl = go.querySelector('.lbl');
 
     let file = null;
-    let choice = 'final';
     let busy = false;
 
     const price = () => file?.release_credits ?? 0;
@@ -92,13 +92,8 @@
         go.title = file?.watermarked ? 'Download the file (watermarked)' : 'Download the file';
         return;
       }
-      if (choice === 'final') {
-        lbl.innerHTML = `Download final <span class="fc-price">· ${n(price())}</span>`;
-        go.title = `Removes the watermark for ${credits(price())}${typeof left() === 'number' ? ` (you have ${n(left())})` : ''}, then downloads`;
-      } else {
-        lbl.textContent = 'Download review';
-        go.title = 'Download the watermarked copy, free';
-      }
+      lbl.innerHTML = `Remove the watermark <span class="fc-price">· ${n(price())}</span>`;
+      go.title = `Removes the watermark for ${credits(price())}${typeof left() === 'number' ? ` (you have ${n(left())})` : ''}, then downloads the clean copy`;
     }
 
     function paintMenu() {
@@ -113,20 +108,11 @@
             : credits(price());
       const short = !affords();
       menu.innerHTML = `
-        <label class="fc-opt${short ? ' off' : ''}"><input type="radio" name="fc-copy" value="final"${choice === 'final' ? ' checked' : ''}${short ? ' disabled' : ''}>
-          <b>Final copy</b><span>No watermark · ${cost}</span>
-          ${short ? `<button class="fc-buy" type="button">${GET_MORE.label}</button>` : ''}</label>
-        <label class="fc-opt"><input type="radio" name="fc-copy" value="review"${choice === 'review' ? ' checked' : ''}>
-          <b>Review copy</b><span>Watermarked · free</span></label>
-        <details class="fc-why"><summary>What's the difference?</summary>
-          <p>The review copy is for watching and sharing for feedback, so it carries a small cuttingfloor mark. The final copy is the one to post: it uses credits once, priced by its length, and after that every link to this file is clean.</p></details>`;
-      for (const r of menu.querySelectorAll('input')) {
-        r.onchange = () => {
-          choice = r.value;
-          paint();
-          close();
-        };
-      }
+        <div class="fc-opt off"><span></span>
+          <b>Remove the watermark</b><span>${cost}</span>
+          ${short ? `<button class="fc-buy" type="button">${GET_MORE.label}</button>` : ''}</div>
+        <details class="fc-why" open><summary>Why is there a watermark?</summary>
+          <p>Watching and sharing are free: this copy plays here and on its page, where the people you share it with watch and discuss it. It has no download. Removing the watermark uses credits once, priced by its length; then it downloads clean.</p></details>`;
       menu.querySelector('details').ontoggle = place;
       const buy = menu.querySelector('.fc-buy');
       if (buy)
@@ -171,7 +157,8 @@
 
     go.onclick = async () => {
       if (!file || busy) return;
-      if (!marked() || choice === 'review') return o.save(file);
+      if (!marked()) return o.save(file);
+      if (!affords()) return menu.hidden ? open() : close();
       busy = true;
       go.setAttribute('aria-busy', 'true');
       lbl.textContent = 'Removing watermark…';
@@ -193,7 +180,6 @@
         o.save(file);
       } catch (e) {
         o.toast(String(e?.message || 'The watermark could not be removed').split('\n')[0]);
-        if (/credit|quota/i.test(String(e?.message))) choice = 'review';
       } finally {
         busy = false;
         go.removeAttribute('aria-busy');
@@ -203,14 +189,12 @@
 
     return {
       node,
-      // Called again whenever the view repaints: the choice resets only for a different file.
+      // Called again whenever the view repaints; the menu closes only for a different file.
       set(f) {
-        const fresh = (f?.url || null) !== (file?.url || null);
+        const key = (x) => x?.url || x?.uri || x?.media_id || null;
+        const fresh = key(f) !== key(file);
         file = f || null;
-        if (fresh) {
-          if (file?.watermarked) choice = affords() ? 'final' : 'review';
-          close();
-        }
+        if (fresh) close();
         if (!busy) paint();
       },
     };
