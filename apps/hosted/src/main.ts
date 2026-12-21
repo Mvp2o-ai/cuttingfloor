@@ -222,8 +222,16 @@ const videoPages =
           // Registered again first, with a fresh link: Kazi copies the video when it is shared.
           const file = await runtime.gate?.lookup(owner, release);
           if (!file) throw new Error('the file is not here any more');
-          const { url } = await runtime.signOutput(owner, file.id, file.name);
-          const email = await this.register(owner, { release, name: file.name, sourceUrl: url });
+          // A media's own link names it with the extension its format takes (a still may have
+          // none in its name), which is what its content type is read from.
+          const record = file.id.startsWith('m_')
+            ? await runtime.media.find(owner, file.id)
+            : undefined;
+          const { url } =
+            (record && (await runtime.signMedia(owner, record))) ??
+            (await runtime.signOutput(owner, file.id, file.name));
+          const name = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? file.name);
+          const email = await this.register(owner, { release, name, sourceUrl: url });
           return kazi.shareVideo(release, { ...share, owner_email: email });
         },
       }

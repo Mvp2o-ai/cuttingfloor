@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.103.2
+
+### Patch Changes
+
+- b7b98a4: Sharing a watermarked still for discussion works: its page is registered with the picture's real type.
+
 ## 0.103.1
 
 ### Patch Changes
