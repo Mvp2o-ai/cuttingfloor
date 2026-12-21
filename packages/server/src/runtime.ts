@@ -68,6 +68,9 @@ export const PLAY_URL = 'cuttingfloor/play_url';
 export const PLAY_URLS = 'cuttingfloor/play_urls';
 /** How long a play link works: a view or app reads the result again for a fresh one. */
 export const PLAY_URL_TTL_MS = 60 * 60_000;
+/** The `_meta` key of the link the owner's view posts a share to, by release id. */
+export const SHARE_URLS = 'cuttingfloor/share_urls';
+const SHARE_URL_TTL_MS = 60 * 60_000;
 
 /** What handOut takes and gives: a tool's result, or the stored result of a job. */
 export interface HandedOut {
@@ -916,9 +919,14 @@ export class Runtime {
         };
       });
     const play: Record<string, string> = {};
+    const share: Record<string, string> = {};
     for (const [id, m] of gone) {
       if (id.startsWith('f_')) continue;
       play[id] = (await this.signOutput(owner, id, m.name, PLAY_URL_TTL_MS)).url;
+      if (gate.watchPage(m.release)) {
+        share[m.release] = await this.signShare(owner, m.release);
+        gate.watched(owner, m.release, id, m.name);
+      }
     }
     const plays = Object.values(play);
     return {
@@ -931,6 +939,7 @@ export class Runtime {
               ...result._meta,
               ...(plays.length === 1 ? { [PLAY_URL]: plays[0] } : {}),
               [PLAY_URLS]: play,
+              ...(Object.keys(share).length ? { [SHARE_URLS]: share } : {}),
             },
           }
         : {}),
@@ -1006,6 +1015,35 @@ export class Runtime {
    * Checks a signed output URL and names what it is a link to, without fetching it: the blob,
    * or the local file of a path import. Undefined when invalid or expired.
    */
+  /**
+   * The link a view posts a share of a watermarked file to (/share/<owner key>/<release id>),
+   * signed for SHARE_URL_TTL_MS: the owner's own view gets it in a result's _meta, never the model.
+   */
+  async signShare(owner: string, release: string): Promise<string> {
+    const exp = Date.now() + SHARE_URL_TTL_MS;
+    const path = `/share/${ownerKey(owner)}/${release}`;
+    const sig = createHmac('sha256', await this.secret())
+      .update(`${path}\n${exp}`)
+      .digest('base64url');
+    return `${this.config.publicUrl}${path}?exp=${exp}&sig=${sig}`;
+  }
+
+  /** The owner and release id a signed /share/ link names, or undefined when it doesn't check out. */
+  async shareTarget(
+    pathname: string,
+    exp: string | null,
+    sig: string | null,
+  ): Promise<{ owner: string; release: string } | undefined> {
+    const m = /^\/share\/([A-Za-z0-9_-]{1,64})\/((?:j|m)_[0-9a-z]{26})$/.exec(pathname);
+    if (!m || !exp || !sig || !(Number(exp) > Date.now())) return undefined;
+    const expected = createHmac('sha256', await this.secret())
+      .update(`${pathname}\n${exp}`)
+      .digest();
+    const given = Buffer.from(sig, 'base64url');
+    if (given.length !== expected.length || !timingSafeEqual(given, expected)) return undefined;
+    return { owner: m[1] ?? '', release: m[2] ?? '' };
+  }
+
   async outputTarget(
     pathname: string,
     exp: string | null,

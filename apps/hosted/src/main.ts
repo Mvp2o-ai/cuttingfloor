@@ -3,7 +3,7 @@ import { fileURLToPath } from 'node:url';
 import { MongoRecords } from '@cuttingfloor/core';
 import { LocalCredentialStore } from '@cuttingfloor/credentials';
 import { LOW_CREDITS } from '@cuttingfloor/plans';
-import { configFromEnv, Runtime } from '@cuttingfloor/server';
+import { configFromEnv, outputMime, Runtime } from '@cuttingfloor/server';
 import { AccessCheck } from './access.ts';
 import { ADMIN_KEYS, AdminApi } from './admin-api.ts';
 import { AppsSeen } from './apps-seen.ts';
@@ -11,7 +11,7 @@ import { recordDownload } from './downloads.ts';
 import { ResendProvider } from './email.ts';
 import { recordSignInStep } from './funnel.ts';
 import { createHttpServer, parseApiKeys } from './http.ts';
-import { Kazi } from './kazi.ts';
+import { Kazi, type VideoShare } from './kazi.ts';
 import { KaziAuth, kaziIssuers } from './kazi-auth.ts';
 import { ScriptKeys } from './keys.ts';
 import { FileLedger, type Ledger, MongoLedger } from './ledger.ts';
@@ -196,6 +196,38 @@ const lifecycle =
     : undefined;
 /** Kazi, where a watermarked file's page is (KAZI_CREDITS_URL, the partner API's origin). */
 const kaziOrigin = process.env.KAZI_CREDITS_URL ?? 'https://app.apifunnel.ai';
+/**
+ * A watermarked file's page on Kazi (video page contract v1): registered with a fresh link to the
+ * marked copy when the file is handed out, and shared for discussion from the owner's view.
+ */
+const videoPages =
+  kazi && lifecycle
+    ? {
+        async register(
+          owner: string,
+          file: { release: string; name: string; sourceUrl: string },
+        ): Promise<string> {
+          const email = (await lifecycle.user(owner))?.email;
+          if (!email) throw new Error('the owner has no email');
+          await kazi.registerVideo(file.release, {
+            source_url: file.sourceUrl,
+            content_type: outputMime(file.name),
+            title: file.name,
+            owner_email: email,
+            release_url: new URL(`/r/${file.release}`, accountUrl).href,
+          });
+          return email;
+        },
+        async share(owner: string, release: string, share: VideoShare) {
+          // Registered again first, with a fresh link: Kazi copies the video when it is shared.
+          const file = await runtime.gate?.lookup(owner, release);
+          if (!file) throw new Error('the file is not here any more');
+          const { url } = await runtime.signOutput(owner, file.id, file.name);
+          const email = await this.register(owner, { release, name: file.name, sourceUrl: url });
+          return kazi.shareVideo(release, { ...share, owner_email: email });
+        },
+      }
+    : undefined;
 // The download gate: pictures leave with the watermark until their owner removes it,
 // spent on the credit ledger. Only with plans and credits to go by (the hosted service).
 if (access && lifecycle) {
@@ -208,6 +240,17 @@ if (access && lifecycle) {
     // Where a watermarked file is watched and shared: its page on Kazi (signed in, owner and the
     // people it was shared with), the same link for every file, so no call is made to give it.
     watchPage: (id) => new URL(`/v/cuttingfloor/${id}`, kaziOrigin).href,
+    // A share's attachments go to Kazi and its storage (KAZI_UPLOAD_ORIGINS, comma-separated).
+    pageOrigins: [
+      new URL(kaziOrigin).origin,
+      ...(process.env.KAZI_UPLOAD_ORIGINS ?? '')
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean),
+    ],
+    ...(videoPages
+      ? { watched: async (owner, file) => void (await videoPages.register(owner, file)) }
+      : {}),
   });
 }
 // A shared sound with no name given is credited to its sharer's first name.
@@ -289,6 +332,7 @@ const credentials = new LocalCredentialStore(
 const server = createHttpServer({
   runtime,
   credentials,
+  ...(videoPages ? { videoPages } : {}),
   ...(config.mode === 'hosted' ? { apiKeys } : {}),
   ...(scriptKeys ? { scriptKeys } : {}),
   ...(oauth ? { oauth } : {}),

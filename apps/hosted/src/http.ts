@@ -48,6 +48,7 @@ import {
 import { addressPage, wantsPage } from './address-page.ts';
 import type { DownloadSeen } from './downloads.ts';
 import { finalShortPage } from './final-page.ts';
+import { KaziRefused, type VideoShare, type VideoShareAnswer, VideoShareInput } from './kazi.ts';
 import type { KaziAdapter, KaziAuth } from './kazi-auth.ts';
 import { clientName } from './lifecycle.ts';
 import type { JwtTokenVerifier } from './oauth.ts';
@@ -62,6 +63,10 @@ import { WATCH_SCRIPT_SRC, watchPage } from './watch-page.ts';
 export interface HttpOptions {
   runtime: Runtime;
   credentials: CredentialStore;
+  /** A watermarked file's page on Kazi: sharing it for discussion (POST /share/…). */
+  videoPages?: {
+    share(owner: string, release: string, share: VideoShare): Promise<VideoShareAnswer>;
+  };
   /**
    * Hosted mode: bearer API keys, each mapped to the owner it acts as. Local mode passes none and
    * the server only answers on loopback host names.
@@ -868,6 +873,72 @@ export function createHttpServer(options: HttpOptions): Server {
             'cache-control': 'no-store',
           })
           .end(JSON.stringify(body));
+        return;
+      }
+      // Share for discussion, from the owner's own view: the link it posts to is signed for the
+      // owner and the file (a result's _meta), and the share is made on Kazi, which emails each
+      // recipient a link to the video's page.
+      if (url.pathname.startsWith('/share/')) {
+        const cors = {
+          'access-control-allow-origin': '*',
+          'access-control-allow-methods': 'POST, OPTIONS',
+          'access-control-allow-headers': 'content-type',
+          'access-control-max-age': '86400',
+        };
+        if (req.method === 'OPTIONS') {
+          res.writeHead(204, cors).end();
+          return;
+        }
+        const answer = (status: number, body: unknown) =>
+          res
+            .writeHead(status, {
+              ...cors,
+              'content-type': 'application/json',
+              'cache-control': 'no-store',
+            })
+            .end(JSON.stringify(body));
+        if (req.method !== 'POST') {
+          req.resume();
+          res.writeHead(405, { ...cors, allow: 'POST, OPTIONS' }).end();
+          return;
+        }
+        const target = await runtime.shareTarget(
+          url.pathname,
+          url.searchParams.get('exp'),
+          url.searchParams.get('sig'),
+        );
+        if (!target) {
+          req.resume();
+          answer(403, {
+            code: 'forbidden',
+            message: 'This share link has run out. Open the video again.',
+          });
+          return;
+        }
+        const body = VideoShareInput.safeParse(await jsonBody(req, 64 * 1024));
+        if (!body.success) {
+          answer(400, {
+            code: 'bad_request',
+            message: body.error.issues[0]?.message ?? 'Bad share',
+          });
+          return;
+        }
+        if (!options.videoPages) {
+          answer(503, { code: 'service_unavailable', message: 'Sharing is not set up here' });
+          return;
+        }
+        try {
+          answer(200, await options.videoPages.share(target.owner, target.release, body.data));
+        } catch (error) {
+          process.stderr.write(`share: ${target.release}: ${(error as Error).message}\n`);
+          answer(error instanceof KaziRefused ? 400 : 502, {
+            code: error instanceof KaziRefused ? 'bad_request' : 'service_unavailable',
+            message:
+              error instanceof KaziRefused
+                ? (error as Error).message
+                : 'The share could not be sent just now. Try again in a moment.',
+          });
+        }
         return;
       }
       if (options.route && (await options.route(req, res, url))) return;

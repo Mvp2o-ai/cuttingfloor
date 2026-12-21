@@ -91,6 +91,20 @@ export interface GateHooks {
    * video). While the file is watermarked, results give it as page_url and no link to the file.
    */
   watchPage?: (releaseId: string) => string;
+  /**
+   * A watermarked file was handed out with its page: the hosting app tells the page's host
+   * (Kazi registers the video, idempotently) with a fresh signed link to the marked copy.
+   * Called at most once a day per file on this server; a failure is only logged.
+   */
+  /**
+   * The origins a view's share sends attachments to (the page's host and its storage), for the
+   * view's connectDomains.
+   */
+  pageOrigins?: string[];
+  watched?: (
+    owner: string,
+    file: { release: string; id: string; name: string; sourceUrl: string },
+  ) => Promise<void>;
 }
 
 /** Whether a file has the watermark now, and what removing the watermark costs. */
@@ -197,6 +211,32 @@ export class DownloadGate {
     if (!(await this.#kaziMade(owner, gated)) && (await this.#exempt(owner))) return undefined;
     if (await this.#released(owner, gated.releaseId)) return undefined;
     return gated.releaseId;
+  }
+
+  /** When each release was last told to the page's host (watched), on this server. */
+  readonly #told = new Map<string, number>();
+
+  /**
+   * Tells the hosting app a watermarked file was handed out with its page (GateHooks.watched),
+   * at most once a day per release here, in the background: the result never waits on it.
+   */
+  watched(owner: string, release: string, id: string, name: string): void {
+    const hook = this.#hooks.watched;
+    const at = this.#told.get(release) ?? 0;
+    if (!hook || Date.now() - at < 24 * 3_600_000) return;
+    this.#told.set(release, Date.now());
+    void (async () => {
+      const { url } = await this.#rt.signOutput(owner, id, name);
+      await hook(owner, { release, id, name, sourceUrl: url });
+    })().catch((error: Error) => {
+      this.#told.delete(release);
+      process.stderr.write(`gate: telling ${release}'s page: ${error.message}\n`);
+    });
+  }
+
+  /** Where a view's share sends attachments (GateHooks.pageOrigins). */
+  get pageOrigins(): string[] {
+    return this.#hooks.pageOrigins ?? [];
   }
 
   /** The page a watermarked file is watched and shared on; undefined where there is none. */

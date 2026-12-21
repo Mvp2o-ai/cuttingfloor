@@ -438,7 +438,12 @@ describe('protocol surface', () => {
     const origin = 'http://127.0.0.1:8787';
     const clipboard = { permissions: { clipboardWrite: {} } };
     for (const [uri, csp, permissions] of [
-      ['ui://cuttingfloor/player', { resourceDomains: [origin] }, clipboard],
+      // The player's Share posts to this server; it sits beside the chat where the host can.
+      [
+        'ui://cuttingfloor/player',
+        { resourceDomains: [origin], connectDomains: [origin] },
+        clipboard,
+      ],
       // The library's Add sends a file to this server.
       [
         'ui://cuttingfloor/library',
@@ -474,12 +479,21 @@ describe('protocol surface', () => {
       // The player and the editor carry the shared Download control (final or review copy).
       if (/player|editor/.test(uri)) expect(page.text).toContain('cfFinalCopy');
       // Claude refuses a view whose domain isn't its own hash form, so only ChatGPT gets one.
+      const pinned = uri === 'ui://cuttingfloor/player';
+      const display = {
+        availableDisplayModes: ['inline', 'fullscreen'],
+        preferredDisplayMode: 'fullscreen',
+      };
       const ui = { csp, ...permissions, prefersBorder: false };
-      expect(page._meta).toEqual({ ui });
+      expect(page._meta).toEqual(
+        pinned ? { ui: { ...ui, ...display }, 'openai/ui': display } : { ui },
+      );
       const chatgpt = await connect(env.runtime, 'local', {}, undefined, 'openai-mcp');
-      expect((await chatgpt.readResource({ uri })).contents[0]?._meta).toEqual({
-        ui: { ...ui, domain: origin },
-      });
+      expect((await chatgpt.readResource({ uri })).contents[0]?._meta).toEqual(
+        pinned
+          ? { ui: { ...ui, domain: origin, ...display }, 'openai/ui': display }
+          : { ui: { ...ui, domain: origin } },
+      );
       // The inline script parses.
       const text = page.text ?? '';
       const script = text.slice(text.indexOf('<script>') + 8, text.lastIndexOf('</script>'));
