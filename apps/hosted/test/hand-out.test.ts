@@ -74,7 +74,13 @@ beforeAll(async () => {
           page_url: `${KAZI}/v/cuttingfloor/${release}`,
           post_id: 'p1',
           recipients: share.recipients.map((email) => ({ email, status: 'sent' })),
-          uploads: [],
+          uploads: (share.attachments ?? []).map((a) => ({
+            name: a.name,
+            asset_id: 'a1',
+            part_size: 8 * 1024 * 1024,
+            parts: [{ part_number: 1, upload_url: `https://storage.test/up/${a.name}?X-Sig=1` }],
+            complete_url: 'https://kazi.test/complete/a1',
+          })),
         };
       },
     },
@@ -202,7 +208,12 @@ describe('a watermarked file leaves with no download', () => {
     // Told once (in the background), with a working link to the marked copy.
     await expect.poll(() => watched.filter((w) => w.release === jobId).length).toBe(1);
     const told = watched.find((w) => w.release === jobId);
-    expect(await (await fetch(told?.sourceUrl ?? '')).text()).toBe(`clean share.mp4${MARK}`);
+    // It copies from a /marked/ link: the watermarked copy only, never the clean file.
+    const source = told?.sourceUrl ?? '';
+    expect(source).toContain(`/marked/alice/${jobId}/share.mp4?`);
+    expect(await (await fetch(source)).text()).toBe(`clean share.mp4${MARK}`);
+    // Its signature is its own: turned into the /outputs/ link it is refused.
+    expect((await fetch(source.replace('/marked/', '/outputs/'))).status).toBe(403);
 
     const shares = (got._meta?.['cuttingfloor/share_urls'] ?? {}) as Record<string, string>;
     const link = shares[jobId] ?? '';
@@ -236,18 +247,38 @@ describe('a watermarked file leaves with no download', () => {
         .status,
     ).toBe(400);
     expect(shared.length).toBe(before);
-    // An attachment part passes on only to the page host's storage, under the same link.
-    const part = (to: string, sig = link) => {
-      const u = new URL(sig);
-      u.pathname += '/part';
-      u.searchParams.set('to', to);
-      return fetch(u, { method: 'POST', body: 'bytes' });
+    // An attachment part passes on only to an upload link Kazi gave for this share: the answer
+    // carries this server's relay for each, and nothing else relays.
+    const withFile = (await (
+      await post(link, {
+        recipients: ['friend@example.com'],
+        attachments: [{ name: 'notes.txt', content_type: 'text/plain', size_bytes: 5 }],
+        idempotency_key: 'key-attach-0123',
+      })
+    ).json()) as { uploads: Array<{ parts: Array<{ upload_url: string; relay_url: string }> }> };
+    const relay = withFile.uploads[0]?.parts[0]?.relay_url ?? '';
+    expect(relay).toContain(`/share/alice/${jobId}/part?`);
+    const to = (url: string, target: string) => {
+      const u = new URL(url);
+      u.searchParams.set('to', target);
+      return u;
     };
-    expect((await part('https://elsewhere.example/upload')).status).toBe(400);
-    expect((await part('http://kazi.test/upload')).status).toBe(400);
-    expect(
-      (await part('https://kazi.test/upload', link.replace(/sig=[^&]+/, 'sig=AAAA'))).status,
-    ).toBe(403);
+    const send = (url: URL | string, body: string | Uint8Array = 'bytes') =>
+      fetch(url, { method: 'POST', body: body as BodyInit });
+    // Another target under the same mark, no mark, or a link that isn't ours: refused.
+    expect((await send(to(relay, 'https://elsewhere.example/upload'))).status).toBe(400);
+    const bare = new URL(relay);
+    bare.searchParams.delete('psig');
+    expect((await send(bare)).status).toBe(400);
+    expect((await send(relay.replace(/([?&])sig=[^&]+/, '$1sig=AAAA'))).status).toBe(403);
+    // A share link that has run out sends nothing.
+    expect((await send(relay.replace(/exp=\d+/, 'exp=1000'))).status).toBe(403);
+    // A part over the cap is refused before anything is sent on.
+    expect((await send(relay, new Uint8Array(16 * 1024 * 1024 + 1))).status).toBe(413);
+    // Once released, the page host's link gives nothing: never the clean file.
+    balances.set('alice', 5);
+    await alice.callTool({ name: 'export.release', arguments: { job_id: jobId } });
+    expect((await fetch(source)).status).toBe(410);
     await alice.close();
   });
 

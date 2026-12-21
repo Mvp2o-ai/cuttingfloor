@@ -1,4 +1,4 @@
-import { createHash, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { readFile, stat } from 'node:fs/promises';
 import {
@@ -62,6 +62,8 @@ import { WATCH_SCRIPT_SRC, watchPage } from './watch-page.ts';
 
 /** The largest attachment part a share passes on (Kazi's parts are 8 MB). */
 const SHARE_PART_BYTES = 16 * 1024 * 1024;
+/** Parts of one release's share relayed at the same time, at most. */
+const SHARE_PARTS_AT_ONCE = 2;
 
 export interface HttpOptions {
   runtime: Runtime;
@@ -317,25 +319,60 @@ export function createHttpServer(options: HttpOptions): Server {
     options.accountUrl && isUser(owner) && /^[jm]_/.test(fileId)
       ? new URL(`/r/${fileId}/kazi`, options.accountUrl).href
       : undefined;
+  /** The mark this server puts on an upload link Kazi gave for a release's share: only those relay. */
+  const partSig = async (release: string, to: string) =>
+    createHmac('sha256', await runtime.secret())
+      .update(`share-part\n${release}\n${to}`)
+      .digest('base64url');
+  /** Parts being relayed now, by release: a few at a time each. */
+  const relaying = new Map<string, number>();
   /**
-   * One attachment part (at most SHARE_PART_BYTES) PUT on to `to`, a presigned upload link on
-   * the page host's storage (an origin the gate names), with the ETag it answers.
+   * One attachment part (at most SHARE_PART_BYTES) PUT on to `to`: only an upload link Kazi gave
+   * for this release's share (its `psig`, set in the share's answer), https, with no redirect
+   * followed. The ETag it answers goes back.
    */
   const passPart = async (
     req: IncomingMessage,
+    release: string,
     to: string,
+    psig: string,
   ): Promise<{ code: number; body: unknown }> => {
+    const refuse = (message: string) => {
+      req.resume();
+      return { code: 400, body: { code: 'bad_request', message } };
+    };
     let target: URL;
     try {
       target = new URL(to);
     } catch {
-      req.resume();
-      return { code: 400, body: { code: 'bad_request', message: 'No upload link' } };
+      return refuse('No upload link');
     }
-    if (target.protocol !== 'https:' || !runtime.gate?.pageOrigins.includes(target.origin)) {
+    const expected = Buffer.from(await partSig(release, to));
+    const given = Buffer.from(psig);
+    if (
+      target.protocol !== 'https:' ||
+      given.length !== expected.length ||
+      !timingSafeEqual(given, expected)
+    )
+      return refuse('Not an upload link for this share');
+    const now = relaying.get(release) ?? 0;
+    if (now >= SHARE_PARTS_AT_ONCE) {
       req.resume();
-      return { code: 400, body: { code: 'bad_request', message: 'Not an upload link here' } };
+      return { code: 429, body: { code: 'rate_limited', message: 'Too many parts at once' } };
     }
+    relaying.set(release, now + 1);
+    try {
+      return await putPart(req, target);
+    } finally {
+      const left = (relaying.get(release) ?? 1) - 1;
+      if (left > 0) relaying.set(release, left);
+      else relaying.delete(release);
+    }
+  };
+  const putPart = async (
+    req: IncomingMessage,
+    target: URL,
+  ): Promise<{ code: number; body: unknown }> => {
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of req) {
@@ -344,9 +381,11 @@ export function createHttpServer(options: HttpOptions): Server {
         return { code: 413, body: { code: 'bad_request', message: 'The part is too large' } };
       chunks.push(chunk as Buffer);
     }
+    // A redirect is refused, never followed: the bytes go only where Kazi said.
     const put = await fetch(target, {
       method: 'PUT',
       body: Buffer.concat(chunks),
+      redirect: 'manual',
       signal: AbortSignal.timeout(120_000),
     }).catch(() => undefined);
     if (!put?.ok)
@@ -358,8 +397,8 @@ export function createHttpServer(options: HttpOptions): Server {
   };
   /** The page a watermarked file plays and is shared on (Kazi's); undefined once it is clean. */
   const watchPageOf = async (owner: string, fileId: string) => {
-    const release = await runtime.gate?.markedRelease(owner, fileId).catch(() => undefined);
-    return release ? runtime.gate?.watchPage(release) : undefined;
+    const release = await runtime.gate?.markedRelease(owner, fileId);
+    return release && !fileId.startsWith('f_') ? runtime.gate?.watchPage(release) : undefined;
   };
   const hashedKeys = [...(options.apiKeys ?? new Map()).entries()].map(([key, owner]) => ({
     digest: createHash('sha256').update(key).digest(),
@@ -546,7 +585,12 @@ export function createHttpServer(options: HttpOptions): Server {
         sendDiscovery(req, res, aiCatalog(runtime.config.publicUrl), 'application/ai-catalog+json');
         return;
       }
-      if (url.pathname.startsWith('/outputs/') && (req.method === 'GET' || req.method === 'HEAD')) {
+      // /marked/ (the page host's copy) is the same file, watermarked only: never the clean one.
+      const markedOnly = url.pathname.startsWith('/marked/');
+      if (
+        (url.pathname.startsWith('/outputs/') || markedOnly) &&
+        (req.method === 'GET' || req.method === 'HEAD')
+      ) {
         const target = await runtime.outputTarget(
           url.pathname,
           url.searchParams.get('exp'),
@@ -586,6 +630,13 @@ export function createHttpServer(options: HttpOptions): Server {
               .end('This file is being prepared. Try again in a moment.');
             return;
           }
+        }
+        if (markedOnly && !served.marked) {
+          // Released (or never marked): this link only ever gave the watermarked copy.
+          res
+            .writeHead(410, { 'content-type': 'text/plain', 'cache-control': 'no-store' })
+            .end('This link served only the watermarked copy, which is no longer offered.');
+          return;
         }
         const cache = served.marked ? 'no-store' : undefined;
         // Says why it is not for keeping, so a service that saves files (Kazi's from-url) refuses
@@ -628,11 +679,21 @@ export function createHttpServer(options: HttpOptions): Server {
         // redirects to, which the page must then be allowed to load from.
         const bucket = target.blob && runtime.ws.blobs.remote ? runtime.bucketOrigin : undefined;
         const { owner } = signedFile(filePath, name);
-        const mark = runtime.gate
-          ? await runtime.gate
-              .state(owner, signedFile(filePath, name).file_id)
-              .catch(() => undefined)
-          : undefined;
+        // When the mark can't be told just now, nothing is shown: never the page with a download.
+        let mark: Awaited<ReturnType<NonNullable<typeof runtime.gate>['state']>> | undefined;
+        let page: string | undefined;
+        try {
+          mark = await runtime.gate?.state(owner, signedFile(filePath, name).file_id);
+          page = mark?.watermarked
+            ? await watchPageOf(owner, signedFile(filePath, name).file_id)
+            : undefined;
+        } catch (error) {
+          process.stderr.write(`watch: ${url.pathname}: ${(error as Error).message}\n`);
+          res
+            .writeHead(503, { 'content-type': 'text/plain', 'retry-after': '30' })
+            .end('This page is not available just now. Try again in a moment.');
+          return;
+        }
         const query = new URLSearchParams({ exp: exp ?? '', sig: sig ?? '' });
         const left =
           mark?.watermarked && req.method === 'GET'
@@ -646,9 +707,6 @@ export function createHttpServer(options: HttpOptions): Server {
             short: typeof left === 'number' && left < (mark?.release_credits ?? 0),
           });
         // A watermarked file has no download: its page (Kazi's), where it plays and is shared.
-        const page = mark?.watermarked
-          ? await watchPageOf(owner, signedFile(filePath, name).file_id)
-          : undefined;
         if (page) {
           res
             .writeHead(302, {
@@ -966,7 +1024,12 @@ export function createHttpServer(options: HttpOptions): Server {
           return;
         }
         if (part) {
-          const status = await passPart(req, url.searchParams.get('to') ?? '');
+          const status = await passPart(
+            req,
+            target.release,
+            url.searchParams.get('to') ?? '',
+            url.searchParams.get('psig') ?? '',
+          );
           answer(status.code, status.body);
           return;
         }
@@ -983,7 +1046,20 @@ export function createHttpServer(options: HttpOptions): Server {
           return;
         }
         try {
-          answer(200, await options.videoPages.share(target.owner, target.release, body.data));
+          const shared = await options.videoPages.share(target.owner, target.release, body.data);
+          // Each upload link Kazi gave, with this server's relay for it (views can't upload to
+          // Kazi's storage from their own origin): the only links /part passes bytes on to.
+          for (const up of shared.uploads ?? [])
+            for (const part of up.parts as Array<
+              (typeof up.parts)[number] & { relay_url?: string }
+            >) {
+              const relay = new URL(`${url.pathname}${url.search}`, runtime.config.publicUrl);
+              relay.pathname += '/part';
+              relay.searchParams.set('to', part.upload_url);
+              relay.searchParams.set('psig', await partSig(target.release, part.upload_url));
+              part.relay_url = relay.href;
+            }
+          answer(200, shared);
         } catch (error) {
           process.stderr.write(`share: ${target.release}: ${(error as Error).message}\n`);
           answer(error instanceof KaziRefused ? 400 : 502, {

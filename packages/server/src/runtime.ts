@@ -868,9 +868,8 @@ export class Runtime {
       if (owned !== key || marked.has(id)) continue;
       // Only pictures carry the mark; a transcript beside a made video is its own file.
       const picture = /^(?:video|image)\//.test(outputMime(decodeURIComponent(name)));
-      const release = picture
-        ? await gate.markedRelease(owner, id).catch(() => undefined)
-        : undefined;
+      // When it can't be told just now, it is taken as watermarked: no link to it leaves.
+      const release = picture ? await gate.markedRelease(owner, id).catch(() => id) : undefined;
       marked.set(id, release ? { release, name: decodeURIComponent(name) } : null);
     }
     const gone = [...marked].filter(([, v]) => v) as Array<
@@ -880,7 +879,8 @@ export class Runtime {
     const swap = (link: string, kind: string, id: string): string | null => {
       const m = marked.get(id);
       if (!m) return link;
-      return kind === 'watch' ? (gate.watchPage(m.release) ?? null) : null;
+      // A frame set has no page: it is never released or registered.
+      return kind === 'watch' && !id.startsWith('f_') ? (gate.watchPage(m.release) ?? null) : null;
     };
     const idOf = (rest: string) => rest.split('/')[1] ?? '';
     const walk = (v: unknown): unknown => {
@@ -913,8 +913,13 @@ export class Runtime {
         return {
           ...c,
           text: c.text.replace(SIGNED_LINK, (link, kind: string, rest: string) => {
-            const out = swap(link, kind, idOf(rest));
-            return out ?? (gate.watchPage(marked.get(idOf(rest))?.release ?? '') || '(no link)');
+            const id = idOf(rest);
+            const out = swap(link, kind, id);
+            if (out !== null) return out;
+            const page = id.startsWith('f_')
+              ? undefined
+              : gate.watchPage(marked.get(id)?.release ?? '');
+            return page ?? '(no link)';
           }),
         };
       });
@@ -1044,14 +1049,30 @@ export class Runtime {
     return { owner: m[1] ?? '', release: m[2] ?? '' };
   }
 
+  /**
+   * A link to a file's watermarked copy only (/marked/…), for the page host to copy it from: it
+   * never serves the clean file, and answers 410 once the file is released. Its own signature, so
+   * it can't be turned into the /outputs/ link that serves the clean file after a release.
+   */
+  async signMarked(owner: string, id: string, file: string): Promise<string> {
+    const exp = Date.now() + this.config.outputUrlTtlMs;
+    const path = `/marked/${ownerKey(owner)}/${id}/${encodeURIComponent(file)}`;
+    const sig = createHmac('sha256', await this.secret())
+      .update(`${path}\n${exp}`)
+      .digest('base64url');
+    return `${this.config.publicUrl}${path}?exp=${exp}&sig=${sig}`;
+  }
+
   async outputTarget(
     pathname: string,
     exp: string | null,
     sig: string | null,
   ): Promise<OutputTarget | undefined> {
-    const m = /^\/outputs\/([A-Za-z0-9_-]{1,64})\/((?:j|f|m)_[0-9a-z]{26})\/([^/]+)$/.exec(
-      pathname,
-    );
+    // A /marked/ link is checked under its own path, then names the same file.
+    const m =
+      /^\/(?:outputs|marked)\/([A-Za-z0-9_-]{1,64})\/((?:j|f|m)_[0-9a-z]{26})\/([^/]+)$/.exec(
+        pathname,
+      );
     if (!m || !exp || !sig || !(Number(exp) > Date.now())) return undefined;
     const expected = createHmac('sha256', await this.secret())
       .update(`${pathname}\n${exp}`)

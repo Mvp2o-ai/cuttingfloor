@@ -93,7 +93,8 @@ export interface GateHooks {
   watchPage?: (releaseId: string) => string;
   /**
    * A watermarked file was handed out with its page: the hosting app tells the page's host
-   * (Kazi registers the video, idempotently) with a fresh signed link to the marked copy.
+   * (Kazi registers the video, idempotently) with a fresh /marked/ link, which only ever serves
+   * the watermarked copy.
    * Called at most once a day per file on this server; a failure is only logged.
    */
   /**
@@ -226,7 +227,7 @@ export class DownloadGate {
     if (!hook || Date.now() - at < 24 * 3_600_000) return;
     this.#told.set(release, Date.now());
     void (async () => {
-      const { url } = await this.#rt.signOutput(owner, id, name);
+      const url = await this.#rt.signMarked(owner, id, name);
       await hook(owner, { release, id, name, sourceUrl: url });
     })().catch((error: Error) => {
       this.#told.delete(release);

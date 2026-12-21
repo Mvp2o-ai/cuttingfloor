@@ -86,7 +86,7 @@ export function registerRenderTools(server: ToolHost, deps: ServerDeps): void {
     {
       title: 'Render frames',
       description:
-        'Look at a timeline (or a media file): up to 16 frames as one contact-sheet image (layout grid) or one image each (single). Times are timeline seconds, or media seconds for a media, each showing the nearest frame (the result gives its time); a picture that can be see-through (alpha or a palette) is shown over a light checkerboard, so transparency shows as checks and a background baked into the file as itself. size full: up to 4 frames at the sequence (or media) size from the original media, for thumbnails and stills to keep. format webp (default), png or jpeg, with quality for webp and jpeg. Each image comes inline and with a signed download url (hosted: none while it has the watermark; full-size images come inline with it).',
+        'Look at a timeline (or a media file): up to 16 frames as one contact-sheet image (layout grid) or one image each (single). Times are timeline seconds, or media seconds for a media, each showing the nearest frame (the result gives its time); a picture that can be see-through (alpha or a palette) is shown over a light checkerboard, so transparency shows as checks and a background baked into the file as itself. size full: up to 4 frames at the sequence (or media) size from the original media, for thumbnails and stills to keep. format webp (default), png or jpeg, with quality for webp and jpeg. Each image comes inline and with a signed download url (hosted: none while it has the watermark; full-size images, and any over 960 px, come inline with it).',
       inputSchema: RenderFramesInput,
       outputSchema: RenderFramesResult,
       // Not read-only: each image is kept under outputs/ for its signed link.
@@ -112,11 +112,12 @@ export function registerRenderTools(server: ToolHost, deps: ServerDeps): void {
         const dir = `f_${createHash('sha256').update(key).digest('hex').slice(0, 26)}`;
         const name = `${uri.split('/')[3]}-${frames.join('_')}.${imageExtension(args.format)}`;
         await rt.outputs.write(owner, dir, name, data, 'frames');
-        // A full-size frame is a picture to keep: inline it comes as its link does, with the
-        // watermark while that is on. Smaller ones are for looking and come as rendered.
+        // A full-size frame, or one larger than LOOK_EDGE, is a picture to keep: inline it comes
+        // as its link does, with the watermark while that is on, and nothing comes when the mark
+        // can't be made. Smaller ones are for looking and come as rendered.
         const shown =
-          args.size === 'full' && rt.gate
-            ? await markedBytes(rt, owner, dir, name).catch(() => undefined)
+          rt.gate && (args.size === 'full' || args.long_edge > LOOK_EDGE)
+            ? await markedBytes(rt, owner, dir, name)
             : undefined;
         content.push({ type: 'image', data: (shown ?? data).toString('base64'), mimeType: mime });
         const { url, expiresAt } = await rt.signOutput(owner, dir, name);
@@ -556,6 +557,9 @@ export function registerRenderTools(server: ToolHost, deps: ServerDeps): void {
   );
 }
 
+/** The largest long edge render.frames shows unmarked from a watermarked source: for looking. */
+const LOOK_EDGE = 960;
+
 /** A kept file's bytes as its signed link serves them: its watermarked copy while it has one. */
 async function markedBytes(
   rt: ServerDeps['runtime'],
@@ -566,7 +570,10 @@ async function markedBytes(
   const gate = rt.gate;
   if (!gate || !(await gate.markedRelease(owner, id))) return undefined;
   const served = await gate.serve(owner, id, name, { blob: rt.outputs.key(owner, id, name) });
-  if (!served.marked || !served.blob) return undefined;
+  if (!served.marked || !served.blob)
+    throw new CfError('service_unavailable', 'The frame could not be marked just now', {
+      hint: 'Try again in a moment, or ask for a smaller long_edge',
+    });
   const chunks: Buffer[] = [];
   for await (const chunk of await rt.ws.blobs.get(served.blob)) chunks.push(chunk as Buffer);
   return Buffer.concat(chunks);
