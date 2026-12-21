@@ -86,6 +86,11 @@ export interface GateHooks {
    * review copy's cards opens. Without it the cards carry no code.
    */
   releasePage?: (id: string) => string;
+  /**
+   * The page a watermarked file is watched and shared on, by its release id (Kazi's page for the
+   * video). While the file is watermarked, results give it as page_url and no link to the file.
+   */
+  watchPage?: (releaseId: string) => string;
 }
 
 /** Whether a file has the watermark now, and what removing the watermark costs. */
@@ -180,6 +185,23 @@ export class DownloadGate {
       return { watermarked: false };
     if (await this.#released(owner, gated.releaseId)) return { watermarked: false };
     return { watermarked: true, release_credits: gated.credits };
+  }
+
+  /**
+   * The release id of the file a signed link names while it has the watermark, undefined while
+   * it is clean: what a result hands out in its place (watchPage).
+   */
+  async markedRelease(owner: string, id: string): Promise<string | undefined> {
+    const gated = await this.#gated(owner, id);
+    if (!gated) return undefined;
+    if (!(await this.#kaziMade(owner, gated)) && (await this.#exempt(owner))) return undefined;
+    if (await this.#released(owner, gated.releaseId)) return undefined;
+    return gated.releaseId;
+  }
+
+  /** The page a watermarked file is watched and shared on; undefined where there is none. */
+  watchPage(releaseId: string): string | undefined {
+    return this.#hooks.watchPage?.(releaseId);
   }
 
   /** Whether a Kazi caller started the job that made a gated file. */
@@ -414,7 +436,7 @@ export class DownloadGate {
         'quota_exceeded',
         `Removing the watermark from this file uses ${credits(price)}; this account has ${credits(left)}`,
         {
-          hint: 'The file still downloads with the cuttingfloor watermark, and editing and exports keep working. Tell the user the watermark can be removed once their account has the credits',
+          hint: 'The file still plays and is shared with the cuttingfloor watermark (page_url; no download), and editing and exports keep working. Tell the user the watermark can be removed once their account has the credits',
           detail: { price, credits_left: left },
         },
       );
@@ -518,7 +540,7 @@ function kaziShort(price: number, left: number): CfError {
     'quota_exceeded',
     `Removing the watermark from this file uses ${credits(price)}; the user has ${credits(left)}`,
     {
-      hint: 'The file still downloads with the cuttingfloor watermark, and editing keeps working. Tell the user the watermark can be removed once they have the credits',
+      hint: 'The file still plays and is shared with the cuttingfloor watermark (page_url; no download), and editing keeps working. Tell the user the watermark can be removed once they have the credits',
       detail: { price, credits_left: left },
     },
   );
@@ -566,14 +588,15 @@ export function watermarkNote(
       : left === null
         ? '; their account has no credit cap'
         : `; they have ${credits(left)}${short ? ', too few' : ''}`;
-  const review = "Review copy, with watermark (cuttingfloor's logo on the picture): free";
+  const review =
+    "Review copy, with watermark (cuttingfloor's logo on the picture): free, no download; it plays in the player and on page_url, its page where they watch it and share it for discussion";
   if (final)
     return `Ask the user which copy they want, and give them that link. Final copy, without watermark (no QA required): final_url, ${credits(price)} once${has}${
       short ? ', so final_url shows how to get more' : ''
-    }. ${review}, url; check it against their request with the QA skill before sending it.`;
+    }. ${review}; check it against their request with the QA skill before sending it.`;
   return `This is the review copy, with watermark (cuttingfloor's logo on the picture), free. Final copy, without watermark: ${credits(price)}${has}. ${
     short
-      ? 'The review copy is what downloads until then.'
+      ? 'Until then it plays and is shared on page_url, with no download.'
       : 'Ask the user whether they want the final copy; export.release removes the watermark when they do.'
   }`;
 }

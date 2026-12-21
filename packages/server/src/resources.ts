@@ -188,7 +188,7 @@ export function registerResources(server: McpServer, deps: ServerDeps): void {
     {
       title: 'Job output',
       description:
-        'The file a finished export.video or export.timeline made, as its own type (video/mp4, video/quicktime, image/gif, audio/*, …) for a client or model that takes it in. Files over the inline limit answer with their signed download URL (text/uri-list) instead of the bytes.',
+        'The file a finished export.video or export.timeline made, as its own type (video/mp4, video/quicktime, image/gif, audio/*, …) for a client or model that takes it in. Files over the inline limit answer with their signed download URL (text/uri-list) instead of the bytes; a file with the watermark, with its page (no download until it is released).',
     },
     async (uri, vars) => {
       const owner = deps.owner();
@@ -203,6 +203,17 @@ export function registerResources(server: McpServer, deps: ServerDeps): void {
         );
       }
       const mimeType = outputMime(name);
+      // A file with the watermark has no download until it is released: its page instead.
+      const release = rt.gate ? await rt.gate.markedRelease(owner, id) : undefined;
+      if (release) {
+        const page = rt.gate?.watchPage(release);
+        if (!page)
+          throw new ProtocolError(
+            ProtocolErrorCode.InvalidParams,
+            `Job ${id}'s file has the watermark: no download until it is released (export.release)`,
+          );
+        return { contents: [{ uri: uri.href, mimeType: 'text/uri-list', text: page }] };
+      }
       if (rt.ws.blobs.remote) {
         // Read from the store itself: a file over the limit is never fetched to be measured.
         const key = rt.outputs.key(owner, id, name);

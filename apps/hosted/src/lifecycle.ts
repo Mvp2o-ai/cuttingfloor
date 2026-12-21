@@ -283,7 +283,7 @@ export class Lifecycle {
           'quota_exceeded',
           `Removing the watermark from this file uses ${credits} credits; this account has ${error.balance}`,
           {
-            hint: 'The file still downloads with the cuttingfloor watermark, and editing and exports keep working. Tell the user the watermark can be removed once their account has the credits',
+            hint: 'The file still plays and is shared with the cuttingfloor watermark (page_url; no download), and editing and exports keep working. Tell the user the watermark can be removed once their account has the credits',
             detail: { price: credits, credits_left: error.balance },
           },
         );
@@ -560,11 +560,18 @@ export class Lifecycle {
     if (!due) return;
     const user = await this.#workosUser(owner);
     if (!user || madeByPartner(user.metadata) || user.metadata?.expiry_emails === 'off') return;
-    // Fresh download links for exports: the ones the job was made with may have run out.
+    // Fresh download links for exports: the ones the job was made with may have run out. A
+    // watermarked one has no download: its page (Kazi's), where it plays and is shared.
     const linked = async (list: Going[]) =>
       Promise.all(
         list.map(async (f) => {
-          return f.jobId ? { ...f, url: (await rt.signOutput(owner, f.jobId, f.name)).url } : f;
+          if (!f.jobId) return f;
+          const release = await rt.gate?.markedRelease(owner, f.jobId).catch(() => undefined);
+          if (release) {
+            const page = rt.gate?.watchPage(release);
+            return page ? { ...f, url: page } : f;
+          }
+          return { ...f, url: (await rt.signOutput(owner, f.jobId, f.name)).url };
         }),
       );
     const message = expiryMessage(

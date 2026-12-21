@@ -198,10 +198,13 @@ export function jobReply(job: Job): ToolResult {
   if (job.status === 'completed' && done) {
     if (done.isError) return done;
     const text = JSON.stringify(done.structuredContent);
-    return ok(
-      { ...handle, result: done.structuredContent, hint: 'Completed: the result is in result' },
-      done.content.filter((c) => !(c.type === 'text' && c.text === text)),
-    );
+    return {
+      ...ok(
+        { ...handle, result: done.structuredContent, hint: 'Completed: the result is in result' },
+        done.content.filter((c) => !(c.type === 'text' && c.text === text)),
+      ),
+      ...(done._meta ? { _meta: done._meta } : {}),
+    };
   }
   return ok({
     ...handle,

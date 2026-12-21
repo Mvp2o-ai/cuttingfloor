@@ -40,7 +40,7 @@ import {
   RELEASES,
 } from './gate.ts';
 import { METER, METER_TTL_MS, type MeterEntry, meterJob, meterJudgments } from './meter.ts';
-import { attachment } from './mime.ts';
+import { attachment, outputMime } from './mime.ts';
 import { Outputs } from './outputs.ts';
 import { LEAD, leadWith } from './result.ts';
 import { LIVE_LIMITS, LIVE_LINKS } from './score-live.ts';
@@ -59,6 +59,22 @@ import { Uploads } from './uploads.ts';
  */
 const SIGNED_LINK =
   /https?:\/\/[^/\s"\\]+\/(outputs|watch)\/([A-Za-z0-9_-]{1,64}\/(?:j|f|m)_[0-9a-z]{26}\/[^/?\s"\\]+)\?exp=(\d+)&sig=([A-Za-z0-9_-]+)/g;
+
+/**
+ * The `_meta` key of a result's short-lived link that plays a watermarked file it names, for a
+ * view or an app (the model never reads `_meta`); PLAY_URLS holds one per file id.
+ */
+export const PLAY_URL = 'cuttingfloor/play_url';
+export const PLAY_URLS = 'cuttingfloor/play_urls';
+/** How long a play link works: a view or app reads the result again for a fresh one. */
+export const PLAY_URL_TTL_MS = 60 * 60_000;
+
+/** What handOut takes and gives: a tool's result, or the stored result of a job. */
+export interface HandedOut {
+  structuredContent?: Record<string, unknown> | undefined;
+  content?: Array<{ type: string; text?: string; uri?: string } & Record<string, unknown>>;
+  _meta?: Record<string, unknown> | undefined;
+}
 
 /** Usage counts an older build kept per owner; nothing writes them now, and what is left goes. */
 const LEGACY_USAGE = defineCollection<unknown>({
@@ -743,8 +759,9 @@ export class Runtime {
     owner: string,
     jobId: string,
     file: string,
+    ttlMs = this.config.outputUrlTtlMs,
   ): Promise<{ url: string; pageUrl: string; expiresAt: string }> {
-    const exp = Date.now() + this.config.outputUrlTtlMs;
+    const exp = Date.now() + ttlMs;
     const path = `/outputs/${ownerKey(owner)}/${jobId}/${encodeURIComponent(file)}`;
     const sig = createHmac('sha256', await this.secret())
       .update(`${path}\n${exp}`)
@@ -765,7 +782,19 @@ export class Runtime {
    * each old expiry time in the value moves to the new one.
    */
   async freshLinks<T>(value: T, kazi?: KaziPay, deliver = true): Promise<T> {
-    return exportsInWords(await this.#markState(await this.#freshLinks(value), kazi, deliver));
+    const marked = await this.#markState(await this.#freshLinks(value), kazi, deliver);
+    // The file's name, said in the words, before a watermarked file's link is taken out.
+    const names = new Map<string, string>();
+    if (this.gate && marked !== undefined && marked !== null)
+      for (const job of (Array.isArray(marked) ? marked : [marked]) as Array<Partial<Job>>) {
+        if (!job?.owner || !job.id || !job.result) continue;
+        const result = job.result as HandedOut & { isError?: boolean };
+        if (result.isError) continue;
+        const url = result.structuredContent?.url;
+        if (typeof url === 'string') names.set(job.id, url);
+        job.result = (await this.handOut(job.owner, result)) as never;
+      }
+    return exportsInWords(marked, names);
   }
 
   /**
@@ -813,6 +842,99 @@ export class Runtime {
         if (c.type === 'text' && c.text === before) c.text = JSON.stringify(out);
     }
     return value;
+  }
+
+  /**
+   * A result as it may leave while files in it have the watermark: no link to such a file. A
+   * signed download of it (/outputs/…) becomes null, its /watch/ page the page it is watched and
+   * shared on (the gate's watchPage), and a resource_link to it goes. A view still plays it: its
+   * short-lived link is in `_meta` (PLAY_URL, and PLAY_URLS by file id), which the model never
+   * reads. The file's own words in the text are the caller's (exportsInWords); any other text
+   * has the same links swapped. Clean files and a server without the gate: unchanged.
+   */
+  async handOut<T extends HandedOut>(owner: string, result: T): Promise<T> {
+    const gate = this.gate;
+    if (!gate || !result) return result;
+    const text = JSON.stringify([result.structuredContent ?? null, result.content ?? []]);
+    const links = [...text.matchAll(SIGNED_LINK)];
+    if (!links.length) return result;
+    const key = ownerKey(owner);
+    const marked = new Map<string, { release: string; name: string } | null>();
+    for (const m of links) {
+      const [owned, id, name] = (m[2] ?? '').split('/') as [string, string, string];
+      if (owned !== key || marked.has(id)) continue;
+      // Only pictures carry the mark; a transcript beside a made video is its own file.
+      const picture = /^(?:video|image)\//.test(outputMime(decodeURIComponent(name)));
+      const release = picture
+        ? await gate.markedRelease(owner, id).catch(() => undefined)
+        : undefined;
+      marked.set(id, release ? { release, name: decodeURIComponent(name) } : null);
+    }
+    const gone = [...marked].filter(([, v]) => v) as Array<
+      [string, { release: string; name: string }]
+    >;
+    if (!gone.length) return result;
+    const swap = (link: string, kind: string, id: string): string | null => {
+      const m = marked.get(id);
+      if (!m) return link;
+      return kind === 'watch' ? (gate.watchPage(m.release) ?? null) : null;
+    };
+    const idOf = (rest: string) => rest.split('/')[1] ?? '';
+    const walk = (v: unknown): unknown => {
+      if (typeof v === 'string') {
+        const whole = new RegExp(`^${SIGNED_LINK.source}$`).exec(v);
+        if (whole) return swap(v, whole[1] ?? '', idOf(whole[2] ?? ''));
+        return v;
+      }
+      if (Array.isArray(v)) return v.map(walk);
+      if (v && typeof v === 'object')
+        return Object.fromEntries(Object.entries(v).map(([k, x]) => [k, walk(x)]));
+      return v;
+    };
+    const structured = result.structuredContent;
+    const before = structured ? JSON.stringify(structured) : undefined;
+    const after = structured ? (walk(structured) as Record<string, unknown>) : undefined;
+    const outputOf = /^video:\/\/jobs\/(j_[0-9a-z]{26})\/output$/;
+    const content = (result.content ?? [])
+      .filter((c) => {
+        if (c.type !== 'resource_link') return true;
+        const uri = c.uri ?? '';
+        const m = new RegExp(`^${SIGNED_LINK.source}$`).exec(uri);
+        if (m) return !marked.get(idOf(m[2] ?? ''));
+        const job = outputOf.exec(uri)?.[1];
+        return !(job && marked.get(job));
+      })
+      .map((c) => {
+        if (c.type !== 'text' || !c.text) return c;
+        if (before !== undefined && c.text === before) return { ...c, text: JSON.stringify(after) };
+        return {
+          ...c,
+          text: c.text.replace(SIGNED_LINK, (link, kind: string, rest: string) => {
+            const out = swap(link, kind, idOf(rest));
+            return out ?? (gate.watchPage(marked.get(idOf(rest))?.release ?? '') || '(no link)');
+          }),
+        };
+      });
+    const play: Record<string, string> = {};
+    for (const [id, m] of gone) {
+      if (id.startsWith('f_')) continue;
+      play[id] = (await this.signOutput(owner, id, m.name, PLAY_URL_TTL_MS)).url;
+    }
+    const plays = Object.values(play);
+    return {
+      ...result,
+      ...(after ? { structuredContent: after } : {}),
+      content,
+      ...(plays.length
+        ? {
+            _meta: {
+              ...result._meta,
+              ...(plays.length === 1 ? { [PLAY_URL]: plays[0] } : {}),
+              [PLAY_URLS]: play,
+            },
+          }
+        : {}),
+    };
   }
 
   async #freshLinks<T>(value: T): Promise<T> {
@@ -1021,7 +1143,7 @@ export class Runtime {
  * A finished export.video job (or a list of jobs) with its result's text in Markdown (exportText),
  * as the facts stand now: the structured result is left as it is.
  */
-function exportsInWords<T>(value: T): T {
+function exportsInWords<T>(value: T, links = new Map<string, string>()): T {
   if (value === undefined || value === null) return value;
   for (const job of (Array.isArray(value) ? value : [value]) as Array<Partial<Job>>) {
     if (job?.tool !== 'export.video' || job.status !== 'completed' || !job.id) continue;
@@ -1033,9 +1155,9 @@ function exportsInWords<T>(value: T): T {
         }
       | undefined;
     const out = result?.structuredContent;
-    if (!result || result.isError || !out || typeof out.url !== 'string') continue;
+    if (!result || result.isError || !out || !('url' in out)) continue;
     leadWith(out, LEAD);
-    const text = exportText(out, { id: job.id });
+    const text = exportText(out, { id: job.id }, links.get(job.id));
     for (const c of result.content ?? []) if (c.type === 'text') c.text = text;
   }
   return value;

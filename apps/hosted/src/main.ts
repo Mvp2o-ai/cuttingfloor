@@ -194,6 +194,8 @@ const lifecycle =
         ...(providerKeys ? { providerKeys } : {}),
       })
     : undefined;
+/** Kazi, where a watermarked file's page is (KAZI_CREDITS_URL, the partner API's origin). */
+const kaziOrigin = process.env.KAZI_CREDITS_URL ?? 'https://app.apifunnel.ai';
 // The download gate: pictures leave with the watermark until their owner removes it,
 // spent on the credit ledger. Only with plans and credits to go by (the hosted service).
 if (access && lifecycle) {
@@ -203,6 +205,9 @@ if (access && lifecycle) {
     spend: (owner, ref, credits, tool) => lifecycle.spendRelease(owner, ref, credits, tool),
     // The QR code on a review copy's cards: the site's page where the owner signs in to release it.
     releasePage: (id) => new URL(`/r/${id}`, accountUrl).href,
+    // Where a watermarked file is watched and shared: its page on Kazi (signed in, owner and the
+    // people it was shared with), the same link for every file, so no call is made to give it.
+    watchPage: (id) => new URL(`/v/cuttingfloor/${id}`, kaziOrigin).href,
   });
 }
 // A shared sound with no name given is credited to its sharer's first name.

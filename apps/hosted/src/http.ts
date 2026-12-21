@@ -309,6 +309,11 @@ export function createHttpServer(options: HttpOptions): Server {
     options.accountUrl && isUser(owner) && /^[jm]_/.test(fileId)
       ? new URL(`/r/${fileId}/kazi`, options.accountUrl).href
       : undefined;
+  /** The page a watermarked file plays and is shared on (Kazi's); undefined once it is clean. */
+  const watchPageOf = async (owner: string, fileId: string) => {
+    const release = await runtime.gate?.markedRelease(owner, fileId).catch(() => undefined);
+    return release ? runtime.gate?.watchPage(release) : undefined;
+  };
   const hashedKeys = [...(options.apiKeys ?? new Map()).entries()].map(([key, owner]) => ({
     digest: createHash('sha256').update(key).digest(),
     owner,
@@ -586,6 +591,20 @@ export function createHttpServer(options: HttpOptions): Server {
             userAgent: req.headers['user-agent'] ?? '',
             short: typeof left === 'number' && left < (mark?.release_credits ?? 0),
           });
+        // A watermarked file has no download: its page (Kazi's), where it plays and is shared.
+        const page = mark?.watermarked
+          ? await watchPageOf(owner, signedFile(filePath, name).file_id)
+          : undefined;
+        if (page) {
+          res
+            .writeHead(302, {
+              location: page,
+              'cache-control': 'private, no-store',
+              'referrer-policy': 'no-referrer',
+            })
+            .end();
+          return;
+        }
         const from = bucket ? `'self' ${bucket}` : "'self'";
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8',
@@ -676,7 +695,7 @@ export function createHttpServer(options: HttpOptions): Server {
                   name,
                   price: detail.price ?? 0,
                   left: detail.credits_left ?? 0,
-                  reviewUrl: file,
+                  watchUrl: await watchPageOf(owner, file_id),
                   creditsUrl: `/credits/${url.pathname.slice('/final/'.length)}?${new URLSearchParams({ exp: exp ?? '', sig: sig ?? '' })}`,
                   kaziUrl: kaziWay(owner, file_id),
                 }),

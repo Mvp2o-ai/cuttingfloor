@@ -1408,7 +1408,7 @@ export const MarkFields = {
     .boolean()
     .optional()
     .describe(
-      'True: url is the review copy, with a cuttingfloor watermark; final_url (or export.release) removes the watermark for release_credits, after which every link to it serves the clean file. Absent or false: the file is clean',
+      'True: the review copy, with a cuttingfloor watermark: it plays (page_url, the player) but has no download (url null); final_url (or export.release) removes the watermark for release_credits, after which url downloads the clean file. Absent or false: the file is clean',
     ),
   release_credits: z
     .number()
@@ -1443,13 +1443,16 @@ export const MediaInfo = z.object({
   ...MarkFields,
   url: z
     .string()
+    .nullable()
     .optional()
-    .describe('media.get: a signed download of the file itself, once it has one'),
+    .describe(
+      'media.get: a signed download of the file itself, once it has one; null while it has the watermark (no download until it is released)',
+    ),
   page_url: z
     .string()
     .optional()
     .describe(
-      'media.get: a page that plays or shows the file in any browser, with no sign-in, to give a person; works until expires_at',
+      'media.get: a page that plays or shows the file in any browser, to give a person; works until expires_at. While watermarked: its page on Kazi, where the user watches it and shares it for discussion (viewers sign in)',
     ),
   expires_at: z.string().optional().describe('When url and page_url stop working'),
   ...kept(
@@ -2471,7 +2474,10 @@ export const RenderFramesResult = z.object({
     z.object({
       uri: z.string().describe('MCP resource for the image'),
       at_seconds: z.array(z.number()).describe('The time of each frame shown, snapped to a frame'),
-      url: z.string().describe('Signed download of this image'),
+      url: z
+        .string()
+        .nullable()
+        .describe('Signed download of this image; null while it has the watermark (hosted)'),
       expires_at: z.string(),
       mime_type: z.string(),
       bytes: z.number(),
@@ -2593,13 +2599,18 @@ export const ExportTimelineResult = z.object({
 });
 
 export const ExportResult = z.object({
-  url: z.string().describe('Signed download URL'),
+  url: z
+    .string()
+    .nullable()
+    .describe(
+      'Signed download URL; null while the file has the watermark (no download until it is released: final_url)',
+    ),
   ...MarkFields,
   ...MarkNoteFields,
   page_url: z
     .string()
     .describe(
-      'A page that plays the file in any browser, with no sign-in: the link to give a person to watch or share it. Works until expires_at',
+      'A page that plays the file in any browser: the link to give a person to watch or share it. Works until expires_at. While watermarked: its page on Kazi, where the user watches it and shares it for discussion (viewers sign in)',
     ),
   expires_at: z.string(),
   ...kept(`${span(KEEP_MS.job)} after the export finished`),
