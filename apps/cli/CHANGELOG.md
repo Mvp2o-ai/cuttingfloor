@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.103.1
+
+### Patch Changes
+
+- 32ebbbc: The live music player follows a later result for another track from scratch (fresh feed state) when the host keeps its view open, still playing.
+
 ## 0.103.0
 
 ### Minor Changes
