@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.103.4
+
+### Patch Changes
+
+- 6120d79: When a share for discussion reaches Kazi's daily limit, the player says so in Kazi's words instead of a generic error.
+
 ## 0.103.3
 
 ### Patch Changes
