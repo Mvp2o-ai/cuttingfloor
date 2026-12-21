@@ -584,7 +584,7 @@ export const TOOLS: ToolEntry[] = [
   },
   {
     name: 'progress.start',
-    title: 'Show progress',
+    title: 'Progress',
     readOnly: false,
     longRunning: 'never',
   },

@@ -20,12 +20,12 @@ export function registerProgressTools(server: ToolHost, deps: ServerDeps): void 
   server.registerTool(
     'progress.start',
     {
-      title: 'Show progress',
+      title: 'Progress',
       description: PROGRESS_START_DESCRIPTION,
       inputSchema: ProgressStartInput,
       outputSchema: ProgressStartResult,
       annotations: {
-        title: 'Show progress',
+        title: 'Progress',
         readOnlyHint: false,
         destructiveHint: false,
         idempotentHint: false,
