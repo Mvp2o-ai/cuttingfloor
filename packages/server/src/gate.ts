@@ -5,6 +5,8 @@ import type { Job } from '@cuttingfloor/jobs';
 
 export { REVIEW_CARDS } from '@cuttingfloor/engine';
 
+import { MARK_VERSION } from '@cuttingfloor/engine';
+
 import { cleanCopyCredits, cleanCopyMinutes, GATE_FROM } from '@cuttingfloor/plans';
 import { CfError } from '@cuttingfloor/schema';
 import type { Runtime } from './runtime.ts';
@@ -15,8 +17,9 @@ import type { Runtime } from './runtime.ts';
 // burned in at the door, never in the timeline: the server keeps working from the clean file,
 // and the watermarked copy is made the first time it is asked for, then kept beside it. Audio, text
 // and project files, uploads and URL imports, files made before GATE_FROM and accounts on a
-// given plan never carry it. A watermarked video also opens on a card saying it is a review copy
-// and ends on one saying how to get the clean copy (REVIEW_CARDS). Locally there is no gate.
+// given plan never carry it. The mark is a still "Cutting Floor AI" in the top-right corner, and a
+// watermarked video ends on the end plate (REVIEW_CARDS.end seconds) with a QR code to its page
+// (watchPage). Locally there is no gate.
 
 /** A release: one per export (or created media, or frame set), id the thing released. */
 export interface Release {
@@ -131,8 +134,8 @@ interface Gated {
 
 const PICTURE = /^(?:video|image)\//;
 const MARKED_PREFIX = 'cf-marked--';
-/** Marked copies made with the opening and end cards and the bouncing card; older ones are made again. */
-const CARDS_VERSION = 'cards5--';
+/** Marked copies of this mark and end plate (and voice); older ones are made again. */
+const CARDS_VERSION = `${MARK_VERSION}--`;
 
 export class DownloadGate {
   readonly #rt: Runtime;
@@ -382,9 +385,9 @@ export class DownloadGate {
     if (await this.#rt.ws.blobs.head(key)) return { blob: key, marked: true };
     let making = this.#making.get(key);
     if (!making) {
-      // A fresh seed: the card's path is the engine's open code, so a file's id must not give it away.
-      making = this.#markCopy(key, source, `${owner}/${id}/${randomUUID()}`, id).finally(() =>
-        this.#making.delete(key),
+      // A fresh seed per copy, so a file's id gives nothing of its copy away.
+      making = this.#markCopy(key, source, `${owner}/${id}/${randomUUID()}`, id, owner).finally(
+        () => this.#making.delete(key),
       );
       this.#making.set(key, making);
     }
@@ -396,9 +399,14 @@ export class DownloadGate {
     source: { blob?: BlobKey; file?: string },
     seed: string,
     id: string,
+    owner: string,
   ): Promise<BlobKey> {
     const { scratch } = this.#rt.ws;
-    const qr = refOf(id) ? this.#hooks.releasePage?.(id) : undefined;
+    // The end plate's QR opens the file's watch page; its release page where there is none.
+    const releaseId = await this.markedRelease(owner, id);
+    const qr =
+      (releaseId ? this.#hooks.watchPage?.(releaseId) : undefined) ??
+      (refOf(id) ? this.#hooks.releasePage?.(id) : undefined);
     return scratch.hold(async () => {
       const input = source.file ?? (source.blob ? await scratch.materialize(source.blob) : '');
       if (!input) throw new CfError('not_found', 'The file has gone');

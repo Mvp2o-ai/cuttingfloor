@@ -2,13 +2,15 @@ import { execFile } from 'node:child_process';
 import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { burnMark, REVIEW_CARDS } from '@cuttingfloor/engine';
 import jsQRModule from 'jsqr';
 import { describe, expect, it } from 'vitest';
 
-// The cuttingfloor mark burnt into a finished file: it is there to see, and the file is
-// otherwise what it was (size, frame rate, length, sound, codec family, alpha).
+// The cuttingfloor mark burnt into a finished file: it is there to see, in the top right corner,
+// and the file is otherwise what it was (size, frame rate, length, sound, codec family, alpha);
+// a review copy of a video ends on the end plate, with the file's QR code over its last second.
 
 const exec = promisify(execFile);
 const ffmpeg = await exec('ffmpeg', ['-version']).then(
@@ -127,11 +129,65 @@ const flat = (size: string, rate: number, seconds: number) => [
 ];
 const tone = (seconds: number) => ['-f', 'lavfi', '-i', `sine=frequency=440:duration=${seconds}`];
 
+/** The end plate shipped for a frame shape. */
+const PLATE = (shape: string) =>
+  fileURLToPath(new URL(`../assets/mark/end-${shape}.mp4`, import.meta.url));
+
+/** The top right corner the mark sits in, with room for its shadow. */
+function corner(width: number, height: number) {
+  const short = Math.min(width, height);
+  return { x0: width - Math.ceil(short * 0.48), y0: 0, x1: width, y1: Math.ceil(short * 0.16) };
+}
+
+/** Shares of pixels that differ inside and outside a box. */
+function changedIn(a: Buffer, b: Buffer, width: number, box: ReturnType<typeof corner>) {
+  expect(a.length).toBe(b.length);
+  let inside = 0;
+  let outside = 0;
+  let nIn = 0;
+  let nOut = 0;
+  for (let i = 0; i < a.length; i += 4) {
+    const p = i / 4;
+    const x = p % width;
+    const y = Math.floor(p / width);
+    const d = Math.max(
+      Math.abs((a[i] ?? 0) - (b[i] ?? 0)),
+      Math.abs((a[i + 1] ?? 0) - (b[i + 1] ?? 0)),
+      Math.abs((a[i + 2] ?? 0) - (b[i + 2] ?? 0)),
+      Math.abs((a[i + 3] ?? 0) - (b[i + 3] ?? 0)),
+    );
+    const isIn = x >= box.x0 && x < box.x1 && y >= box.y0 && y < box.y1;
+    if (isIn) nIn += 1;
+    else nOut += 1;
+    if (d > 12) {
+      if (isIn) inside += 1;
+      else outside += 1;
+    }
+  }
+  return { inside: inside / Math.max(1, nIn), outside: outside / Math.max(1, nOut) };
+}
+
+/** Loudness of the sound between two times, dB (mean volume). */
+async function loudness(path: string, from: number, to: number): Promise<number> {
+  const { stderr } = await exec('ffmpeg', [
+    '-nostats',
+    '-i',
+    path,
+    '-af',
+    `atrim=${from}:${to},volumedetect`,
+    '-vn',
+    '-f',
+    'null',
+    '-',
+  ]);
+  return Number(/mean_volume: (-?[\d.]+|-inf) dB/.exec(stderr)?.[1] ?? '-inf');
+}
+
 describe.skipIf(!ffmpeg)('the cuttingfloor mark', { timeout: 120_000 }, () => {
-  it('marks a 16:9 H.264 MP4 and keeps its size, rate, length and sound', async () => {
+  it('marks a 16:9 H.264 MP4 in its top right corner, the rest and its timing and sound kept', async () => {
     const input = await make('wide.mp4', [
-      ...flat('640x360', 25, 12),
-      ...tone(12),
+      ...flat('640x360', 25, 6),
+      ...tone(6),
       '-c:v',
       'libx264',
       '-pix_fmt',
@@ -154,20 +210,20 @@ describe.skipIf(!ffmpeg)('the cuttingfloor mark', { timeout: 120_000 }, () => {
       audio: 'aac',
     });
     expect(Math.abs(after.duration - before.duration)).toBeLessThan(0.1);
-    // The card is on the first frame.
-    expect(changed(await frame(input, 0), await frame(output, 0))).toBeGreaterThan(0.005);
-    // The same seed flies the same path; another seed another one.
-    const again = join(dir, 'wide-again.mp4');
-    await burnMark(input, again, { seed: 'media_wide' });
-    expect(changed(await frame(output, 1), await frame(again, 1))).toBeLessThan(0.001);
-    const other = join(dir, 'wide-other.mp4');
-    await burnMark(input, other, { seed: 'media_other' });
-    expect(changed(await frame(output, 1), await frame(other, 1))).toBeGreaterThan(0.005);
+    // The mark is in the corner on the first frame and the last, in the same pixels; the rest of
+    // the picture is the video's.
+    const box = corner(640, 360);
+    const first = await frame(output, 0);
+    const last = await frame(output, 5.9);
+    const shares = changedIn(await frame(input, 0), first, 640, box);
+    expect(shares.inside).toBeGreaterThan(0.03);
+    expect(shares.outside).toBeLessThan(0.001);
+    expect(changed(first, last)).toBeLessThan(0.001);
   });
 
-  it('marks a 9:16 clip with no sound, the card scaled to its short side', async () => {
+  it('marks a 9:16 clip with no sound, the mark sized to its short side', async () => {
     const input = await make('tall.mp4', [
-      ...flat('360x640', 30, 10),
+      ...flat('360x640', 30, 4),
       '-c:v',
       'libx264',
       '-pix_fmt',
@@ -180,60 +236,34 @@ describe.skipIf(!ffmpeg)('the cuttingfloor mark', { timeout: 120_000 }, () => {
       width: 360,
       height: 640,
       rate: '30/1',
-      frames: 300,
+      frames: 120,
       audio: null,
     });
-    const share = changed(await frame(input, 0.5), await frame(output, 0.5));
-    // The card is half to nine tenths of the short side wide: a visible patch, not the frame.
-    expect(share).toBeGreaterThan(0.005);
-    expect(share).toBeLessThan(0.4);
-  });
-
-  it('keeps the card moving over a clip longer than a minute, its size changing at bounces', async () => {
-    const input = await make('long.mp4', [
-      ...flat('320x180', 10, 70),
-      ...tone(70),
-      '-c:v',
-      'libx264',
-      '-preset',
-      'ultrafast',
-      '-pix_fmt',
-      'yuv420p',
-      '-c:a',
-      'aac',
-      '-shortest',
-    ]);
-    const output = join(dir, 'long-marked.mp4');
-    await burnMark(input, output, { seed: 'media_long' });
-    const after = await facts(output);
-    expect(after.frames).toBe(700);
-    expect(after.audio).toBe('aac');
-    // The card is always on the picture, and it bounces into other sizes as it goes.
-    const plain = await frame(input, 65);
-    const areas = await Promise.all(
-      Array.from({ length: 14 }, (_, i) => i * 5).map(async (t) =>
-        changed(plain, await frame(output, t)),
-      ),
+    const shares = changedIn(
+      await frame(input, 0.5),
+      await frame(output, 0.5),
+      360,
+      corner(360, 640),
     );
-    expect(Math.min(...areas)).toBeGreaterThan(0.05);
-    expect(Math.max(...areas) / Math.min(...areas)).toBeGreaterThan(1.2);
-    // It moves: two seconds apart, it is somewhere else.
-    expect(changed(await frame(output, 61), await frame(output, 63))).toBeGreaterThan(0.01);
+    expect(shares.inside).toBeGreaterThan(0.03);
+    expect(shares.outside).toBeLessThan(0.001);
   });
 
-  it('marks an animated GIF as a GIF, every frame kept', async () => {
+  it('marks an animated GIF as a GIF in the same corner, every frame kept', async () => {
     const input = await make('anim.gif', [
       '-f',
       'lavfi',
       '-i',
-      'testsrc2=size=240x180:rate=10:duration=2',
+      'color=c=0x3a6ea5:size=240x180:rate=10:duration=2',
     ]);
     const output = join(dir, 'anim-marked.gif');
-    await burnMark(input, output, { seed: 'media_gif' });
+    await burnMark(input, output, { seed: 'media_gif', cards: true });
     const before = await facts(input);
     const after = await facts(output);
     expect(after).toMatchObject({ codec: 'gif', width: 240, height: 180, frames: before.frames });
-    expect(changed(await frame(input, 1), await frame(output, 1))).toBeGreaterThan(0.005);
+    const shares = changedIn(await frame(input, 1), await frame(output, 1), 240, corner(240, 180));
+    expect(shares.inside).toBeGreaterThan(0.03);
+    expect(shares.outside).toBeLessThan(0.002);
   });
 
   it('marks a PNG and keeps its transparency', async () => {
@@ -247,17 +277,20 @@ describe.skipIf(!ffmpeg)('the cuttingfloor mark', { timeout: 120_000 }, () => {
       '1',
     ]);
     const output = join(dir, 'cut-marked.png');
-    await burnMark(input, output, { seed: 'media_png' });
+    await burnMark(input, output, { seed: 'media_png', cards: true });
     expect(await facts(output)).toMatchObject({
       codec: 'png',
       width: 800,
       height: 600,
       pix_fmt: 'rgba',
+      frames: 1,
     });
     const a = await frame(input, 0);
     const b = await frame(output, 0);
-    expect(changed(a, b)).toBeGreaterThan(0.005);
-    // What was clear and isn't under the mark stays clear.
+    const shares = changedIn(a, b, 800, corner(800, 600));
+    expect(shares.inside).toBeGreaterThan(0.03);
+    expect(shares.outside).toBe(0);
+    // What was clear stays clear.
     expect(b[3]).toBe(0);
   });
 
@@ -290,20 +323,25 @@ describe.skipIf(!ffmpeg)('the cuttingfloor mark', { timeout: 120_000 }, () => {
     }
   });
 
-  it('opens and ends a video on the review cards, the sound silent under them and in sync', async () => {
-    const input = await make('carded.mp4', [
-      ...flat('360x640', 30, 10),
-      ...tone(10),
+  it('ends a video on the end plate, frame-accurate, its sound in sync and the voice after it', async () => {
+    // Four seconds of picture, a tone for the first three.
+    const input = await make('plated.mp4', [
+      ...flat('360x640', 30, 4),
+      '-f',
+      'lavfi',
+      '-i',
+      'sine=frequency=440:duration=3,apad=whole_dur=4',
       '-c:v',
       'libx264',
       '-pix_fmt',
       'yuv420p',
       '-c:a',
       'aac',
-      '-shortest',
+      '-t',
+      '4',
     ]);
-    const output = join(dir, 'carded-marked.mp4');
-    await burnMark(input, output, { seed: 'media_cards', cards: true });
+    const output = join(dir, 'plated-marked.mp4');
+    await burnMark(input, output, { seed: 'media_plate', cards: true });
     const before = await facts(input);
     const after = await facts(output);
     expect(after).toMatchObject({
@@ -313,32 +351,82 @@ describe.skipIf(!ffmpeg)('the cuttingfloor mark', { timeout: 120_000 }, () => {
       rate: '30/1',
       audio: 'aac',
     });
-    const added = REVIEW_CARDS.open + REVIEW_CARDS.end;
-    expect(after.frames).toBe(before.frames + added * 30);
-    expect(Math.abs(after.duration - before.duration - added)).toBeLessThan(0.1);
-    // The cards are the brand's near-black, the video its own blue between them.
-    const dark = (f: Buffer) => (f[0] ?? 255) < 40 && (f[1] ?? 255) < 40 && (f[2] ?? 255) < 40;
-    expect(dark(await frame(output, 1.5))).toBe(true);
-    expect(dark(await frame(output, REVIEW_CARDS.open + 5))).toBe(false);
-    expect(dark(await frame(output, after.duration - 1.5))).toBe(true);
-    // Silence under each card; the tone exactly where the video is.
+    expect(after.frames).toBe(before.frames + Math.round(REVIEW_CARDS.end * 30));
+    expect(Math.abs(after.duration - before.duration - REVIEW_CARDS.end)).toBeLessThan(0.1);
+    // It starts on the video itself, with the mark; the mark is in the same place at the end.
+    const box = corner(360, 640);
+    const first = await frame(output, 0);
+    const shares = changedIn(await frame(input, 0), first, 360, box);
+    expect(shares.inside).toBeGreaterThan(0.03);
+    expect(shares.outside).toBeLessThan(0.001);
+    // At the end it is over the plate, in the same corner: the plate's own frame there,
+    // fitted the same way, differs from it there and nowhere else.
+    const { stdout: plate } = await exec(
+      'ffmpeg',
+      [
+        '-v',
+        'error',
+        '-i',
+        PLATE('portrait'),
+        '-ss',
+        String(REVIEW_CARDS.end - 0.1),
+        '-vf',
+        'scale=360:640:flags=lanczos',
+        '-frames:v',
+        '1',
+        '-f',
+        'rawvideo',
+        '-pix_fmt',
+        'rgba',
+        '-',
+      ],
+      { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 },
+    );
+    const end = changedIn(
+      plate,
+      await frame(output, before.duration + REVIEW_CARDS.end - 0.1),
+      360,
+      box,
+    );
+    expect(end.inside).toBeGreaterThan(0.03);
+    expect(end.outside).toBeLessThan(0.02);
+    // The tone stops where it stopped in the video, the plate's voice follows the video.
     const { stderr } = await exec('ffmpeg', [
       '-nostats',
       '-i',
       output,
       '-af',
-      'silencedetect=n=-50dB:d=0.5',
+      'silencedetect=n=-50dB:d=0.3',
       '-f',
       'null',
       '-',
     ]);
-    const ends = [...stderr.matchAll(/silence_end: ([\d.]+)/g)].map((m) => Number(m[1]));
     const starts = [...stderr.matchAll(/silence_start: ([\d.]+)/g)].map((m) => Number(m[1]));
-    expect(ends[0]).toBeCloseTo(REVIEW_CARDS.open, 1);
-    expect(starts[1]).toBeCloseTo(REVIEW_CARDS.open + before.duration, 0);
+    expect(starts[0]).toBeCloseTo(3, 1);
+    expect(await loudness(output, 0.5, 2.5)).toBeGreaterThan(-30);
+    expect(await loudness(output, after.duration - 2.2, after.duration - 0.2)).toBeGreaterThan(-40);
   });
 
-  it('puts a QR code that opens the release page on both cards, readable at phone size', async () => {
+  it('gives a silent video the end plate with sound: silence, then the voice', async () => {
+    const quiet = await make('plated-quiet.mp4', [
+      ...flat('640x360', 25, 3),
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+    ]);
+    const out = join(dir, 'plated-quiet-marked.mp4');
+    await burnMark(quiet, out, { seed: 'media_q', cards: true });
+    const after = await facts(out);
+    expect(after).toMatchObject({
+      audio: 'aac',
+      frames: 75 + Math.round(REVIEW_CARDS.end * 25),
+    });
+    expect(await loudness(out, 0, 2.9)).toBeLessThan(-80);
+    expect(await loudness(out, after.duration - 2.2, after.duration - 0.2)).toBeGreaterThan(-40);
+  });
+
+  it('fades in a QR code for the file over the plate’s last second, readable at phone size', async () => {
     const input = await make('coded.mp4', [
       ...flat('720x1280', 30, 2),
       '-c:v',
@@ -347,37 +435,19 @@ describe.skipIf(!ffmpeg)('the cuttingfloor mark', { timeout: 120_000 }, () => {
       'yuv420p',
     ]);
     const output = join(dir, 'coded-marked.mp4');
-    const link = 'https://cuttingfloor.ai/r/j_01KAB3XYZ7Q8RSTUVW12345678';
+    const link = 'https://app.apifunnel.ai/v/cuttingfloor/j_01KAB3XYZ7Q8RSTUVW12345678';
     await burnMark(input, output, { seed: 'media_coded', cards: true, qr: link });
-    const { duration } = await facts(output);
-    for (const t of [1.5, duration - 1.5]) {
-      const rgba = await frame(output, t);
-      expect(jsQR(new Uint8ClampedArray(rgba), 720, 1280)?.data).toBe(link);
-    }
-    // Without a link the cards carry no code.
+    const { duration, frames } = await facts(output);
+    expect(frames).toBe(60 + Math.round(REVIEW_CARDS.end * 30));
+    const read = async (path: string, t: number) =>
+      jsQR(new Uint8ClampedArray(await frame(path, t)), 720, 1280)?.data ?? null;
+    expect(await read(output, duration - 0.1)).toBe(link);
+    // Not before its last second.
+    expect(await read(output, 2.5)).toBeNull();
+    // Without a link the plate carries no code.
     const plain = join(dir, 'coded-plain.mp4');
     await burnMark(input, plain, { seed: 'media_coded', cards: true });
-    expect(jsQR(new Uint8ClampedArray(await frame(plain, 1.5)), 720, 1280)).toBeNull();
-  });
-
-  it('leaves a still, a GIF and a video without sound fine with cards asked for', async () => {
-    const quiet = await make('carded-quiet.mp4', [
-      ...flat('640x360', 25, 4),
-      '-c:v',
-      'libx264',
-      '-pix_fmt',
-      'yuv420p',
-    ]);
-    const out = join(dir, 'carded-quiet-marked.mp4');
-    await burnMark(quiet, out, { seed: 'media_q', cards: true });
-    expect(await facts(out)).toMatchObject({
-      audio: null,
-      frames: (4 + REVIEW_CARDS.open + REVIEW_CARDS.end) * 25,
-    });
-    const png = await make('carded.png', [...flat('320x320', 1, 1), '-frames:v', '1']);
-    const stillOut = join(dir, 'carded-marked.png');
-    await burnMark(png, stillOut, { seed: 'media_p', cards: true });
-    expect(await facts(stillOut)).toMatchObject({ width: 320, height: 320, frames: 1 });
+    expect(await read(plain, duration - 0.1)).toBeNull();
   });
 
   it('stops when cancelled', async () => {
