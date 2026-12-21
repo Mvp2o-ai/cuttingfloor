@@ -194,7 +194,8 @@ export async function burnMark(input: string, output: string, opts: MarkOptions)
     graph +=
       `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,` +
       `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=0x0B0806,setsar=${sar},fps=${rate},` +
-      `trim=end_frame=${plateFrames},setpts=PTS-STARTPTS,format=yuv420p[plate];` +
+      // fps again after setpts: FFmpeg 7 drops the frame rate there, and xfade needs it.
+      `trim=end_frame=${plateFrames},setpts=PTS-STARTPTS,fps=${rate},format=yuv420p[plate];` +
       // The video's last frame is held through the dissolve, so all of the video is seen and the
       // plate starts where it ends.
       `[0:v]setsar=${sar},fps=${rate},format=yuv420p,` +
