@@ -18,6 +18,7 @@ import {
 import { type AccountGetResult, CfError } from '@cuttingfloor/schema';
 import {
   answerSounds,
+  attachment,
   buildTools,
   createServer,
   DRAIN_RETRY_SECONDS,
@@ -1190,7 +1191,7 @@ async function sendBlob(
         'content-type': type,
         'content-length': head.bytes,
         'accept-ranges': 'bytes',
-        'content-disposition': `attachment; filename="${name.replace(/"/g, '')}"`,
+        'content-disposition': attachment(name),
         'cache-control': link.cache ?? 'private, max-age=3600',
       })
       .end();
@@ -1264,7 +1265,7 @@ async function sendFile(
   const headers: Record<string, string | number> = {
     'content-type': type,
     'accept-ranges': 'bytes',
-    'content-disposition': `attachment; filename="${name.replace(/"/g, '')}"`,
+    'content-disposition': attachment(name),
     'cache-control': cache,
     'x-content-type-options': 'nosniff',
     // The link is the permission, so a page anywhere may read it: the editor view measures the

@@ -48,3 +48,12 @@ const TYPES: Record<string, string> = {
 export function outputMime(name: string): string {
   return TYPES[extname(name).toLowerCase()] ?? 'application/octet-stream';
 }
+
+/**
+ * A download under its name in any script: an ASCII stand-in for old clients, and the name itself
+ * as UTF-8 (RFC 6266). A header holds only Latin-1, so the name never goes in raw.
+ */
+export function attachment(name: string): string {
+  const plain = name.replace(/[^\x20-\x7e]|["\\]/g, '_');
+  return `attachment; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(name)}`;
+}

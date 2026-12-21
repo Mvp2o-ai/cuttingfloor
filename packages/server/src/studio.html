@@ -372,7 +372,10 @@
     try {
       if (!inst.zones) {
         inst.loading ??= fetch(spec.zones_url).then((r) => (r.ok ? r.json() : Promise.reject(new Error(`${r.status}`))));
-        inst.zones = await inst.loading;
+        const zones = await inst.loading;
+        // Every version prepared while it loads asks for it: the first back sends it and asks again.
+        if (inst.zones) return;
+        inst.zones = zones;
         S.node.port.postMessage({ type: 'instrument', name, zones: inst.zones, pcm: inst.zones.zones.map(() => null) });
         if (S.feed) applyFeed(S.feed);
         return;
