@@ -162,6 +162,33 @@ async function watchPage(cdp: CDPSession, problems: PageProblems): Promise<void>
   await cdp.send('Log.enable');
 }
 
+/**
+ * Work that fails as soon as the page crashes. Not a race against one promise that never settles
+ * while the page is well: each race adds a reaction to it that keeps the work's result, so every
+ * frame captured would stay in memory until the render ends.
+ */
+export class CrashWatch {
+  #error: Error | undefined;
+  readonly #waiting = new Set<(error: Error) => void>();
+
+  crash(error: Error): void {
+    this.#error ??= error;
+    for (const fail of this.#waiting) fail(this.#error);
+    this.#waiting.clear();
+  }
+
+  guard<T>(work: Promise<T>): Promise<T> {
+    if (this.#error) {
+      work.catch(() => undefined);
+      return Promise.reject(this.#error);
+    }
+    return new Promise<T>((resolve, reject) => {
+      this.#waiting.add(reject);
+      work.then(resolve, reject).finally(() => this.#waiting.delete(reject));
+    });
+  }
+}
+
 /** Loads root/entry in a fresh browser, with only root's files and lib/ answering requests. */
 async function openPage(
   root: string,
@@ -170,7 +197,12 @@ async function openPage(
   profile: string,
   /** Where the page's problems go; none for a browser whose problems another one reports. */
   problems: PageProblems | undefined,
-): Promise<{ browser: Browser; page: Page; cdp: CDPSession; crashed: Promise<never> }> {
+): Promise<{
+  browser: Browser;
+  page: Page;
+  cdp: CDPSession;
+  guard: <T>(work: Promise<T>) => Promise<T>;
+}> {
   const { default: puppeteer } = await import('puppeteer-core');
   const browser = await puppeteer.launch({
     executablePath: CHROMIUM,
@@ -218,28 +250,25 @@ async function openPage(
       );
     });
     // A page that crashes (out of memory, too many workers) fails now rather than at the timeout.
-    const crashed = new Promise<never>((_, reject) =>
-      page.on('error', (e) => reject(new Error(`The page crashed: ${e.message}`))),
-    );
-    crashed.catch(() => undefined);
-    await Promise.race([
-      page.goto(`${ORIGIN}${entry}`, { waitUntil: 'load', timeout: 30_000 }),
-      crashed,
-    ]);
+    const watch = new CrashWatch();
+    page.on('error', (e) => watch.crash(new Error(`The page crashed: ${e.message}`)));
+    const guard = <T>(work: Promise<T>) => watch.guard(work);
+    await guard(page.goto(`${ORIGIN}${entry}`, { waitUntil: 'load', timeout: 30_000 }));
     // First frame, then web fonts and window.__ready (a promise the page may set for work it
     // finishes after load), for up to ten real seconds.
-    await Promise.race([page.evaluate('window.__cf.seek(0)'), crashed]);
-    await Promise.race([
-      page.evaluate('Promise.all([document.fonts.ready, window.__ready]).then(() => undefined)'),
-      new Promise((r) => setTimeout(r, 10_000)),
-      crashed,
-    ]);
+    await guard(page.evaluate('window.__cf.seek(0)'));
+    await guard(
+      Promise.race([
+        page.evaluate('Promise.all([document.fonts.ready, window.__ready]).then(() => undefined)'),
+        new Promise((r) => setTimeout(r, 10_000)),
+      ]),
+    );
     if (job.transparent) {
       await cdp.send('Emulation.setDefaultBackgroundColorOverride', {
         color: { r: 0, g: 0, b: 0, a: 0 },
       });
     }
-    return { browser, page, cdp, crashed };
+    return { browser, page, cdp, guard };
   } catch (error) {
     await browser.close().catch(() => undefined);
     throw error;
@@ -374,14 +403,14 @@ export async function renderMotion(
     w();
   };
   const step = async (w: number) => {
-    const { page, cdp, crashed } = pages[w] as (typeof pages)[number];
+    const { page, cdp, guard } = pages[w] as (typeof pages)[number];
     for (let i = 0; i < total; i++) {
       if (stopped) return;
-      await Promise.race([page.evaluate(`window.__cf.seek(${i / job.fps})`), crashed]);
+      await guard(page.evaluate(`window.__cf.seek(${i / job.fps})`));
       if (i % workers !== w) continue;
       while (i - written >= ahead && !stopped) await changed;
       if (stopped) return;
-      ready.set(i, await Promise.race([capture(cdp, job), crashed]));
+      ready.set(i, await guard(capture(cdp, job)));
       signal();
     }
   };
@@ -435,7 +464,7 @@ export async function renderStill(
 ): Promise<Rendered> {
   report(0.2, 'loading');
   const problems = new PageProblems();
-  const { browser, cdp, crashed } = await openPage(
+  const { browser, cdp, guard } = await openPage(
     dir,
     options.entry ?? 'index.html',
     job,
@@ -447,7 +476,7 @@ export async function renderStill(
   try {
     report(0.7, 'capturing');
     const out = options.out ?? join(dir, 'out.png');
-    await writeFile(out, await Promise.race([capture(cdp, job), crashed]));
+    await writeFile(out, await guard(capture(cdp, job)));
     return { file: out, warnings: problems.list() };
   } catch (e) {
     throw withLogs(e, problems);
