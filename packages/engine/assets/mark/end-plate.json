@@ -1,0 +1,40 @@
+{
+  "take": "christian",
+  "seconds": 4,
+  "fps": 30,
+  "ping": 2.782,
+  "qr_in": 2.932,
+  "qr_fade": 0.25,
+  "tokens": [
+    {
+      "token": "Cutting",
+      "from": -0.02,
+      "to": 0.582
+    },
+    {
+      "token": "Floor.",
+      "from": 0.352,
+      "to": 0.965
+    },
+    {
+      "token": "AI",
+      "from": 0.828,
+      "to": 1.476
+    },
+    {
+      "token": "editing…",
+      "from": 1.245,
+      "to": 1.963
+    },
+    {
+      "token": "solved",
+      "from": 2.081,
+      "to": 2.962
+    },
+    {
+      "token": ".",
+      "from": 2.162,
+      "to": 2.782
+    }
+  ]
+}

@@ -81,7 +81,7 @@ export {
   streamSound,
   THIRD_OCTAVE_HZ,
 } from './hearing.ts';
-export { burnMark, type MarkOptions, REVIEW_CARDS } from './mark.ts';
+export { burnMark, MARK_VERSION, type MarkOptions, REVIEW_CARDS } from './mark.ts';
 export {
   fingerprint,
   fingerprintBlob,
