@@ -227,11 +227,13 @@ const videoPages =
           const record = file.id.startsWith('m_')
             ? await runtime.media.find(owner, file.id)
             : undefined;
-          const { url } =
-            (record && (await runtime.signMedia(owner, record))) ??
-            (await runtime.signOutput(owner, file.id, file.name));
-          const name = decodeURIComponent(new URL(url).pathname.split('/').pop() ?? file.name);
-          const email = await this.register(owner, { release, name, sourceUrl: url });
+          const named =
+            (record && (await runtime.signMedia(owner, record)))?.url ??
+            (await runtime.signOutput(owner, file.id, file.name)).url;
+          const name = decodeURIComponent(new URL(named).pathname.split('/').pop() ?? file.name);
+          // Kazi copies from a link that only ever serves the watermarked copy.
+          const sourceUrl = await runtime.signMarked(owner, file.id, name);
+          const email = await this.register(owner, { release, name, sourceUrl });
           return kazi.shareVideo(release, { ...share, owner_email: email });
         },
       }
