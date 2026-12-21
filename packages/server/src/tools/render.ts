@@ -610,7 +610,7 @@ export function defaultName(doc: TimelineDoc, id: string): string {
   const slug =
     doc.name
       .toLowerCase()
-      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/[^\p{L}\p{M}\p{N}]+/gu, '-')
       .replace(/^-|-$/g, '')
       .slice(0, 60) || 'timeline';
   return `${slug}-${id.slice(3, 11)}`;

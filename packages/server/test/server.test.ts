@@ -593,6 +593,39 @@ describe('timelines', () => {
     expect(rate.isError).toBe(true);
   });
 
+  it('exports under a file name in any script, and refuses a path', async () => {
+    // Its own runtime: the export jobs it starts stay out of other tests' job lists.
+    const client = await connect((await testRuntime()).runtime);
+    const { timeline_id: empty } = await ok<{ timeline_id: string }>(client, 'timeline.create', {
+      name: 'رسائل عثمان',
+      sequence: SEQ_720P25,
+    });
+    const { timeline_id } = await ok<{ timeline_id: string }>(client, 'title.add', {
+      timeline_id: empty,
+      track_id: 't1',
+      text: 'One second',
+      duration_seconds: 1,
+      preview: 'none',
+    });
+    for (const filename of ['رسائل عثمان – المسودة', 'Café (final) v2', '動画 1']) {
+      const reply = await call(client, 'export.video', {
+        timeline_id,
+        preset: 'mp4_h264_fast',
+        filename,
+      });
+      expect(reply.isError, JSON.stringify(reply.structured)).toBe(false);
+      await call(client, 'job.cancel', { job_id: reply.structured.job_id });
+    }
+    for (const filename of ['../x', 'a/b', '.hidden', 'a:b']) {
+      const refused = await call(client, 'export.video', {
+        timeline_id,
+        preset: 'mp4_h264_fast',
+        filename,
+      });
+      expect(refused.isError, filename).toBe(true);
+    }
+  });
+
   it('runs a deprecated preset name with a warning to refresh, refuses it after its end, and lists only formats', async () => {
     // Its own runtime: the export job it starts stays out of other tests' job lists.
     const client = await connect((await testRuntime()).runtime);

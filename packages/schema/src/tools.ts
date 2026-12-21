@@ -2532,6 +2532,14 @@ export const ExportOverrides = z
   })
   .describe('Change the preset: a size box (aspect kept), frame rate, bitrate or quality');
 
+/**
+ * A file name in any script. Refused: path and reserved characters, control characters, and a
+ * leading dot, space or dash. Written without Unicode classes, so the JSON Schema pattern reads
+ * the same in a client that compiles it without the u flag.
+ */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: control characters are what it refuses
+const FILENAME = /^[^\x00-\x1f\x7f/\\:*?"<>|. -][^\x00-\x1f\x7f/\\:*?"<>|]{0,120}$/;
+
 export const ExportVideoInput = z.object({
   timeline_id: TimelineId,
   preset: ExportPreset,
@@ -2544,7 +2552,7 @@ export const ExportVideoInput = z.object({
   end_seconds: seconds.optional().describe('Up to here, timeline seconds, exclusive'),
   filename: z
     .string()
-    .regex(/^[\w][\w .-]{0,120}$/)
+    .regex(FILENAME)
     .optional()
     .describe('Output file name without extension. Default: timeline name and id'),
   overwrite: z.boolean().default(false),
@@ -2564,7 +2572,7 @@ export const ExportTimelineInput = z.object({
     .describe('reference: point at the media where it is; collect: a .zip with the media in it'),
   filename: z
     .string()
-    .regex(/^[\w][\w .-]{0,120}$/)
+    .regex(FILENAME)
     .optional()
     .describe('Output file name without extension. Default: timeline name and id'),
   overwrite: z.boolean().default(false),
