@@ -90,6 +90,28 @@ export const AdminDownload = z.object({
     .number()
     .optional()
     .describe("Of the saves, those from a chat view's Download button"),
+  short_views: z
+    .number()
+    .optional()
+    .describe(
+      'Of the watch pages, those opened while the account had too few credits to remove the watermark. Recorded from 2026-12-21',
+    ),
+  released: z
+    .number()
+    .optional()
+    .describe(
+      'Presses of Remove the watermark (the page button or the final link) that got the clean copy. Recorded from 2026-12-21',
+    ),
+  refused_short: z
+    .number()
+    .optional()
+    .describe('Presses refused for too few credits. Recorded from 2026-12-21'),
+  get_credits: z
+    .number()
+    .optional()
+    .describe(
+      'Of those refusals, the times Get credits was followed to the account page. Recorded from 2026-12-21',
+    ),
   agent: z
     .string()
     .describe(

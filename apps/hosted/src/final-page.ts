@@ -11,8 +11,8 @@ export function finalShortPage(o: {
   left: number;
   /** The signed /outputs/… path and query of the watermarked file. */
   reviewUrl: string;
-  /** The site's account page, where credits are bought. */
-  accountUrl: string;
+  /** This server's way to the account page, where credits are bought (counted, then redirected). */
+  creditsUrl: string;
   /** The site's way to the clean copy through Kazi, signed in (watch-page.ts kaziOffer). */
   kaziUrl?: string | undefined;
 }): string {
@@ -44,7 +44,7 @@ export function finalShortPage(o: {
 <main>
   <h1>The final copy needs ${credits(o.price)}</h1>
   <p>${esc(o.name)} without the watermark uses ${credits(o.price)}, and this account has ${credits(o.left)}. Nothing was spent. Once you have the credits, open the same link again.</p>
-  <a class="go" href="${esc(o.accountUrl)}">Get credits</a>
+  <a class="go" href="${esc(o.creditsUrl)}">Get credits</a>
   <a class="alt" href="${esc(o.reviewUrl)}">Download the review copy</a>
 ${o.kaziUrl ? `  ${kaziOffer(o.kaziUrl)}\n` : ''}</main>
 </body>

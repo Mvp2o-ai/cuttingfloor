@@ -565,12 +565,6 @@ export function createHttpServer(options: HttpOptions): Server {
           return;
         }
         const name = decodeURIComponent(filePath.split('/').pop() ?? '');
-        if (req.method === 'GET')
-          options.onDownload?.({
-            ...signedFile(filePath, name),
-            how: 'page',
-            userAgent: req.headers['user-agent'] ?? '',
-          });
         // The page plays the file from where it is served: this server, or the bucket its link
         // redirects to, which the page must then be allowed to load from.
         const bucket = target.blob && runtime.ws.blobs.remote ? runtime.bucketOrigin : undefined;
@@ -585,6 +579,13 @@ export function createHttpServer(options: HttpOptions): Server {
           mark?.watermarked && req.method === 'GET'
             ? await runtime.gate?.credits(owner)
             : undefined;
+        if (req.method === 'GET')
+          options.onDownload?.({
+            ...signedFile(filePath, name),
+            how: 'page',
+            userAgent: req.headers['user-agent'] ?? '',
+            short: typeof left === 'number' && left < (mark?.release_credits ?? 0),
+          });
         const from = bucket ? `'self' ${bucket}` : "'self'";
         res.writeHead(200, {
           'content-type': 'text/html; charset=utf-8',
@@ -658,6 +659,13 @@ export function createHttpServer(options: HttpOptions): Server {
           } catch (error) {
             const detail = (error as { detail?: { price?: number; credits_left?: number } }).detail;
             if ((error as { code?: string }).code === 'quota_exceeded' && detail) {
+              options.onDownload?.({
+                owner,
+                file_id,
+                name,
+                how: 'refused',
+                userAgent: req.headers['user-agent'] ?? '',
+              });
               res.writeHead(402, {
                 'content-type': 'text/html; charset=utf-8',
                 'cache-control': 'private, no-store',
@@ -669,7 +677,7 @@ export function createHttpServer(options: HttpOptions): Server {
                   price: detail.price ?? 0,
                   left: detail.credits_left ?? 0,
                   reviewUrl: file,
-                  accountUrl: options.accountUrl ?? 'https://cuttingfloor.ai/account',
+                  creditsUrl: `/credits/${url.pathname.slice('/final/'.length)}?${new URLSearchParams({ exp: exp ?? '', sig: sig ?? '' })}`,
                   kaziUrl: kaziWay(owner, file_id),
                 }),
               );
@@ -682,11 +690,47 @@ export function createHttpServer(options: HttpOptions): Server {
             return;
           }
         }
+        if (req.method !== 'HEAD' && runtime.gate && ref)
+          options.onDownload?.({
+            owner,
+            file_id,
+            name,
+            how: 'released',
+            userAgent: req.headers['user-agent'] ?? '',
+          });
         const back = `/watch/${url.pathname.slice('/final/'.length)}?${new URLSearchParams({ exp: exp ?? '', sig: sig ?? '' })}`;
         res
           .writeHead(req.method === 'POST' ? 303 : 302, {
             location: req.method === 'POST' ? back : file,
             'cache-control': 'private, no-store',
+          })
+          .end();
+        return;
+      }
+      // Get credits on the page a refused final copy shows: counted against that file, then on to
+      // the account page, where credits are bought. The same signature as the file's link.
+      if (url.pathname.startsWith('/credits/') && req.method === 'GET') {
+        const filePath = `/outputs/${url.pathname.slice('/credits/'.length)}`;
+        const target = await runtime.outputTarget(
+          filePath,
+          url.searchParams.get('exp'),
+          url.searchParams.get('sig'),
+        );
+        if (!target) {
+          res.writeHead(403, { 'content-type': 'text/plain' }).end(refusedLink(url));
+          return;
+        }
+        const name = decodeURIComponent(filePath.split('/').pop() ?? '');
+        options.onDownload?.({
+          ...signedFile(filePath, name),
+          how: 'get_credits',
+          userAgent: req.headers['user-agent'] ?? '',
+        });
+        res
+          .writeHead(302, {
+            location: options.accountUrl ?? 'https://cuttingfloor.ai/account',
+            'cache-control': 'private, no-store',
+            'referrer-policy': 'no-referrer',
           })
           .end();
         return;

@@ -8,6 +8,7 @@ import { LocalCredentialStore } from '@cuttingfloor/credentials';
 import { REVIEW_CARDS, Runtime } from '@cuttingfloor/server';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { DownloadSeen } from '../src/downloads.ts';
 import { createHttpServer, parseApiKeys } from '../src/http.ts';
 
 // The download gate through the HTTP face, as clients meet it: a picture export downloads
@@ -23,6 +24,8 @@ let server: Server;
 const balances = new Map<string, number | null>();
 const exempt = new Set<string>();
 const spends: Array<{ owner: string; ref: string; credits: number }> = [];
+/** What the server counted against each file (downloads.ts records these). */
+const seen: DownloadSeen[] = [];
 let marked = 0;
 
 beforeAll(async () => {
@@ -66,6 +69,7 @@ beforeAll(async () => {
     credentials: new LocalCredentialStore({}, false),
     apiKeys: parseApiKeys(`alice:${KEY},staff:${KEY}-staff,poor:${KEY}-poor`),
     accountUrl: 'https://site.test/account',
+    onDownload: (s) => seen.push(s),
   });
   await new Promise<void>((r) => server.listen(0, '127.0.0.1', r));
   base = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
@@ -277,6 +281,7 @@ describe('the download gate', () => {
       new URL(pageUrl).pathname,
     );
     expect(balances.get('alice')).toBe(1.25);
+    expect(seen.filter((s) => s.how === 'released').map((s) => s.name)).toContain('mailed.mp4');
     const after = await (await fetch(pageUrl)).text();
     expect(after).not.toContain('<form');
     expect(await (await fetch(url)).text()).toBe('clean mailed.mp4');
@@ -289,6 +294,10 @@ describe('the download gate', () => {
     balances.set('poor', 0.25);
     const short = await exported('poor', 'mailed-short.mp4', 'video/mp4', 40);
     const shortPage = await (await fetch(short.pageUrl)).text();
+    // Counted: a page opened short of credits, the refused press, and Get credits followed.
+    const counted = (how: string) =>
+      seen.filter((s) => s.name === 'mailed-short.mp4' && s.how === how);
+    expect(counted('page')).toEqual([expect.objectContaining({ owner: 'poor', short: true })]);
     const shortAction = /<form method="post" action="([^"]+)"/
       .exec(shortPage)?.[1]
       ?.replaceAll('&amp;', '&');
@@ -297,8 +306,28 @@ describe('the download gate', () => {
       redirect: 'manual',
     });
     expect(refused.status).toBe(402);
-    expect(await refused.text()).toContain('Get credits');
+    const refusedPage = await refused.text();
+    expect(refusedPage).toContain('Get credits');
     expect(balances.get('poor')).toBe(0.25);
+    expect(counted('refused')).toHaveLength(1);
+    expect(counted('released')).toHaveLength(0);
+    const getCredits = /<a class="go" href="([^"]+)">Get credits/
+      .exec(refusedPage)?.[1]
+      ?.replaceAll('&amp;', '&');
+    const followed = await fetch(new URL(getCredits ?? '', base), { redirect: 'manual' });
+    expect([followed.status, followed.headers.get('location')]).toEqual([
+      302,
+      'https://site.test/account',
+    ]);
+    expect(counted('get_credits')).toEqual([expect.objectContaining({ owner: 'poor' })]);
+    // A link with a bad signature counts nothing and goes nowhere.
+    const forged = (getCredits ?? '').replace(/sig=[^&]+/, 'sig=AAAA');
+    expect((await fetch(new URL(forged, base), { redirect: 'manual' })).status).toBe(403);
+    expect(counted('get_credits')).toHaveLength(1);
+    // Alice's page had credits enough: not a short view.
+    expect(seen.some((s) => s.name === 'mailed.mp4' && s.how === 'page' && s.short === true)).toBe(
+      false,
+    );
   });
 
   it("offers an account's own way to the clean copy through Kazi, signed in on the site", async () => {

@@ -105,6 +105,14 @@ export interface DownloadDay {
   page_views: number;
   /** Of the saves, those from a chat view's Download button (its link carries via=view). */
   from_view?: number;
+  /** Of the watch pages, those opened while the account had too few credits to remove the mark. */
+  short_views?: number;
+  /** Presses of Remove the watermark (the page's button or the final link) that got the clean copy. */
+  released?: number;
+  /** Presses refused for too few credits (the page saying how many are needed). */
+  refused_short?: number;
+  /** Of those refusals, the times Get credits was followed to the account page. */
+  get_credits?: number;
   /** The client of the day's first request, from its User-Agent (`Mozilla`, `openai-mcp`). */
   agent: string;
 }
