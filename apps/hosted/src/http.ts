@@ -1062,8 +1062,13 @@ export function createHttpServer(options: HttpOptions): Server {
           answer(200, shared);
         } catch (error) {
           process.stderr.write(`share: ${target.release}: ${(error as Error).message}\n`);
-          answer(error instanceof KaziRefused ? 400 : 502, {
-            code: error instanceof KaziRefused ? 'bad_request' : 'service_unavailable',
+          const refused = error instanceof KaziRefused ? error : undefined;
+          answer(refused?.status ?? 502, {
+            code: refused
+              ? refused.status === 429
+                ? 'rate_limited'
+                : 'bad_request'
+              : 'service_unavailable',
             message:
               error instanceof KaziRefused
                 ? (error as Error).message

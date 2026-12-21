@@ -6,8 +6,17 @@ import * as z from 'zod/v4';
 // keeps its own credits (ours are ledger.ts) and its own activity. Server to server, with a bearer
 // key whose hash Kazi holds.
 
-/** Kazi refused the request's shape: sending it again won't help. */
-export class KaziRefused extends Error {}
+/**
+ * Kazi refused the request: its shape (400), or a limit reached (429, e.g. a day's shares), with
+ * Kazi's reason. Sending it again as it is won't help.
+ */
+export class KaziRefused extends Error {
+  readonly status: 400 | 429;
+  constructor(message: string, status: 400 | 429 = 400) {
+    super(message);
+    this.status = status;
+  }
+}
 
 export class Kazi {
   #url: string;
@@ -73,6 +82,7 @@ export class Kazi {
     });
     const out = (await res.json().catch(() => ({}))) as T & { error?: string };
     if (res.status === 400) throw new KaziRefused(out.error ?? 'bad request');
+    if (res.status === 429) throw new KaziRefused(out.error ?? 'a limit was reached', 429);
     if (!res.ok) throw new Error(`Kazi ${method} ${path.split('?')[0]}: ${res.status}`);
     return out;
   }
