@@ -28,7 +28,7 @@ export {
   meteredSeconds,
   type OwnerLimits,
 } from './meter.ts';
-export { outputMime } from './mime.ts';
+export { attachment, outputMime } from './mime.ts';
 export {
   PROGRESS_METERS,
   type ProgressFeedAnswer,

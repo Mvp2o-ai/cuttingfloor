@@ -40,6 +40,7 @@ import {
   RELEASES,
 } from './gate.ts';
 import { METER, METER_TTL_MS, type MeterEntry, meterJob, meterJudgments } from './meter.ts';
+import { attachment } from './mime.ts';
 import { Outputs } from './outputs.ts';
 import { LEAD, leadWith } from './result.ts';
 import { LIVE_LIMITS, LIVE_LINKS } from './score-live.ts';
@@ -995,13 +996,9 @@ export class Runtime {
     how: 'attachment' | 'inline' = 'attachment',
   ): Promise<string | undefined> {
     if (!this.ws.blobs.remote) return undefined;
-    const plain = name.replace(/[^\x20-\x7e]|["\\]/g, '_');
     return this.ws.blobs.presignGet(blob, {
       ttlMs: BUCKET_LINK_TTL_MS,
-      disposition:
-        how === 'inline'
-          ? 'inline'
-          : `attachment; filename="${plain}"; filename*=UTF-8''${encodeURIComponent(name)}`,
+      disposition: how === 'inline' ? 'inline' : attachment(name),
       type,
     });
   }
