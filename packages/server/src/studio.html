@@ -468,6 +468,13 @@
 
   function onResult(data) {
     if (!data?.feed?.url) return say('No score to play.', 'bad');
+    // A later result (the host keeps this view open) may name another track's feed: follow it
+    // from scratch, still playing.
+    if (data.feed.url !== S.feedUrl) {
+      S.etag = null;
+      S.expired = false;
+      S.backoff = 1000;
+    }
     S.feedUrl = data.feed.url;
     poll();
   }

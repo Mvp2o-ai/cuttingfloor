@@ -120,9 +120,9 @@ describe.skipIf(!browserFound || !engineFound)('the live player', () => {
   });
 
   /** A bar of piano chord over an 808 kick at 120 in 4/4. */
-  async function track(): Promise<{ score_id: string; parts: string[] }> {
+  async function track(tempo = 120): Promise<{ score_id: string; parts: string[] }> {
     const { score_id } = (await call('score.create', {
-      tempo: 120,
+      tempo,
       meter: { beats: 4, unit: 4 },
       sample_rate: 48_000,
     })) as { score_id: string };
@@ -320,4 +320,40 @@ describe.skipIf(!browserFound || !engineFound)('the live player', () => {
       expect((await state(view)).playing).toBe(true);
     }, 120_000);
   }
+
+  it('follows a later result for another track while it plays', async () => {
+    const first = await call('score.play', { score_id: (await track()).score_id });
+    const view = await open(first);
+    await view.waitForFunction(
+      () => !(document.getElementById('play') as HTMLButtonElement).disabled,
+      { timeout: 20_000 },
+    );
+    await view.click('#play');
+    await view.waitForFunction(() => (window as unknown as Live).cfLive.S.peak > -40, {
+      timeout: 60_000,
+    });
+    // A host that keeps the view open hands it the next score.play's result, as for a new track.
+    const second = await call('score.play', { score_id: (await track(100)).score_id });
+    expect(second.track_id).not.toBe(first.track_id);
+    await view.page().evaluate(
+      (r) => {
+        const f = document.getElementById('v') as HTMLIFrameElement;
+        f.contentWindow?.postMessage(
+          { jsonrpc: '2.0', method: 'ui/notifications/tool-result', params: r },
+          '*',
+        );
+      },
+      { content: [], structuredContent: second },
+    );
+    await view.waitForFunction(
+      (id) => {
+        const S = (window as unknown as Live & { cfLive: { S: { feed?: Rec } } }).cfLive.S;
+        return S.feed?.track_id === id && S.playingRev >= S.revision;
+      },
+      { timeout: 15_000 },
+      second.track_id,
+    );
+    expect((await state(view)).playing).toBe(true);
+    expect(await loudest(view, 1000)).toBeGreaterThan(-40);
+  }, 120_000);
 });
