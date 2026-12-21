@@ -25,6 +25,10 @@ beforeAll(async () => {
         body: parsed,
       });
       res.setHeader('content-type', 'application/json');
+      if ((parsed as { recipients?: string[] })?.recipients?.includes('limit@example.com')) {
+        res.writeHead(429).end(JSON.stringify({ error: 'Daily share limit reached' }));
+        return;
+      }
       if ((parsed as { recipients?: string[] })?.recipients?.includes('refused@example.com')) {
         res.writeHead(400).end(JSON.stringify({ error: 'not registered' }));
         return;
@@ -80,6 +84,18 @@ describe('Kazi video pages', () => {
         },
       },
     ]);
+  });
+
+  it("passes on a limit Kazi reached, with Kazi's reason", async () => {
+    const error = await kazi
+      .shareVideo('j_1', {
+        recipients: ['limit@example.com'],
+        idempotency_key: 'k-0123456789',
+        owner_email: 'a@example.com',
+      })
+      .catch((e: unknown) => e);
+    expect(error).toBeInstanceOf(KaziRefused);
+    expect(error).toMatchObject({ status: 429, message: 'Daily share limit reached' });
   });
 
   it('tells a refusal apart, so it is not retried', async () => {
