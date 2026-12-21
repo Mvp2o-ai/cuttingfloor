@@ -372,7 +372,9 @@ describe('the download gate', () => {
     const alice = await connect(KEY);
     const { tools } = await alice.listTools();
     const text = tools.find((t) => t.name === 'export.video')?.description ?? '';
-    expect(text).toContain('downloads with a cuttingfloor watermark, for reviewing, which is free');
+    expect(text).toContain(
+      'until then it has no download (url null) and plays and is shared on page_url',
+    );
     expect(text.length).toBeLessThanOrEqual(4096);
     await alice.close();
   });

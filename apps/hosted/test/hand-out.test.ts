@@ -168,7 +168,7 @@ describe('a watermarked file leaves with no download', () => {
     await alice.close();
   });
 
-  it('REST: the body carries the play link under _meta; the file says it is watermarked', async () => {
+  it('REST: the body carries the play link under _meta; the file says it is not for keeping', async () => {
     balances.set('alice', 0);
     const { jobId } = await exported('alice', 'app.mp4');
     const res = await fetch(`${base}/v1/job.get`, {
@@ -185,7 +185,9 @@ describe('a watermarked file leaves with no download', () => {
     expect(body.result.page_url).toBe(`${KAZI}/v/cuttingfloor/${jobId}`);
     const play = body._meta[PLAY_URL] as string;
     const head = await fetch(play, { method: 'HEAD' });
-    expect(head.headers.get('x-cuttingfloor-watermarked')).toBe('true');
+    expect(head.headers.get('x-save-refused')).toBe(
+      'watermarked review copy; remove the watermark to keep it',
+    );
   });
 
   it("registers its page once, and the owner view's share link shares it through Kazi", async () => {
