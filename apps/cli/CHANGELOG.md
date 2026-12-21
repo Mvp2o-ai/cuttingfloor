@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.102.4
+
+### Patch Changes
+
+- 3b188c9: The live music player falls back to its plain-script engine when a host refuses WebAssembly only inside the audio worklet (WebKit, as in the Cutting Floor AI app), instead of staying silent after Play.
+
 ## 0.102.3
 
 ### Patch Changes

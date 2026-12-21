@@ -281,21 +281,40 @@
   }
 
   // ---------------------------------------------------------------- the engine
+  // The engine's first word: ready, or the error that stopped it starting (silence counts as one).
+  function booted(node) {
+    return new Promise((ok, no) => {
+      setTimeout(() => no(new Error('the engine did not start')), 10_000);
+      node.port.onmessage = (e) => {
+        if (e.data?.type === 'ready') ok();
+        else if (e.data?.type === 'error') no(new Error(e.data.message));
+      };
+    });
+  }
+
   async function loadEngine() {
     // The instruments are 48 kHz: at that rate they play exactly as the render plays them.
-    const ctx = new AudioContext({ latencyHint: 'interactive', sampleRate: 48_000 });
-    S.ctx = ctx;
+    const open = () => new AudioContext({ latencyHint: 'interactive', sampleRate: 48_000 });
+    let ctx = open();
     let node;
     try {
       const wasm = await fetch(`${ORIGIN}/live/cf-live.wasm?v=${VERSION}`).then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error('no wasm'))));
       await WebAssembly.compile(wasm.slice(0));
       await ctx.audioWorklet.addModule(`${ORIGIN}/live/cf-live-worklet-wasm.js?v=${VERSION}`);
       node = new AudioWorkletNode(ctx, 'cf-live', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { sampleRate: ctx.sampleRate, wasm } });
+      // WebKit can allow the compile here and refuse the instance inside the worklet.
+      await booted(node);
     } catch {
-      // A host whose policy forbids WebAssembly: the same engine built as plain script.
+      // A host whose policy forbids WebAssembly: the same engine built as plain script, in a
+      // fresh context, since a context registers the engine's name only once.
+      if (node) {
+        ctx.close().catch(() => {});
+        ctx = open();
+      }
       await ctx.audioWorklet.addModule(`${ORIGIN}/live/cf-live-worklet.js?v=${VERSION}`);
       node = new AudioWorkletNode(ctx, 'cf-live', { numberOfInputs: 0, outputChannelCount: [2], processorOptions: { sampleRate: ctx.sampleRate } });
     }
+    S.ctx = ctx;
     // The level of what plays, as the meter (and a test) reads it.
     const analyser = new AnalyserNode(ctx, { fftSize: 2048 });
     node.connect(analyser).connect(ctx.destination);
