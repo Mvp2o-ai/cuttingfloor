@@ -85,7 +85,7 @@ export const VideoShareInput = z.object({
   attachments: z
     .array(
       z.object({
-        name: z.string().min(1).max(255),
+        name: z.string().min(1).max(200),
         content_type: z.string().min(1).max(255),
         size_bytes: z
           .number()
@@ -96,7 +96,7 @@ export const VideoShareInput = z.object({
     )
     .max(10)
     .optional(),
-  idempotency_key: z.string().min(8).max(200),
+  idempotency_key: z.string().min(8).max(128),
 });
 export type VideoShare = z.infer<typeof VideoShareInput>;
 
