@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.104.4
+
+### Patch Changes
+
+- 946aa50: The download confirm shows "This download: N credits" and "Your balance: M credits (K after)".
+
 ## 0.104.3
 
 ### Patch Changes

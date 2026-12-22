@@ -81,11 +81,12 @@
 
     function paintMenu() {
       const have = left();
-      const has = typeof have === 'number' ? ` · you have ${n(have)}` : '';
       const short = !affords();
+      const after = typeof have === 'number' && !short ? ` (${n(have - price())} after)` : '';
       menu.innerHTML = `
         <b>Download this video</b>
-        <p class="fc-cost">${short ? 'Needs' : 'Uses'} ${credits(price())}${has}</p>
+        <p class="fc-cost">This download: ${credits(price())}</p>
+        ${typeof have === 'number' ? `<p class="fc-cost">Your balance: ${credits(have)}${after}</p>` : ''}
         <p>Full quality, without the Cutting Floor logo. Watching and sharing stay free.</p>
         <div class="fc-row"><button class="fc-no" type="button">Not now</button>
           <button class="fc-yes" type="button">${short ? GET_MORE.label : 'Download'}</button></div>`;
