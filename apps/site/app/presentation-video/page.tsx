@@ -94,8 +94,8 @@ export default function PresentationVideo() {
             <div>
               <h2 className="display">Your class asks Kazi, then asks you better questions.</h2>
               <p className="lede">
-                Kazi has watched your video and read what you attached, so anyone can catch up on
-                their own time. Things people ask:
+                “Ask Kazi about this” gives each person a Kazi chat of their own with your video and
+                what you attached, so anyone can catch up on their own time. Things people ask:
               </p>
             </div>
           </div>
