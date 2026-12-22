@@ -608,20 +608,24 @@ describe.skipIf(!engines || !browserFound)('editor view', () => {
     const shareUrl = `http://127.0.0.1:${(shareServer.address() as AddressInfo).port}/share/x`;
     const done = await call('job.get', { job_id: String(exportResult.job_id) });
     const file = done.result as Rec;
-    const { page, view } = await open({ serverTools: {}, message: { text: {} } }, undefined, {
-      timelineId,
-      exportResult: {
-        ...file,
-        url: null,
-        watermarked: true,
-        release_credits: 1,
-        page_url: 'https://kazi.test/v/cuttingfloor/r_x',
+    const { page, view } = await open(
+      { serverTools: {}, message: { text: {} }, updateModelContext: {} },
+      undefined,
+      {
+        timelineId,
+        exportResult: {
+          ...file,
+          url: null,
+          watermarked: true,
+          release_credits: 1,
+          page_url: 'https://kazi.test/v/cuttingfloor/r_x',
+        },
+        meta: {
+          'cuttingfloor/play_url': file.url,
+          'cuttingfloor/share_urls': { r_x: shareUrl },
+        },
       },
-      meta: {
-        'cuttingfloor/play_url': file.url,
-        'cuttingfloor/share_urls': { r_x: shareUrl },
-      },
-    });
+    );
     expect(await view.$eval('video', (v) => v.getAttribute('src'))).toBe(file.url);
     // Share for discussion sits by Download; the note button is named for who it asks.
     expect(
@@ -631,7 +635,17 @@ describe.skipIf(!engines || !browserFound)('editor view', () => {
 
     await view.click('#shareBtn');
     await view.waitForSelector('.sh');
-    expect(await view.$eval('.sh', (d) => d.textContent)).toMatch(/Documents to go with it/);
+    expect(await view.$eval('.sh', (d) => d.textContent)).toMatch(/Supporting documents/);
+    // Opening it briefs their agent and asks it, as them, to explain: once.
+    await page.waitForFunction(() => (window as unknown as { __msgs: Rec[] }).__msgs.length === 1);
+    const asked = (await host(page)).msgs as Array<{ role: string; content: Rec[] }>;
+    expect(asked[0]?.content[0]?.text).toBe('Can you explain this to me?');
+    const told = (await host(page)).ctx as Array<{ content: Array<{ text: string }> }>;
+    const brief = told
+      .map((c) => c.content[0]?.text ?? '')
+      .find((t) => t.includes('Share for discussion'));
+    expect(brief).toMatch(/Supporting documents/);
+    expect(brief).toMatch(/uses 1 credit/);
     const input = await view.$('.sh input[type="file"]');
     const doc = join(await mkdtemp(join(tmpdir(), 'cf-share-')), 'notes.txt');
     await writeFile(doc, 'Reading notes');

@@ -70,6 +70,8 @@ export const PLAY_URLS = 'cuttingfloor/play_urls';
 export const PLAY_URL_TTL_MS = 60 * 60_000;
 /** The `_meta` key of the link the owner's view posts a share to, by release id. */
 export const SHARE_URLS = 'cuttingfloor/share_urls';
+/** `_meta` key: a watermarked file's way to download through Kazi, by release id (gate.kaziPage). */
+export const KAZI_URLS = 'cuttingfloor/kazi_urls';
 const SHARE_URL_TTL_MS = 60 * 60_000;
 
 /** What handOut takes and gives: a tool's result, or the stored result of a job. */
@@ -933,11 +935,14 @@ export class Runtime {
       });
     const play: Record<string, string> = {};
     const share: Record<string, string> = {};
+    const kazi: Record<string, string> = {};
     for (const [id, m] of gone) {
       if (id.startsWith('f_')) continue;
       play[id] = (await this.signOutput(owner, id, m.name, PLAY_URL_TTL_MS)).url;
       if (gate.watchPage(m.release)) {
         share[m.release] = await this.signShare(owner, m.release);
+        const way = gate.kaziPage(m.release);
+        if (way) kazi[m.release] = way;
         gate.watched(owner, m.release, id, m.name);
       }
     }
@@ -953,6 +958,7 @@ export class Runtime {
               ...(plays.length === 1 ? { [PLAY_URL]: plays[0] } : {}),
               [PLAY_URLS]: play,
               ...(Object.keys(share).length ? { [SHARE_URLS]: share } : {}),
+              ...(Object.keys(kazi).length ? { [KAZI_URLS]: kazi } : {}),
             },
           }
         : {}),

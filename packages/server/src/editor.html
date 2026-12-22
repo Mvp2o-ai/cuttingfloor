@@ -1111,6 +1111,8 @@ __SHARE__
       playhead: { seconds: sec(fr), time: tc(fr, false) },
       ...(sel ? { selected_clip: { id: sel.id, track_id: sel._track.id, track: sel._track.name, name: nameOf(sel), start_seconds: sec(sel.start), end_seconds: sec(sel.end) } } : {}),
       ...(S.loop ? { loop: { start_seconds: sec(S.loop[0]), end_seconds: sec(S.loop[1]) } } : {}),
+      // Once they opened Share for discussion, what it is stays beside where they are.
+      ...(window.cfShare.current() ? { share_for_discussion: window.cfShare.current() } : {}),
     };
   }
   function contextText(c) {
@@ -1118,7 +1120,7 @@ __SHARE__
       `In the cuttingfloor editor the person is looking at timeline ${c.timeline_id}, ${c.playing ? 'playing' : 'paused'} with the playhead at ${c.playhead.seconds} s (${c.playhead.time})`,
       c.selected_clip && `, clip ${c.selected_clip.id} (${c.selected_clip.name}) on track ${c.selected_clip.track_id} (${c.selected_clip.track}) selected`,
       c.loop && `, looping ${c.loop.start_seconds} s to ${c.loop.end_seconds} s`,
-    ].filter(Boolean).join('')}.`;
+    ].filter(Boolean).join('')}.${c.share_for_discussion ? `\n\n${c.share_for_discussion}` : ''}`;
   }
   function scheduleContext() {
     if (!host.caps.updateModelContext || !S.view || ctxTimer) return;
@@ -1338,7 +1340,7 @@ __SHARE__
     });
     $('#sendAgent').onclick = openCompose;
     $('#shareBtn span').textContent = window.cfShare.LABEL;
-    $('#shareBtn').onclick = () => S.file && window.cfShare.open(S.file, { openLink, btnClass: 'pill' });
+    $('#shareBtn').onclick = () => S.file && window.cfShare.open(S.file, { openLink, btnClass: 'pill', request, caps: host.caps, context: () => (S.view ? contextText(contextNow()) : '') });
     $('#play').onclick = () => togglePlay();
     $('#prevFrame').onclick = () => seek(Math.floor(S.t) - 1, { pause: true });
     $('#nextFrame').onclick = () => seek(Math.floor(S.t) + 1, { pause: true });

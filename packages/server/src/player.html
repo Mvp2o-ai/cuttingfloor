@@ -457,7 +457,7 @@ __SHARE__
       // Its page on Kazi: where the people it is shared with watch it, open the documents sent
       // with it and discuss it (share.js).
       const share = el('button', { class: 'act', title: 'Send it with your documents: the people you add watch it and discuss it on its page' }, icon('link'), el('span', { class: 'lbl' }, window.cfShare.LABEL));
-      share.addEventListener('click', () => window.cfShare.open(data, { openLink, btnClass: 'act' }));
+      share.addEventListener('click', () => window.cfShare.open(data, { openLink, btnClass: 'act', request, caps: host.caps }));
       acts.append(share);
     } else if (shareUrl) {
       // The link is signed for a while (24 hours by default); say how long, from its own expiry.
@@ -758,6 +758,8 @@ __SHARE__
         playhead: { seconds: sec(t), time: fmt(sec(t)) },
         ...(marked?.[1] != null ? { range: { start_seconds: sec(marked[0]), end_seconds: sec(marked[1]) } } : {}),
         ...(marked && marked[1] == null ? { mark_in_seconds: sec(marked[0]) } : {}),
+        // Once they opened Share for discussion, what it is stays beside where they are.
+        ...(window.cfShare.current() ? { share_for_discussion: window.cfShare.current() } : {}),
       };
     }
     function contextText(c) {
@@ -765,7 +767,7 @@ __SHARE__
         `In the cuttingfloor player the person is looking at media ${c.media_id} (${c.name}), ${c.playing ? 'playing' : 'paused'} at ${c.playhead.seconds} s (${c.playhead.time})`,
         c.range && `, with ${c.range.start_seconds} s to ${c.range.end_seconds} s marked`,
         c.mark_in_seconds != null && `, with an in point marked at ${c.mark_in_seconds} s`,
-      ].filter(Boolean).join('')}.`;
+      ].filter(Boolean).join('')}.${c.share_for_discussion ? `\n\n${c.share_for_discussion}` : ''}`;
     }
     function settle() {
       if (!canTell || gone || ctxT) return;
