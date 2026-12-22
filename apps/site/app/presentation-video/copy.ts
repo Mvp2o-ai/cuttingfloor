@@ -26,7 +26,7 @@ export const STEPS: Array<{ what: string; how: string }> = [
   },
   {
     what: 'Kazi helps them follow',
-    how: '“Ask Kazi about this” opens a chat that has watched your video and read your documents. Anyone stuck on a term, a figure or a chapter asks there, any time, and comes back to the discussion with a better question.',
+    how: '“Ask Kazi about this” opens a Kazi chat of their own with your video and your documents. Anyone stuck on a term, a figure or a chapter asks there, any time, and comes back to the discussion with a better question.',
   },
   {
     what: 'Hand in the final',
@@ -56,7 +56,7 @@ export const FAQS: Array<{ q: string; a: string }> = [
   },
   {
     q: 'Who can see my documents?',
-    a: 'Only the people you sent it to. If someone forwards the link, the person who opens it sees the video, but not your documents or the discussion.',
+    a: 'Only the people you sent it to. If someone forwards the link, the person who opens it sees the video, but not your documents or the discussion. Nobody can download your video from there: it only plays.',
   },
   {
     q: 'How many people can I send it to?',
