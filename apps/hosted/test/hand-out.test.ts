@@ -25,6 +25,8 @@ const balances = new Map<string, number | null>();
 const shared: Array<{ owner: string; release: string; share: Record<string, unknown> }> = [];
 /** Registrations the gate asked for when a watermarked file was handed out. */
 const watched: Array<{ owner: string; release: string; sourceUrl: string }> = [];
+/** The link each marked copy's end plate QR was given. */
+const qrs: Array<string | undefined> = [];
 
 beforeAll(async () => {
   const dir = await mkdtemp(join(tmpdir(), 'cf-hand-out-'));
@@ -50,9 +52,11 @@ beforeAll(async () => {
         balances.set(owner, (balances.get(owner) ?? 0) - credits);
         return { balance: balances.get(owner) ?? 0 };
       },
-      mark: async (input, output) => {
+      mark: async (input, output, _seed, qr) => {
+        qrs.push(qr);
         await writeFile(output, `${await readFile(input, 'utf8')}${MARK}`);
       },
+      releasePage: (id) => `https://site.test/r/${id}`,
       watchPage: (id) => `${KAZI}/v/cuttingfloor/${id}`,
       pageOrigins: [KAZI],
       watched: async (owner, file) => {
@@ -163,6 +167,8 @@ describe('a watermarked file leaves with no download', () => {
     const play = got._meta?.[PLAY_URL] as string;
     expect(play).toContain(`/outputs/alice/${jobId}/trip.mp4?`);
     expect(await (await fetch(play)).text()).toBe(`clean trip.mp4${MARK}`);
+    // Its end plate's QR opens the same page (not the release page, though one is set).
+    expect(qrs.at(-1)).toBe(`${KAZI}/v/cuttingfloor/${jobId}`);
     const exp = Number(new URL(play).searchParams.get('exp'));
     expect(exp - Date.now()).toBeLessThanOrEqual(3_600_000);
 
