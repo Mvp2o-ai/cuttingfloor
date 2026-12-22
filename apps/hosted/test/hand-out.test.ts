@@ -9,6 +9,7 @@ import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/cli
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { DownloadSeen } from '../src/downloads.ts';
 import { createHttpServer, parseApiKeys } from '../src/http.ts';
+import { KaziRefused } from '../src/kazi.ts';
 
 // What leaves while a file has the watermark (MVP-401): no download of it anywhere. Results give
 // url null and its page (Kazi's) as page_url, a view's play link in _meta, and no resource_link
@@ -77,6 +78,8 @@ beforeAll(async () => {
     videoPages: {
       share: async (owner, release, share) => {
         if ('message' in share && share.message === 'fail') throw new Error('Kazi is down');
+        if ('post_id' in share && share.post_id === 'gone')
+          throw new KaziRefused('post_id is not a share of this video', 404);
         shared.push({ owner, release, share });
         return {
           version: 1,
@@ -311,6 +314,12 @@ describe('a watermarked file leaves with no download', () => {
       (await post(link, { recipients: ['not an email'], idempotency_key: 'key-0123456789' }))
         .status,
     ).toBe(400);
+    // A draft another Show me replaced: Kazi's 404 becomes what to do.
+    const stale = await post(link, { post_id: 'gone', recipients: ['a@b.co'] });
+    expect(stale.status).toBe(409);
+    expect(await stale.json()).toMatchObject({
+      message: 'This share changed. Press Show me again.',
+    });
     expect(shared.length).toBe(before);
     // An attachment part passes on only to an upload link Kazi gave for this share: the answer
     // carries this server's relay for each, and nothing else relays.
