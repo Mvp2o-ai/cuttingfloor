@@ -11,6 +11,8 @@ import { SERVER_VERSION } from './version.ts';
  */
 /** The Download control the player and the editor share, inlined into each page. */
 export const FINAL_COPY_JS = readFileSync(new URL('./final-copy.js', import.meta.url), 'utf8');
+/** The play and share links and "Share for discussion" the player and the editor share. */
+export const SHARE_JS = readFileSync(new URL('./share.js', import.meta.url), 'utf8');
 
 export const PLAYER_URI = 'ui://cuttingfloor/player';
 export const MCP_APP_MIME = 'text/html;profile=mcp-app';
@@ -96,8 +98,9 @@ export function registerPlayer(server: McpServer, deps: ServerDeps): void {
   );
 }
 
-// The page is player.html next to this file, with the version and the shared Download control
-// (final-copy.js) filled in.
+// The page is player.html next to this file, with the version and the shared Download and Share
+// controls (final-copy.js, share.js) filled in.
 const PLAYER_HTML = readFileSync(new URL('./player.html', import.meta.url), 'utf8')
   .replace('__VERSION__', SERVER_VERSION)
-  .replace('__FINAL_COPY__', () => FINAL_COPY_JS);
+  .replace('__FINAL_COPY__', () => FINAL_COPY_JS)
+  .replace('__SHARE__', () => SHARE_JS);

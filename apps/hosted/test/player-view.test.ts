@@ -254,7 +254,7 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
     }));
     expect(state.src).toBe(got.url);
     expect(state.nodownload).toBe('nodownload');
-    expect(state.labels).toContain('Share');
+    expect(state.labels).toContain('Share for discussion');
     // One plain Download button; pressing it asks first, with the price, before spending.
     expect(state.labels).toContain('Download');
     expect(state.labels.some((l) => /watermark/i.test(l ?? ''))).toBe(false);
@@ -271,7 +271,7 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
 
     await view.evaluate(() => {
       const share = [...document.querySelectorAll('.acts .act')].find(
-        (b) => b.textContent === 'Share',
+        (b) => b.textContent === 'Share for discussion',
       ) as HTMLButtonElement;
       share.click();
     });
@@ -279,7 +279,7 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
     await view.type('.sh input[type="text"]', 'friend@example.com');
     await view.type('.sh textarea', 'Thoughts on the cut?');
     await view.evaluate(() => {
-      const send = [...document.querySelectorAll('.sh .act')].find(
+      const send = [...document.querySelectorAll('.sh button')].find(
         (b) => b.textContent === 'Send',
       ) as HTMLButtonElement;
       send.click();

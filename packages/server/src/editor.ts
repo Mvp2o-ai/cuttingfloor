@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { McpServer } from '@modelcontextprotocol/server';
 import { contractOf } from './contract.ts';
-import { FINAL_COPY_JS, MCP_APP_MIME, mediaOrigins, viewUi } from './player.ts';
+import { FINAL_COPY_JS, MCP_APP_MIME, mediaOrigins, SHARE_JS, viewUi } from './player.ts';
 import type { ServerDeps } from './tool-set.ts';
 import { SERVER_VERSION } from './version.ts';
 
@@ -21,10 +21,15 @@ export function registerEditor(server: McpServer, deps: ServerDeps): void {
   const origin = new URL(deps.runtime.config.publicUrl).origin;
   // The page plays the file from this server and reads its sound for the mix lane, so the host
   // lets the sandbox load and fetch from it (and from the bucket this server's links redirect
-  // to, where files are kept in one); clipboard-write backs its copy buttons.
+  // to, where files are kept in one); clipboard-write backs its copy buttons. Share for
+  // discussion posts to this server and completes each document's upload on the page's host
+  // (Kazi): the gate's page origins.
   const from = mediaOrigins(deps.runtime);
   const ui = {
-    csp: { resourceDomains: from, connectDomains: from },
+    csp: {
+      resourceDomains: from,
+      connectDomains: [...from, ...(deps.runtime.gate?.pageOrigins ?? [])],
+    },
     permissions: { clipboardWrite: {} },
     prefersBorder: false,
   };
@@ -51,8 +56,9 @@ export function registerEditor(server: McpServer, deps: ServerDeps): void {
   );
 }
 
-// The page is editor.html next to this file, with the version and the shared Download control
-// (final-copy.js) filled in.
+// The page is editor.html next to this file, with the version and the shared Download and Share
+// controls (final-copy.js, share.js) filled in.
 const EDITOR_HTML = readFileSync(new URL('./editor.html', import.meta.url), 'utf8')
   .replace('__VERSION__', SERVER_VERSION)
-  .replace('__FINAL_COPY__', () => FINAL_COPY_JS);
+  .replace('__FINAL_COPY__', () => FINAL_COPY_JS)
+  .replace('__SHARE__', () => SHARE_JS);
