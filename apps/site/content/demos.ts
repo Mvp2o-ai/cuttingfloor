@@ -2330,6 +2330,174 @@ const TRIP: Demo = {
   ],
 };
 
+// A producer says what he wants and Kazi builds it one layer at a time on the Cutting Floor AI phone
+// app (a real take on production as a test account; the producer is generated), cut from 17 minutes
+// to 89 s.
+const LAYERS: Demo = {
+  id: 'layers',
+  slug: 'make-a-beat-in-layers-with-ai',
+  title: 'Make a beat in layers by talking to your phone',
+  description:
+    'A producer tells the Cutting Floor AI phone app what he wants, a slow, warm, dusty track for a late-night drive, and Kazi works out how to build it. It gets a Rhodes, a bass and soft drums looping, then adds one layer each time he speaks: a sub, vinyl crackle and city night air, bells that lift at the end of each phrase. It catches two problems on its own by listening to layers alone, then bounces the track. Seventeen minutes of session, cut to 89 seconds.',
+  steps: [
+    'Pitched the track before building anything: around 72 beats a minute, a warm Rhodes on minor-seventh chords, a round bass, lazy swung drums, then the dust.',
+    'Started a score at 72 and opened the live studio, so the loop plays and every later layer lands in it without stopping.',
+    'Wrote a four-chord cycle in A minor on a Rhodes with chorus and reverb, a round electric bass on the roots, and a swung lo-fi kit, with a gentle low-pass over the whole mix for the tape warmth.',
+    'Added a sub: one long note per bar on the roots, low-passed at 110 Hz, so it is weight and no rhythm.',
+    'Found a vinyl crackle loop and a distant city-at-night recording in the sound library and laid both under the band.',
+    'Played the crackle on its own, heard its ticks hitting the limiter, and tamed them with a fast compressor.',
+    'Added a bell run that climbs into a high note at the end of every four-bar phrase, then played the bells alone, found them 10 dB too quiet, and lifted them.',
+    'Bounced the track to an MP3, after a WAV at the line before.',
+    'Cut the 17-minute session to 89 seconds: every request, the moments Kazi explains or catches something, and the music running on underneath, with every cut landing on a bar so the beat never breaks. Captions for both voices.',
+  ],
+  uploaded: '2026-12-22',
+  moments: [
+    { name: 'The ask', start: 2.5, end: 18.5 },
+    { name: 'The loop starts', start: 18.5, end: 31.2 },
+    { name: 'Weight underneath', start: 31.2, end: 45 },
+    { name: 'The night', start: 45, end: 58.7 },
+    { name: 'A lift at the end of the phrase', start: 58.7, end: 75.5 },
+    { name: 'The bounce', start: 75.5, end: 91.1 },
+  ],
+  agent: 'Kazi',
+  raw: {
+    src: '/demo/layers/raw.mp4',
+    poster: '/demo/layers/raw.jpg',
+    label: 'session-recording.mp4 · 17:33',
+    seconds: 1052.9,
+    sound: true,
+  },
+  transcript: [
+    { text: 'Seven requests, each answered out loud, most adding a layer to the loop' },
+    { text: 'The loop playing between requests, bar after bar' },
+    { text: 'The waits while each answer is worked out', cut: 0 },
+    { text: 'Most of each spoken answer, and one request that saved a WAV', cut: 0 },
+  ],
+  turns: [
+    {
+      prompt: 'I want something for a late-night drive. Slow, warm, a bit dusty.',
+      reply:
+        'Late-night drive, I’d build it slow, around 70-something BPM, with a warm Rhodes looping a few minor-seventh chords and a soft, round bass underneath.',
+      calls: [
+        { fn: 'skills.search', note: 'making music from a mood' },
+        { fn: 'skills.get', note: 'the layered method' },
+      ],
+      status: 'Thinking it through…',
+      done: 'A lazy swung beat with barely-there drums, then the dusty part: a tape-warm roll-off, a little hiss and crackle. Sound right? I’ll start layering it up so you can hear it build.',
+      video: {
+        src: '/demo/layers/layer1.mp4',
+        poster: '/demo/layers/layer1.jpg',
+        label: 'the ask · 0:16',
+        seconds: 16,
+        wide: true,
+      },
+    },
+    {
+      prompt: 'Yeah. Let’s hear it.',
+      reply: 'It’s playing live in the player now.',
+      calls: [
+        { fn: 'score.create', note: '72 beats a minute, 4/4' },
+        { fn: 'score.add_part', note: 'Rhodes, Bass and Drums' },
+        { fn: 'score.add_device', note: 'a Rhodes, an electric bass, a lo-fi kit' },
+        { fn: 'score.add_notes', note: 'Am7, Fmaj7, Dm7, Em7; bass on the roots; a swung beat' },
+        { fn: 'score.add_device', note: 'chorus, reverb, saturation, a low-pass on the mix' },
+        { fn: 'score.play', note: 'opened the live studio' },
+      ],
+      status: 'Starting the loop…',
+      done: 'A Rhodes loop on a slow four-chord cycle in A minor, a round bass underneath, and a soft lo-fi beat. Tell me how it feels.',
+      video: {
+        src: '/demo/layers/layer2.mp4',
+        poster: '/demo/layers/layer2.jpg',
+        label: 'the loop · 0:13',
+        seconds: 12.7,
+        wide: true,
+      },
+    },
+    {
+      prompt: 'Good. It needs weight under it, but nothing busy.',
+      reply:
+        'Added a sub layer under the chords, one long held note per bar, low and filtered so it’s pure weight.',
+      calls: [
+        { fn: 'score.add_part', note: 'Sub, 10 dB down' },
+        { fn: 'score.add_device', note: 'a sub bass, low-passed at 110 Hz' },
+        { fn: 'score.add_notes', note: 'one long note per bar on the roots' },
+        { fn: 'score.render', note: 'a check: the mix was quiet' },
+        { fn: 'score.add_device', note: 'gain and a limiter on the mix' },
+      ],
+      status: 'Adding the sub…',
+      done: 'The whole mix now sits at a proper level, nothing clipping, and the live loop has it already. Hear the weight, right?',
+      video: {
+        src: '/demo/layers/layer3.mp4',
+        poster: '/demo/layers/layer3.jpg',
+        label: 'the sub · 0:14',
+        seconds: 13.8,
+        wide: true,
+      },
+    },
+    {
+      prompt: 'Now give me the night.',
+      reply:
+        'The vinyl crackle’s spikes are hitting the master limiter too hard, so I’m taming them with a compressor before the final check.',
+      calls: [
+        { fn: 'sounds.list', note: 'a vinyl crackle loop, a city at night' },
+        { fn: 'media.import', note: 'both sounds' },
+        { fn: 'score.batch', note: 'Vinyl Dust and City Night under the band' },
+        { fn: 'score.render', note: 'the crackle alone: its ticks spike' },
+        { fn: 'score.batch', note: 'a fast compressor on the crackle' },
+        { fn: 'score.play', note: 'the loop updates' },
+      ],
+      status: 'Adding the night…',
+      done: 'Two layers beneath the mix: a vinyl crackle running start to finish, tamed so its ticks don’t spike, and a distant city at night, a low wash of far-off traffic. Both sit about 10 dB under the band.',
+      video: {
+        src: '/demo/layers/layer4.mp4',
+        poster: '/demo/layers/layer4.jpg',
+        label: 'the night · 0:14',
+        seconds: 13.7,
+        wide: true,
+      },
+    },
+    {
+      prompt: 'Something that lifts at the end of the phrase.',
+      reply:
+        'The bell rises in, but it’s sitting about 10 dB under the band. Lifting its level now.',
+      calls: [
+        { fn: 'score.get', note: 'where each phrase ends' },
+        { fn: 'score.batch', note: 'Bell Lift: a rising run into a high note every four bars' },
+        { fn: 'score.render', note: 'the bells alone: 10 dB too quiet' },
+        { fn: 'score.batch', note: 'Bell Lift up 10 dB' },
+        { fn: 'score.play', note: 'the loop updates' },
+      ],
+      status: 'Adding the lift…',
+      done: 'A soft bell run that lifts at the end of each four-bar phrase, panned a little right so it floats over the Rhodes. Want the lift more prominent, or saved as a file?',
+      video: {
+        src: '/demo/layers/layer5.mp4',
+        poster: '/demo/layers/layer5.jpg',
+        label: 'the lift · 0:17',
+        seconds: 16.8,
+        wide: true,
+      },
+    },
+    {
+      prompt: 'That’s the one. Bounce it.',
+      reply: 'Bounced. Late Night Drive is in my files.',
+      calls: [
+        { fn: 'score.render', note: 'the track, to an MP3' },
+        { fn: 'media.get', note: 'the bounced file' },
+      ],
+      status: 'Bouncing it…',
+      done: 'Same mix as the WAV, 55 seconds with the tail, nothing clipped. Want me to play the bounce so you can give it a final listen?',
+      video: {
+        src: '/demo/layers/cut.mp4',
+        poster: '/demo/layers/cut.jpg',
+        label: 'late-night-drive.mp4 · 1:41',
+        seconds: 101.1,
+        captions: '/demo/layers/cut.vtt',
+        wide: true,
+      },
+    },
+  ],
+};
+
 // Eight seconds of a hummed tune (a generated recording, edited for real by cuttingfloor): the
 // same twelve notes played on instruments as a 10-second podcast intro, on an animated card.
 const HUM: Demo = {
@@ -2567,6 +2735,7 @@ const ROMAN: Demo = {
 };
 
 export const DEMOS: Demo[] = [
+  LAYERS,
   ROMAN,
   SPORTS,
   KIDS,
