@@ -248,6 +248,17 @@ describe('a watermarked file leaves with no download', () => {
       release: jobId,
       share: { recipients: ['friend@example.com'], message: 'Thoughts?' },
     });
+    // No cap on recipients: a whole class goes in one share.
+    const many = Array.from({ length: 300 }, (_, i) => `student${i}@example.com`);
+    const big = await post(link, { recipients: many, idempotency_key: 'key-many-0123' });
+    expect(big.status).toBe(200);
+    expect(((await big.json()) as { recipients: unknown[] }).recipients).toHaveLength(300);
+    shared.pop();
+    await expect.poll(() => counted.some((c) => c.recipients === 300)).toBe(true);
+    counted.splice(
+      counted.findIndex((c) => c.file_id === jobId && c.recipients === 300),
+      1,
+    );
     // Counted on the file's day with how many it went to; one that fails is counted apart.
     const sends = () => counted.filter((c) => c.file_id === jobId && c.how.startsWith('share'));
     await expect
