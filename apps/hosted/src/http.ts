@@ -1033,7 +1033,8 @@ export function createHttpServer(options: HttpOptions): Server {
           answer(status.code, status.body);
           return;
         }
-        const body = VideoShareInput.safeParse(await jsonBody(req, 64 * 1024));
+        // 1 MB holds tens of thousands of addresses: a bound on the request, not on people.
+        const body = VideoShareInput.safeParse(await jsonBody(req, 1024 * 1024));
         if (!body.success) {
           answer(400, {
             code: 'bad_request',

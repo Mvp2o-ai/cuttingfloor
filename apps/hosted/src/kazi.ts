@@ -88,9 +88,12 @@ export class Kazi {
   }
 }
 
-/** A share of a video for discussion, as the owner's view sends it (Kazi's limits). */
+/**
+ * A share of a video for discussion, as the owner's view sends it (Kazi's limits). Any number of
+ * recipients: only the request's size bounds the list.
+ */
 export const VideoShareInput = z.object({
-  recipients: z.array(z.email()).min(1).max(20),
+  recipients: z.array(z.email()).min(1),
   message: z.string().max(4000).optional(),
   attachments: z
     .array(
