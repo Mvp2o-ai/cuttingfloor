@@ -341,7 +341,7 @@
       try {
         if (!draft || draft.contents !== contents()) {
           setNote('Getting it ready…');
-          const out = await post({ recipients: [], ...content(), idempotency_key: keyNow('show') });
+          const out = await post({ draft: true, ...content(), idempotency_key: keyNow('show') });
           draft = {
             post_id: out.post_id,
             page_url: out.page_url || file.page_url,
@@ -370,7 +370,7 @@
         const same = draft && draft.contents === contents();
         const out = await post(
           same
-            ? { recipients, post_id: draft.post_id, idempotency_key: keyNow(`send:${recipients}`) }
+            ? { post_id: draft.post_id, recipients }
             : { recipients, ...content(), idempotency_key: keyNow(`send:${recipients}`) },
         );
         const all = out.recipients || [];

@@ -660,22 +660,33 @@ describe.skipIf(!engines || !browserFound)('editor view', () => {
     );
     await view.type('.sh input[type="text"]', 'friend@example.com');
     await view.type('.sh textarea', 'Thoughts before Thursday?');
-    await view.evaluate(() => {
-      const send = [...document.querySelectorAll('.sh button')].find(
-        (b) => b.textContent === 'Send',
-      ) as HTMLButtonElement;
-      send.click();
+    const press = (label: string) =>
+      view.evaluate((l) => {
+        const b = [...document.querySelectorAll('.sh button')].find(
+          (x) => x.textContent === l,
+        ) as HTMLButtonElement;
+        b.click();
+      }, label);
+    // Show me makes the share as a draft (nobody emailed) and opens its page.
+    await press('Show me');
+    await view.waitForFunction(
+      () => /Nobody got an email/.test(document.querySelector('.sh .note')?.textContent ?? ''),
+      { timeout: 5000 },
+    );
+    expect(posted[0]).toMatchObject({
+      draft: true,
+      message: 'Thoughts before Thursday?',
+      attachments: [{ name: 'notes.txt', size_bytes: 13 }],
     });
+    expect(posted[0]).not.toHaveProperty('recipients');
+    // Send, with nothing changed, sends that same share: its post and the people only.
+    await press('Send');
     await view.waitForFunction(
       () => /Sent to 1 person/.test(document.querySelector('.sh .note')?.textContent ?? ''),
       { timeout: 5000 },
     );
-    expect(posted).toHaveLength(1);
-    expect(posted[0]).toMatchObject({
-      recipients: ['friend@example.com'],
-      message: 'Thoughts before Thursday?',
-      attachments: [{ name: 'notes.txt', size_bytes: 13 }],
-    });
+    expect(posted).toHaveLength(2);
+    expect(posted[1]).toEqual({ post_id: 'p1', recipients: ['friend@example.com'] });
     await page.close();
     shareServer.close();
   });

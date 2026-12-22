@@ -76,14 +76,17 @@ beforeAll(async () => {
     onDownload: (seen) => counted.push(seen),
     videoPages: {
       share: async (owner, release, share) => {
-        if (share.message === 'fail') throw new Error('Kazi is down');
+        if ('message' in share && share.message === 'fail') throw new Error('Kazi is down');
         shared.push({ owner, release, share });
         return {
           version: 1,
           page_url: `${KAZI}/v/cuttingfloor/${release}`,
           post_id: 'p1',
-          recipients: share.recipients.map((email) => ({ email, status: 'sent' })),
-          uploads: (share.attachments ?? []).map((a) => ({
+          recipients: ('recipients' in share ? share.recipients : []).map((email) => ({
+            email,
+            status: 'sent',
+          })),
+          uploads: (('attachments' in share && share.attachments) || []).map((a) => ({
             name: a.name,
             asset_id: 'a1',
             part_size: 8 * 1024 * 1024,
@@ -248,6 +251,31 @@ describe('a watermarked file leaves with no download', () => {
       release: jobId,
       share: { recipients: ['friend@example.com'], message: 'Thoughts?' },
     });
+    // Contract v2: a draft (Show me) emails nobody and isn't counted; its post goes to people
+    // by post_id and recipients alone; anything mixed is refused here, before Kazi.
+    const countedBefore = counted.filter((c) => c.file_id === jobId).length;
+    const drafted = await post(link, {
+      draft: true,
+      message: 'Draft',
+      idempotency_key: 'key-draft-0123',
+    });
+    expect(drafted.status).toBe(200);
+    expect(shared.pop()).toMatchObject({ share: { draft: true, message: 'Draft' } });
+    const sent = await post(link, { post_id: 'p1', recipients: ['friend@example.com'] });
+    expect(sent.status).toBe(200);
+    expect(shared.pop()).toMatchObject({
+      share: { post_id: 'p1', recipients: ['friend@example.com'] },
+    });
+    await expect
+      .poll(() => counted.filter((c) => c.file_id === jobId).length)
+      .toBe(countedBefore + 1);
+    counted.splice(
+      counted.findLastIndex((c) => c.file_id === jobId),
+      1,
+    );
+    expect((await post(link, { post_id: 'p1', recipients: ['a@b.co'], message: 'x' })).status).toBe(
+      400,
+    );
     // No cap on recipients: a whole class goes in one share.
     const many = Array.from({ length: 300 }, (_, i) => `student${i}@example.com`);
     const big = await post(link, { recipients: many, idempotency_key: 'key-many-0123' });
