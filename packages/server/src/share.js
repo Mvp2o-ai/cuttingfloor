@@ -145,7 +145,7 @@
       el(
         'p',
         {},
-        'Send this video with the documents behind it. Each person gets an email with a link: they watch it on Kazi, open your documents and talk it through with you there. Sharing is free.',
+        'Send this video with the documents behind it. Each person gets an email with a link: they watch it on Kazi, open your documents and talk it through with you there, or ask Kazi about it. Sharing is free.',
       ),
       el('label', {}, 'Send to', emails),
       docs,
@@ -254,7 +254,9 @@
         const out = await r.json().catch(() => ({}));
         if (!r.ok) throw new Error(out.message || 'The share could not be sent.');
         for (const [i, up] of (out.uploads || []).entries()) {
-          const f = sending.find((x) => x.name === up.name) || sending[i];
+          // Kazi answers the uploads in the order the attachments were listed: by position, so two
+          // documents with one name each get their own bytes.
+          const f = sending[i];
           if (!f) continue;
           const parts = [];
           for (const part of up.parts) {
