@@ -29,6 +29,7 @@ export const TOP_TWINS = [
   'mcp',
   'sound-effects',
   'spotlights',
+  'presentation-video',
 ] as const;
 
 // Twins of pages deliberately out of the index. Named here rather than
