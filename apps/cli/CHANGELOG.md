@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.104.1
+
+### Patch Changes
+
+- 9d1be0e: The end plate's QR code scans on small exports too: it is drawn for the video's own size at whole pixels per module. Videos with a variable frame rate join the end plate where they end.
+
 ## 0.104.0
 
 ### Minor Changes
