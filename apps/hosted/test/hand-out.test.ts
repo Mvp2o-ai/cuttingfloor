@@ -7,6 +7,7 @@ import { LocalCredentialStore } from '@cuttingfloor/credentials';
 import { PLAY_URL, Runtime } from '@cuttingfloor/server';
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { DownloadSeen } from '../src/downloads.ts';
 import { createHttpServer, parseApiKeys } from '../src/http.ts';
 
 // What leaves while a file has the watermark (MVP-401): no download of it anywhere. Results give
@@ -25,6 +26,8 @@ const balances = new Map<string, number | null>();
 const shared: Array<{ owner: string; release: string; share: Record<string, unknown> }> = [];
 /** Registrations the gate asked for when a watermarked file was handed out. */
 const watched: Array<{ owner: string; release: string; sourceUrl: string }> = [];
+/** What the server counted against each file (downloads.ts records these). */
+const counted: DownloadSeen[] = [];
 /** The link each marked copy's end plate QR was given. */
 const qrs: Array<string | undefined> = [];
 
@@ -70,8 +73,10 @@ beforeAll(async () => {
     credentials: new LocalCredentialStore({}, false),
     apiKeys: parseApiKeys(`alice:${KEY},staff:${KEY}-staff`),
     accountUrl: 'https://site.test/account',
+    onDownload: (seen) => counted.push(seen),
     videoPages: {
       share: async (owner, release, share) => {
+        if (share.message === 'fail') throw new Error('Kazi is down');
         shared.push({ owner, release, share });
         return {
           version: 1,
@@ -243,6 +248,21 @@ describe('a watermarked file leaves with no download', () => {
       release: jobId,
       share: { recipients: ['friend@example.com'], message: 'Thoughts?' },
     });
+    // Counted on the file's day with how many it went to; one that fails is counted apart.
+    const sends = () => counted.filter((c) => c.file_id === jobId && c.how.startsWith('share'));
+    await expect
+      .poll(sends)
+      .toEqual([expect.objectContaining({ how: 'shared', name: 'share.mp4', recipients: 1 })]);
+    expect(
+      (
+        await post(link, {
+          recipients: ['a@b.co', 'c@d.co'],
+          message: 'fail',
+          idempotency_key: 'key-fail-0123',
+        })
+      ).status,
+    ).toBe(502);
+    await expect.poll(() => sends().at(-1)).toMatchObject({ how: 'share_failed', recipients: 2 });
     // A link that isn't ours, or a share that isn't one, sends nothing.
     const before = shared.length;
     expect(

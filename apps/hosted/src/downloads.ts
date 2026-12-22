@@ -7,9 +7,17 @@ import { agentName } from './funnel.ts';
 // player asks for a file in many ranges; only a request from the start counts, so a play is one.
 // The baseline for the download gate: which exports people take away, and from where; and the
 // way to a clean copy: watch pages opened short of credits, presses of Remove that got it or were
-// refused, and refusals followed to Get credits.
+// refused, and refusals followed to Get credits; and shares for discussion from the owner's view.
 
-export type DownloadHow = 'download' | 'play' | 'page' | 'released' | 'refused' | 'get_credits';
+export type DownloadHow =
+  | 'download'
+  | 'play'
+  | 'page'
+  | 'released'
+  | 'refused'
+  | 'get_credits'
+  | 'shared'
+  | 'share_failed';
 
 export interface DownloadSeen {
   /** The owner key from the signed path. */
@@ -24,6 +32,9 @@ export interface DownloadSeen {
   via?: string | undefined;
   /** A watch page opened while the account has too few credits to remove the watermark. */
   short?: boolean;
+  /** A share that went out: how many people it was sent to, and how many files went with it. */
+  recipients?: number;
+  attachments?: number;
 }
 
 const FIELD = {
@@ -33,6 +44,8 @@ const FIELD = {
   released: 'released',
   refused: 'refused_short',
   get_credits: 'get_credits',
+  shared: 'shares',
+  share_failed: 'share_failed',
 } as const;
 
 /** Whether a request is the start of a fetch, not a later range of one. */
@@ -63,6 +76,11 @@ export async function recordDownload(ws: Workspace, seen: DownloadSeen): Promise
   if (viewSave) first.from_view = 1;
   const shortView = seen.how === 'page' && seen.short === true;
   if (shortView) first.short_views = 1;
+  const sent =
+    seen.how === 'shared'
+      ? { share_recipients: seen.recipients ?? 0, share_attachments: seen.attachments ?? 0 }
+      : {};
+  Object.assign(first, sent);
   // Whichever request's write lands first makes the record; the others add to it (one that went
   // between the two, by expiring, is written again).
   for (let attempt = 0; attempt < 3; attempt += 1) {
@@ -73,6 +91,7 @@ export async function recordDownload(ws: Workspace, seen: DownloadSeen): Promise
         [field]: 1,
         ...(viewSave ? { from_view: 1 } : {}),
         ...(shortView ? { short_views: 1 } : {}),
+        ...sent,
       },
     });
     if (!now) continue;

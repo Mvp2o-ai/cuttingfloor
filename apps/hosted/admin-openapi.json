@@ -476,6 +476,22 @@
             "description": "Of those refusals, the times Get credits was followed to the account page. Recorded from 2026-12-21",
             "type": "number"
           },
+          "shares": {
+            "description": "Shares for discussion sent from the owner's view to the file's page on Kazi. Recorded from 2026-12-22",
+            "type": "number"
+          },
+          "share_recipients": {
+            "description": "People those shares were sent to, once per share. Recorded from 2026-12-22",
+            "type": "number"
+          },
+          "share_attachments": {
+            "description": "Files attached to those shares. Recorded from 2026-12-22",
+            "type": "number"
+          },
+          "share_failed": {
+            "description": "Shares that did not go out: refused by Kazi, over a limit, or Kazi unreachable. Recorded from 2026-12-22",
+            "type": "number"
+          },
           "agent": {
             "type": "string",
             "description": "The client of the day's first request, from its User-Agent (e.g. Mozilla, openai-mcp)"
