@@ -40,6 +40,11 @@ export const ROUTES: Route[] = [
     updated: '2026-12-17',
   },
   {
+    path: '/presentation-video',
+    title: 'Make a presentation video with AI and share it for discussion',
+    updated: '2026-12-22',
+  },
+  {
     path: '/sound-effects',
     title: 'Add sound effects to any video, just by asking',
     updated: '2026-12-17',
