@@ -65,4 +65,19 @@ describe('download records', () => {
     expect(first).toMatchObject({ refused_short: 1, page_views: 0 });
     expect(first?.short_views).toBeUndefined();
   });
+
+  it('counts shares with their recipients and attachments, and shares that failed', async () => {
+    const ws = new Workspace(await mkdtemp(join(tmpdir(), 'cf-downloads-')));
+    const seen = { owner: 'o', file_id: 'j_s', name: 'cut.mp4', userAgent: 'Mozilla/5.0' };
+    await recordDownload(ws, { ...seen, how: 'shared', recipients: 2, attachments: 1 });
+    await recordDownload(ws, { ...seen, how: 'shared', recipients: 3, attachments: 0 });
+    await recordDownload(ws, { ...seen, how: 'share_failed', recipients: 5 });
+    expect((await readDownloads(ws, 'o'))[0]).toMatchObject({
+      shares: 2,
+      share_recipients: 5,
+      share_attachments: 1,
+      share_failed: 1,
+      downloads: 0,
+    });
+  });
 });

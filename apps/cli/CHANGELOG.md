@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.104.2
+
+### Patch Changes
+
+- 5a5448e: The admin API counts shares for discussion per file and day: shares sent from the player, how many people they went to, files attached, and shares that did not go out.
+
 ## 0.104.1
 
 ### Patch Changes

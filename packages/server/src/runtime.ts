@@ -132,6 +132,14 @@ export interface DownloadDay {
   refused_short?: number;
   /** Of those refusals, the times Get credits was followed to the account page. */
   get_credits?: number;
+  /** Shares for discussion sent from the owner's view (its page on Kazi). */
+  shares?: number;
+  /** People those shares were sent to, counted once per share. */
+  share_recipients?: number;
+  /** Files attached to those shares. */
+  share_attachments?: number;
+  /** Shares that did not go out (refused by Kazi, a limit, or Kazi unreachable). */
+  share_failed?: number;
   /** The client of the day's first request, from its User-Agent (`Mozilla`, `openai-mcp`). */
   agent: string;
 }

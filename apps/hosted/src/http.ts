@@ -1045,8 +1045,22 @@ export function createHttpServer(options: HttpOptions): Server {
           answer(503, { code: 'service_unavailable', message: 'Sharing is not set up here' });
           return;
         }
+        // Counted on the file's day once Kazi answers, either way (names only, never addresses).
+        const count = async (how: 'shared' | 'share_failed') =>
+          options.onDownload?.({
+            owner: target.owner,
+            file_id: target.release,
+            name:
+              (await runtime.gate?.lookup(target.owner, target.release).catch(() => undefined))
+                ?.name ?? target.release,
+            how,
+            userAgent: req.headers['user-agent'] ?? '',
+            recipients: body.data.recipients.length,
+            attachments: body.data.attachments?.length ?? 0,
+          });
         try {
           const shared = await options.videoPages.share(target.owner, target.release, body.data);
+          await count('shared');
           // Each upload link Kazi gave, with this server's relay for it (views can't upload to
           // Kazi's storage from their own origin): the only links /part passes bytes on to.
           for (const up of shared.uploads ?? [])
@@ -1062,6 +1076,7 @@ export function createHttpServer(options: HttpOptions): Server {
           answer(200, shared);
         } catch (error) {
           process.stderr.write(`share: ${target.release}: ${(error as Error).message}\n`);
+          await count('share_failed');
           const refused = error instanceof KaziRefused ? error : undefined;
           answer(refused?.status ?? 502, {
             code: refused

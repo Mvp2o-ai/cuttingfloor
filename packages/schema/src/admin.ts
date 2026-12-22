@@ -112,6 +112,26 @@ export const AdminDownload = z.object({
     .describe(
       'Of those refusals, the times Get credits was followed to the account page. Recorded from 2026-12-21',
     ),
+  shares: z
+    .number()
+    .optional()
+    .describe(
+      "Shares for discussion sent from the owner's view to the file's page on Kazi. Recorded from 2026-12-22",
+    ),
+  share_recipients: z
+    .number()
+    .optional()
+    .describe('People those shares were sent to, once per share. Recorded from 2026-12-22'),
+  share_attachments: z
+    .number()
+    .optional()
+    .describe('Files attached to those shares. Recorded from 2026-12-22'),
+  share_failed: z
+    .number()
+    .optional()
+    .describe(
+      'Shares that did not go out: refused by Kazi, over a limit, or Kazi unreachable. Recorded from 2026-12-22',
+    ),
   agent: z
     .string()
     .describe(
