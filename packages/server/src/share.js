@@ -69,7 +69,9 @@
     const shares = meta[SHARES] || {};
     const kazis = meta[KAZIS] || {};
     for (const d of [data, data.result]) {
-      if (!d || typeof d !== 'object') continue;
+      // A job's handle is not the file: its links go on the result inside, or the view would
+      // try to play the handle and lose the file's watermark.
+      if (!d || typeof d !== 'object' || (d.status && d.result)) continue;
       if (!d.url) {
         const id =
           d.job_id ||

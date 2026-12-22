@@ -613,12 +613,17 @@ describe.skipIf(!engines || !browserFound)('editor view', () => {
       undefined,
       {
         timelineId,
+        // A finished job's handle, as a host hands it over: the links go on the file inside.
         exportResult: {
-          ...file,
-          url: null,
-          watermarked: true,
-          release_credits: 1,
-          page_url: 'https://kazi.test/v/cuttingfloor/r_x',
+          job_id: exportResult.job_id,
+          status: 'completed',
+          result: {
+            ...file,
+            url: null,
+            watermarked: true,
+            release_credits: 1,
+            page_url: 'https://kazi.test/v/cuttingfloor/r_x',
+          },
         },
         meta: {
           'cuttingfloor/play_url': file.url,
