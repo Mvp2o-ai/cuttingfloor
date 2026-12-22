@@ -328,6 +328,7 @@
   // Each tool's contract key, as the tool list gives it (the server fills this in).
   const CONTRACTS = __CONTRACTS__;
 __FINAL_COPY__
+__SHARE__
 (() => {
   const VERSION = '__VERSION__';
   const root = document.getElementById('root');
@@ -337,6 +338,15 @@ __FINAL_COPY__
   let nextId = 1;
   const pending = new Map();
   const host = { caps: {}, modes: [], mode: 'inline', ready: false, height: null, cap: null };
+  // The button that writes a note about this moment into the chat is named for who it asks: the
+  // chat app's own AI when its name is known (hostInfo), else "my agent".
+  function askLabel() {
+    const n = host.name || '';
+    if (/claude/i.test(n)) return 'Ask Claude';
+    if (/chatgpt|openai/i.test(n)) return 'Ask ChatGPT';
+    if (/kazi|apifunnel/i.test(n)) return 'Ask Kazi';
+    return 'Ask my agent';
+  }
   // The timeline's height inline, where it grows to ~8 rows.
   const TL_MAX = '300px';
   const send = (msg) => window.parent.postMessage(msg, '*');
@@ -353,8 +363,11 @@ __FINAL_COPY__
       const t = r.content?.find((c) => c?.type === 'text')?.text;
       throw new Error(r.structuredContent?.message || t || `${name} failed`);
     }
-    return r?.structuredContent;
+    // A watermarked file's play and share links ride in _meta (share.js puts them on the file).
+    return window.cfShare.withLinks(r?.structuredContent, r?._meta);
   }
+  /** Where a file plays from: its download link, or a watermarked file's play link. */
+  const srcOf = (f) => f.url || f.play_url || '';
 
   function applyContext(ctx) {
     if (!ctx) return;
@@ -564,9 +577,10 @@ __FINAL_COPY__
         <div class="meta" id="tlMeta"></div>
         <div class="grow"></div>
         <div class="acts">
-          <button class="pill" id="sendAgent" type="button" title="Write a note about this moment into the chat" hidden>${ICON.agent}<span>Send to chat</span></button>
+          <button class="pill" id="sendAgent" type="button" title="Ask your AI about this moment: a note with the moment attached" hidden>${ICON.agent}<span class="askLbl">Ask my agent</span></button>
           <button class="pill narrow-hide" id="copyLink" type="button" title="Copy a link anyone can open" disabled>${ICON.link}<span>Copy link</span></button>
           <button class="pill narrow-hide" id="openPage" type="button" title="Open the watch page" disabled>${ICON.open}<span>Open</span></button>
+          <button class="pill primary" id="shareBtn" type="button" title="Send it with your documents: the people you add watch it and discuss it on its page" hidden>${ICON.link}<span></span></button>
           <span id="dlSlot"></span>
           <button class="pill" id="miniBtn" type="button" title="Hide or show the timeline and inspector (E)">${ICON.panel}<span id="miniText">Hide editor</span></button>
           <button class="pill primary" id="fullBtn" type="button" title="Full screen" hidden>${ICON.max}</button>
@@ -664,6 +678,8 @@ __FINAL_COPY__
     if (f) $('#openPage').disabled = !f.page_url;
     saver?.set(f);
     $('#sendAgent').hidden = !(host.caps.message || navigator.clipboard);
+    $('#sendAgent .askLbl').textContent = askLabel();
+    $('#shareBtn').hidden = !window.cfShare.canShare(f);
     $('#fullBtn').hidden = !host.modes.includes('fullscreen');
     $('#fullBtn').innerHTML = host.mode === 'fullscreen' ? ICON.min : ICON.max;
     $('#ctx').hidden = !host.caps.updateModelContext || !S.view;
@@ -699,7 +715,7 @@ __FINAL_COPY__
         stage.innerHTML = `<div class="cover">${ICON.music}<b>${esc(S.view?.name || 'Audio export')}</b><small>Sound only. Scrub the timeline to hear it.</small></div><audio preload="auto"></audio><div class="tag" id="tag"></div>`;
       }
       media = stage.querySelector(kind);
-      media.src = data.url;
+      media.src = srcOf(data);
       media.muted = S.muted;
       media.playbackRate = S.rate;
       media.addEventListener('loadedmetadata', () => { if (!S.view && (S.timelineError || !S.timelineId)) fallbackTimeline(media.duration, data.frames); seekMedia(Math.floor(S.t)); });
@@ -718,7 +734,7 @@ __FINAL_COPY__
       maybeMix();
     } else if (kind === 'image') {
       stage.innerHTML = `<img alt="${esc(S.view?.name || 'Export')}"><div class="tag">A GIF plays on its own; the timeline does not move it.</div>`;
-      stage.querySelector('img').src = data.url;
+      stage.querySelector('img').src = srcOf(data);
     } else {
       stage.innerHTML = '<div class="mid"><div class="msg">This file does not play here</div><div class="sub">Download it to open it.</div></div>';
     }
@@ -734,7 +750,7 @@ __FINAL_COPY__
     if (!(f.bytes && f.bytes <= 150 * 1024 ** 2)) return;
     if (!S.view.tracks.some((t) => t.kind === 'audio' && t.clips.length)) return;
     mixAsked = true;
-    loadMix(f.url);
+    loadMix(srcOf(f));
   }
   async function loadMix(url) {
     try {
@@ -1065,7 +1081,7 @@ __FINAL_COPY__
     return `<div class="clip-title"><span class="sw" style="background:${colorVar(c)}"></span><div style="min-width:0"><b>${esc(nameOf(c))}</b><span class="mono">${esc(c.id)}</span></div></div>
       <dl class="kv">${rows.join('')}</dl>
       ${fx.length ? `<h4>Effects</h4>${fx.map((e) => `<div class="fx"><b>${esc(e.name)}</b>${e.fromTrack ? ' <span style="color:var(--muted)">(whole track)</span>' : ''}${e.enabled === false ? ' <span style="color:var(--muted)">off</span>' : ''}<div class="p">${esc(params(e.params))}</div></div>`).join('')}` : ''}
-      <div class="actions"><button class="pill" type="button" id="playClip">Play this clip</button><button class="pill" type="button" id="copyId">Copy clip id</button>${$('#sendAgent').hidden ? '' : `<button class="pill" type="button" id="toAgent">${ICON.agent}Send to chat</button>`}</div>`;
+      <div class="actions"><button class="pill" type="button" id="playClip">Play this clip</button><button class="pill" type="button" id="copyId">Copy clip id</button>${$('#sendAgent').hidden ? '' : `<button class="pill" type="button" id="toAgent">${ICON.agent}${esc(askLabel())}</button>`}</div>`;
   }
   function wordsHtml(fr) {
     return `<div class="words">${captions.map((c) => {
@@ -1321,6 +1337,8 @@ __FINAL_COPY__
       if (e.target.closest('#toAgent')) openCompose();
     });
     $('#sendAgent').onclick = openCompose;
+    $('#shareBtn span').textContent = window.cfShare.LABEL;
+    $('#shareBtn').onclick = () => S.file && window.cfShare.open(S.file, { openLink, btnClass: 'pill' });
     $('#play').onclick = () => togglePlay();
     $('#prevFrame').onclick = () => seek(Math.floor(S.t) - 1, { pause: true });
     $('#nextFrame').onclick = () => seek(Math.floor(S.t) + 1, { pause: true });
@@ -1719,7 +1737,7 @@ __FINAL_COPY__
   }
   function render(data) {
     if (!data) return stageError('Nothing to show.');
-    if (data.url) return onFile(data);
+    if (srcOf(data)) return onFile(data);
     if (data.job_id && data.status === 'completed' && data.result) return render(data.result);
     if (data.job_id && data.status && data.status !== 'completed') {
       // The result may be old (a chat opened again later), so it says nothing about now until job.get answers.
@@ -1736,7 +1754,7 @@ __FINAL_COPY__
       try { data = t && JSON.parse(t.text); } catch {}
     }
     if (result.isError) return stageError(data?.message || result.content?.find((c) => c?.type === 'text')?.text || 'The export failed.');
-    render(data);
+    render(window.cfShare.withLinks(data, result._meta));
   }
 
   window.addEventListener('message', (event) => {
@@ -1786,6 +1804,7 @@ __FINAL_COPY__
     protocolVersion: '2026-01-26',
   }).then((r) => {
     host.caps = r?.hostCapabilities || {};
+    host.name = r?.hostInfo?.name || '';
     applyContext(r?.hostContext);
   }, () => {}).finally(() => {
     host.ready = true;

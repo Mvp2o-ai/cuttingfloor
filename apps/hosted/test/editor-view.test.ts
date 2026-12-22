@@ -1,8 +1,8 @@
 /// <reference lib="dom" />
 // The page functions below run in the browser.
 import { execFile } from 'node:child_process';
-import { mkdir, mkdtemp } from 'node:fs/promises';
-import type { Server } from 'node:http';
+import { mkdir, mkdtemp, writeFile } from 'node:fs/promises';
+import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -220,7 +220,7 @@ describe.skipIf(!engines || !browserFound)('editor view', () => {
   async function open(
     caps: Rec,
     frame?: { width: number; height: number } | { width: number; maxHeight: number },
-    of = { timelineId, exportResult },
+    of: { timelineId: string; exportResult: Rec; meta?: Rec } = { timelineId, exportResult },
   ): Promise<{ page: Page; view: Frame }> {
     const page = await browser.newPage();
     await page.setViewport({ width: 1280, height: 1100 });
@@ -244,7 +244,7 @@ describe.skipIf(!engines || !browserFound)('editor view', () => {
       },
       caps,
       { timeline_id: of.timelineId, preset: 'mp4_h264_fast' },
-      { content: [], structuredContent: of.exportResult },
+      { content: [], structuredContent: of.exportResult, ...(of.meta ? { _meta: of.meta } : {}) },
       editorHtml,
       frame ?? null,
     );
@@ -577,5 +577,87 @@ describe.skipIf(!engines || !browserFound)('editor view', () => {
     } finally {
       exportResult = saved;
     }
+  });
+
+  it('plays a watermarked export from its play link and shares it for discussion with documents', async () => {
+    // A share endpoint standing in for this server's /share/ route: what the dialog posts.
+    const posted: Rec[] = [];
+    const shareServer = createServer((req, res) => {
+      res.setHeader('access-control-allow-origin', '*');
+      res.setHeader('access-control-allow-headers', 'content-type');
+      if (req.method === 'OPTIONS') return void res.writeHead(204).end();
+      let body = '';
+      req.on('data', (c) => {
+        body += c;
+      });
+      req.on('end', () => {
+        posted.push(JSON.parse(body) as Rec);
+        res.setHeader('content-type', 'application/json');
+        res.end(
+          JSON.stringify({
+            version: 1,
+            page_url: 'https://kazi.test/v/cuttingfloor/r_x',
+            post_id: 'p1',
+            recipients: [{ email: 'friend@example.com', status: 'sent' }],
+            uploads: [],
+          }),
+        );
+      });
+    });
+    await new Promise<void>((r) => shareServer.listen(0, '127.0.0.1', r));
+    const shareUrl = `http://127.0.0.1:${(shareServer.address() as AddressInfo).port}/share/x`;
+    const done = await call('job.get', { job_id: String(exportResult.job_id) });
+    const file = done.result as Rec;
+    const { page, view } = await open({ serverTools: {}, message: { text: {} } }, undefined, {
+      timelineId,
+      exportResult: {
+        ...file,
+        url: null,
+        watermarked: true,
+        release_credits: 1,
+        page_url: 'https://kazi.test/v/cuttingfloor/r_x',
+      },
+      meta: {
+        'cuttingfloor/play_url': file.url,
+        'cuttingfloor/share_urls': { r_x: shareUrl },
+      },
+    });
+    expect(await view.$eval('video', (v) => v.getAttribute('src'))).toBe(file.url);
+    // Share for discussion sits by Download; the note button is named for who it asks.
+    expect(
+      await view.$eval('#shareBtn', (b) => [(b as HTMLElement).hidden, b.textContent]),
+    ).toEqual([false, 'Share for discussion']);
+    expect(await view.$eval('#sendAgent', (b) => b.textContent)).toBe('Ask my agent');
+
+    await view.click('#shareBtn');
+    await view.waitForSelector('.sh');
+    expect(await view.$eval('.sh', (d) => d.textContent)).toMatch(/Documents to go with it/);
+    const input = await view.$('.sh input[type="file"]');
+    const doc = join(await mkdtemp(join(tmpdir(), 'cf-share-')), 'notes.txt');
+    await writeFile(doc, 'Reading notes');
+    await (input as unknown as { uploadFile(p: string): Promise<void> }).uploadFile(doc);
+    await view.waitForFunction(() =>
+      /notes\.txt/.test(document.querySelector('.sh-docs ul')?.textContent ?? ''),
+    );
+    await view.type('.sh input[type="text"]', 'friend@example.com');
+    await view.type('.sh textarea', 'Thoughts before Thursday?');
+    await view.evaluate(() => {
+      const send = [...document.querySelectorAll('.sh button')].find(
+        (b) => b.textContent === 'Send',
+      ) as HTMLButtonElement;
+      send.click();
+    });
+    await view.waitForFunction(
+      () => /Sent to 1 person/.test(document.querySelector('.sh .note')?.textContent ?? ''),
+      { timeout: 5000 },
+    );
+    expect(posted).toHaveLength(1);
+    expect(posted[0]).toMatchObject({
+      recipients: ['friend@example.com'],
+      message: 'Thoughts before Thursday?',
+      attachments: [{ name: 'notes.txt', size_bytes: 13 }],
+    });
+    await page.close();
+    shareServer.close();
   });
 });
