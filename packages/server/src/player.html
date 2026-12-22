@@ -486,7 +486,7 @@ __FINAL_COPY__
     const cancel = el('button', { class: 'act' }, el('span', { class: 'lbl' }, 'Close'));
     const box = el('div', { class: 'sh', role: 'dialog', 'aria-label': 'Share for discussion' },
       el('h2', {}, 'Share for discussion'),
-      el('p', {}, "Each person gets an email with a link to the video's page. They sign in with that email to watch it and talk about it with you. It plays with the watermark; nobody can download it."),
+      el('p', {}, "Each person gets an email with a link to the video's page. They can watch it there and talk about it with you; it can't be downloaded from there."),
       el('label', {}, 'Emails', emails),
       el('label', {}, 'Message', message),
       el('label', {}, 'Attach files', files), list,
@@ -642,7 +642,7 @@ __FINAL_COPY__
     chip('bytes', bytes(data.bytes));
     if (data.preset) chip('preset', data.preset);
     if (data.expires_at) chip('expires', untilText(data.expires_at), new Date(data.expires_at).toLocaleString());
-    if (data.watermarked) chip('mark', 'Watermarked', 'Plays and shares free. Remove the watermark to download it.');
+    if (data.watermarked) chip('mark', 'Free preview', 'Watching and sharing are free. Downloading uses credits.');
     return { node: info, chip, chips };
   }
 
