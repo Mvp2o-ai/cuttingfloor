@@ -7,12 +7,13 @@ import * as z from 'zod/v4';
 // key whose hash Kazi holds.
 
 /**
- * Kazi refused the request: its shape (400), or a limit reached (429, e.g. a day's shares), with
- * Kazi's reason. Sending it again as it is won't help.
+ * Kazi refused the request: its shape (400), a thing it doesn't have (404, e.g. a draft another
+ * Show me replaced), or a limit reached (429), with Kazi's reason. Sending it again as it is won't
+ * help.
  */
 export class KaziRefused extends Error {
-  readonly status: 400 | 429;
-  constructor(message: string, status: 400 | 429 = 400) {
+  readonly status: 400 | 404 | 429;
+  constructor(message: string, status: 400 | 404 | 429 = 400) {
     super(message);
     this.status = status;
   }
@@ -82,6 +83,7 @@ export class Kazi {
     });
     const out = (await res.json().catch(() => ({}))) as T & { error?: string };
     if (res.status === 400) throw new KaziRefused(out.error ?? 'bad request');
+    if (res.status === 404) throw new KaziRefused(out.error ?? 'not found', 404);
     if (res.status === 429) throw new KaziRefused(out.error ?? 'a limit was reached', 429);
     if (!res.ok) throw new Error(`Kazi ${method} ${path.split('?')[0]}: ${res.status}`);
     return out;

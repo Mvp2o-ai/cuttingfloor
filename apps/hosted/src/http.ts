@@ -1080,11 +1080,21 @@ export function createHttpServer(options: HttpOptions): Server {
           process.stderr.write(`share: ${target.release}: ${(error as Error).message}\n`);
           await count('share_failed');
           const refused = error instanceof KaziRefused ? error : undefined;
+          // Sending a draft that a newer Show me replaced (two tabs): say what to do.
+          if (refused?.status === 404 && 'post_id' in body.data) {
+            answer(409, {
+              code: 'conflict',
+              message: 'This share changed. Press Show me again.',
+            });
+            return;
+          }
           answer(refused?.status ?? 502, {
             code: refused
               ? refused.status === 429
                 ? 'rate_limited'
-                : 'bad_request'
+                : refused.status === 404
+                  ? 'not_found'
+                  : 'bad_request'
               : 'service_unavailable',
             message:
               error instanceof KaziRefused

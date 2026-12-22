@@ -107,10 +107,9 @@
       'The dialog has: Send to (email addresses, as many as they like); Supporting documents (add files or drop them in); Message (what to look at or think about); Show me (opens the share in Kazi as them, so they see what people will get, before anyone gets an email); Send.',
       'Facts: sharing and watching are free. People sign in to Kazi with the email it was sent to. Only those people see the documents and the replies. The people it is sent to cannot download the video.',
       typeof price === 'number'
-        ? `Download: the full-quality copy of this video uses ${credits(price)}${typeof left === 'number' ? `; they have ${credits(left)}` : left === null ? '; their account has no credit limit' : ''}.${file.kazi_url ? ` Or download it on Kazi now: ${file.kazi_url}` : ''}`
-        : file.kazi_url
-          ? `Or download it on Kazi now: ${file.kazi_url}`
-          : '',
+        ? `Download: the full-quality copy of this video uses ${credits(price)}${typeof left === 'number' ? `; they have ${credits(left)}` : left === null ? '; their account has no credit limit' : ''}.`
+        : '',
+      file.kazi_url ? `Or download it on Kazi now: ${file.kazi_url}` : '',
       'Help them in their own words and language: say simply what it does, help them choose who to send it to and which documents to add, and suggest Show me before Send.',
     ]
       .filter(Boolean)
