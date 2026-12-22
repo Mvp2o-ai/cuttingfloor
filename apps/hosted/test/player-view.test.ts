@@ -264,7 +264,7 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
       return { shown: !m.hidden, text: m.textContent ?? '' };
     });
     expect(ask.shown).toBe(true);
-    expect(ask.text).toMatch(/Uses 1 credit/);
+    expect(ask.text).toMatch(/This download: 1 credit/);
     expect(ask.text).not.toMatch(/watermark/i);
     await view.evaluate(() => (document.querySelector('.fc-no') as HTMLButtonElement).click());
     expect(state.labels).not.toContain('Copy link');
