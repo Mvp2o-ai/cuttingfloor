@@ -255,8 +255,18 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
     expect(state.src).toBe(got.url);
     expect(state.nodownload).toBe('nodownload');
     expect(state.labels).toContain('Share');
-    expect(state.labels.some((l) => /^Remove the watermark/.test(l ?? ''))).toBe(true);
-    expect(state.labels).not.toContain('Download');
+    // One plain Download button; pressing it asks first, with the price, before spending.
+    expect(state.labels).toContain('Download');
+    expect(state.labels.some((l) => /watermark/i.test(l ?? ''))).toBe(false);
+    const ask = await view.evaluate(() => {
+      (document.querySelector('.fc-go') as HTMLButtonElement).click();
+      const m = document.querySelector('.fc-menu') as HTMLElement;
+      return { shown: !m.hidden, text: m.textContent ?? '' };
+    });
+    expect(ask.shown).toBe(true);
+    expect(ask.text).toMatch(/Uses 1 credit/);
+    expect(ask.text).not.toMatch(/watermark/i);
+    await view.evaluate(() => (document.querySelector('.fc-no') as HTMLButtonElement).click());
     expect(state.labels).not.toContain('Copy link');
 
     await view.evaluate(() => {
