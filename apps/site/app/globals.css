@@ -6893,6 +6893,6 @@ a.flow-side:hover rect {
     grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
   }
   .share-steps {
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(3, 1fr);
   }
 }

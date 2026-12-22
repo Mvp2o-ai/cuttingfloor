@@ -48,24 +48,23 @@ export default function PresentationVideo() {
           <div className="share-hero">
             <div className="spot-hero">
               <span className="label">Presentation videos · share for discussion</span>
-              <h1 className="display">Present it once. Talk it through all week.</h1>
+              <h1 className="display">Present it once. Answer questions all week.</h1>
               <p className="lede">
-                Turn your thesis, a reading or your project into a short video with your AI, then
-                send it to your class with the documents behind it. Everyone lands in Kazi: they
-                watch it, open your files, ask Kazi what they didn’t follow and tell you what they
-                think.
+                Make a short video of your presentation with your AI. Send it to your class with
+                your supporting documents. They watch it on Kazi and ask questions. Kazi knows your
+                topic from your documents, so it can answer them.
               </p>
             </div>
             <figure className="share-shot">
               <img
                 src="/demo/share/share-dialog.png"
-                alt="The Share for discussion dialog: four classmates’ emails, a thesis draft, slides and a reading attached, and a message asking where the argument loses them."
+                alt="The Share for discussion dialog: four classmates’ emails, a thesis draft, slides and a reading as supporting documents, a message, and the Show me and Send buttons."
                 width={494}
-                height={516}
+                height={584}
               />
               <figcaption>
-                Share for discussion, under every video you make: who to send it to, the documents,
-                and what you want them to think about.
+                Share for discussion is under every video you make. Add the people, your supporting
+                documents and a message. Press Show me to check it first.
               </figcaption>
             </figure>
           </div>
@@ -92,10 +91,10 @@ export default function PresentationVideo() {
           <div className="head">
             <span className="label">In Kazi</span>
             <div>
-              <h2 className="display">Your class asks Kazi, then asks you better questions.</h2>
+              <h2 className="display">Your class asks Kazi. Then they ask you better questions.</h2>
               <p className="lede">
-                “Ask Kazi about this” gives each person a Kazi chat of their own with your video and
-                what you attached, so anyone can catch up on their own time. Things people ask:
+                Each person can open their own chat with Kazi. It has your video and your documents.
+                They can ask at any time. Here are some questions people ask:
               </p>
             </div>
           </div>
@@ -114,9 +113,9 @@ export default function PresentationVideo() {
             <div>
               <h2 className="display">Ask your AI to…</h2>
               <p className="lede">
-                Each one opens a new chat with the request typed in. Your AI needs cuttingfloor
-                connected once (<a href="/connect">a minute to set up</a>); if it isn’t yet, it
-                tells you how. In Kazi it’s already there.
+                Each one opens a new chat with the request already typed. Your AI needs cuttingfloor
+                connected once. <a href="/connect">It takes a minute.</a> If it is not connected,
+                your AI tells you how. Kazi already has it.
               </p>
             </div>
           </div>

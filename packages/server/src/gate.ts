@@ -248,6 +248,15 @@ export class DownloadGate {
     return this.#hooks.watchPage?.(releaseId);
   }
 
+  /**
+   * The way to download a watermarked file through Kazi (the site's /r/<id>/kazi hand-off: it signs
+   * them in and opens Kazi on this video); undefined where there is no page or no site.
+   */
+  kaziPage(releaseId: string): string | undefined {
+    const page = this.#hooks.releasePage;
+    return page && this.#hooks.watchPage ? `${page(releaseId)}/kazi` : undefined;
+  }
+
   /** Whether a Kazi caller started the job that made a gated file. */
   async #kaziMade(owner: string, gated: Gated): Promise<boolean> {
     if (!gated.releaseId.startsWith('j_')) return false;

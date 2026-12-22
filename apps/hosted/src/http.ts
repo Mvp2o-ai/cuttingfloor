@@ -1056,12 +1056,13 @@ export function createHttpServer(options: HttpOptions): Server {
                 ?.name ?? target.release,
             how,
             userAgent: req.headers['user-agent'] ?? '',
-            recipients: body.data.recipients.length,
-            attachments: body.data.attachments?.length ?? 0,
+            recipients: 'recipients' in body.data ? body.data.recipients.length : 0,
+            attachments: 'attachments' in body.data ? (body.data.attachments?.length ?? 0) : 0,
           });
         try {
           const shared = await options.videoPages.share(target.owner, target.release, body.data);
-          await count('shared');
+          // A draft (Show me) emails nobody: only shares that go to people are counted.
+          if (!('draft' in body.data)) await count('shared');
           // Each upload link Kazi gave, with this server's relay for it (views can't upload to
           // Kazi's storage from their own origin): the only links /part passes bytes on to.
           for (const up of shared.uploads ?? [])

@@ -88,29 +88,44 @@ export class Kazi {
   }
 }
 
+const Message = z.string().max(4000).optional();
+const Attachments = z
+  .array(
+    z.object({
+      name: z.string().min(1).max(200),
+      content_type: z.string().min(1).max(255),
+      size_bytes: z
+        .number()
+        .int()
+        .positive()
+        .max(200 * 1024 * 1024),
+    }),
+  )
+  .max(10)
+  .optional();
+const Key = z.string().min(8).max(128);
+
 /**
- * A share of a video for discussion, as the owner's view sends it (Kazi's limits). Any number of
- * recipients: only the request's size bounds the list.
+ * A share of a video for discussion, as the owner's view sends it (Kazi's video page contract v2,
+ * its limits): one call that sends it to people with the message and documents; a draft that
+ * emails nobody and only the owner sees (Show me); or a draft sent to people, by its post_id and
+ * the recipients alone. Any number of recipients: only the request's size bounds the list.
  */
-export const VideoShareInput = z.object({
-  recipients: z.array(z.email()).min(1),
-  message: z.string().max(4000).optional(),
-  attachments: z
-    .array(
-      z.object({
-        name: z.string().min(1).max(200),
-        content_type: z.string().min(1).max(255),
-        size_bytes: z
-          .number()
-          .int()
-          .positive()
-          .max(200 * 1024 * 1024),
-      }),
-    )
-    .max(10)
-    .optional(),
-  idempotency_key: z.string().min(8).max(128),
-});
+export const VideoShareInput = z.union([
+  z.strictObject({ post_id: z.string().min(1).max(128), recipients: z.array(z.email()).min(1) }),
+  z.strictObject({
+    draft: z.literal(true),
+    message: Message,
+    attachments: Attachments,
+    idempotency_key: Key,
+  }),
+  z.strictObject({
+    recipients: z.array(z.email()).min(1),
+    message: Message,
+    attachments: Attachments,
+    idempotency_key: Key,
+  }),
+]);
 export type VideoShare = z.infer<typeof VideoShareInput>;
 
 /** Kazi's answer to a share: who was emailed, and where each attachment's bytes go. */
