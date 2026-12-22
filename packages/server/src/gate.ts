@@ -403,11 +403,16 @@ export class DownloadGate {
     owner: string,
   ): Promise<BlobKey> {
     const { scratch } = this.#rt.ws;
-    // The end plate's QR opens the file's watch page; its release page where there is none.
-    const releaseId = await this.markedRelease(owner, id);
-    const qr =
-      (releaseId ? this.#hooks.watchPage?.(releaseId) : undefined) ??
-      (refOf(id) ? this.#hooks.releasePage?.(id) : undefined);
+    // The end plate's QR opens the file's watch page; its release page where there is none. The
+    // release id comes from the file itself, so a release meanwhile can't change which page.
+    const releaseId = (await this.#gated(owner, id))?.releaseId;
+    const qr = this.#hooks.watchPage
+      ? releaseId
+        ? this.#hooks.watchPage(releaseId)
+        : undefined
+      : refOf(id)
+        ? this.#hooks.releasePage?.(id)
+        : undefined;
     return scratch.hold(async () => {
       const input = source.file ?? (source.blob ? await scratch.materialize(source.blob) : '');
       if (!input) throw new CfError('not_found', 'The file has gone');

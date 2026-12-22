@@ -450,6 +450,27 @@ describe.skipIf(!ffmpeg)('the cuttingfloor mark', { timeout: 120_000 }, () => {
     expect(await read(plain, duration - 0.1)).toBeNull();
   });
 
+  it("draws the QR for the output's own size, readable on a small landscape export too", async () => {
+    const link = 'https://app.apifunnel.ai/v/cuttingfloor/j_01KAB3XYZ7Q8RSTUVW12345678';
+    for (const [w, h] of [
+      [640, 360],
+      [480, 480],
+    ] as const) {
+      const input = await make(`small-${w}.mp4`, [
+        ...flat(`${w}x${h}`, 25, 1),
+        '-c:v',
+        'libx264',
+        '-pix_fmt',
+        'yuv420p',
+      ]);
+      const output = join(dir, `small-${w}-marked.mp4`);
+      await burnMark(input, output, { seed: 'media_small', cards: true, qr: link });
+      const { duration } = await facts(output);
+      const data = new Uint8ClampedArray(await frame(output, duration - 0.1));
+      expect(jsQR(data, w, h)?.data ?? null, `${w}x${h}`).toBe(link);
+    }
+  });
+
   it('stops when cancelled', async () => {
     const input = await make('cancel.mp4', [
       ...flat('1280x720', 30, 20),

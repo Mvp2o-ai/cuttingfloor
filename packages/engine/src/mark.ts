@@ -3,7 +3,7 @@ import { rm, writeFile } from 'node:fs/promises';
 import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { CfError } from '@cuttingfloor/schema';
-import { CARD_QR, writeCardQr } from './card-qr.ts';
+import { qrSpot, writeCardQr } from './card-qr.ts';
 import { BIN, heavyThreads, run } from './exec.ts';
 
 // The cuttingfloor mark: what every exported picture carries until its clean copy is paid for.
@@ -38,7 +38,7 @@ export const REVIEW_CARDS = { end: PLATE.seconds } as const;
  * look is made again. The number moves when the mark or the plates change; the take is in it, so
  * a new voice moves it too.
  */
-export const MARK_VERSION = `mark6-${PLATE.take}`;
+export const MARK_VERSION = `mark7-${PLATE.take}`;
 
 export interface MarkOptions {
   /** The file's id. The mark is the same on every file, so nothing depends on it. */
@@ -172,12 +172,19 @@ export async function burnMark(input: string, output: string, opts: MarkOptions)
       ])) as { streams?: Array<{ nb_read_packets?: string }> };
       frames = Number(counted.streams?.[0]?.nb_read_packets);
     }
-    const length = (frames > 0 ? frames / fps : duration).toFixed(6);
+    // A variable frame rate (frames over the nominal rate off the picture stream's own length by
+    // more than a frame): that length, so the plate starts where the video ends.
+    const counted = frames > 0 ? frames / fps : duration;
+    const own = Number(v.duration);
+    const length = (
+      Number.isFinite(own) && own > 0 && Math.abs(counted - own) > 1 / fps ? own : counted
+    ).toFixed(6);
     const plateFrames = Math.round(PLATE.seconds * fps);
     const plateLength = (plateFrames / fps).toFixed(6);
     const shape = shapeOf(width, height);
-    const box = CARD_QR[shape];
-    if (qrFile && opts.qr) await writeCardQr(opts.qr, box.size, qrFile);
+    // The code is drawn for the output's own size, after the plate is fitted to it.
+    const spot = opts.qr ? qrSpot(shape, width, height, opts.qr) : undefined;
+    if (qrFile && opts.qr && spot) await writeCardQr(opts.qr, spot.size, qrFile, spot.level);
     const sar = /^[1-9]\d*:[1-9]\d*$/.test(v.sample_aspect_ratio ?? '')
       ? v.sample_aspect_ratio
       : '1';
@@ -186,14 +193,17 @@ export async function burnMark(input: string, output: string, opts: MarkOptions)
       args.push('-loop', '1', '-framerate', '30', '-t', String(PLATE.seconds + 1));
       args.push('-i', `file:${qrFile}`);
     }
-    // The plate with the QR fading in, fitted to the file's frame and rate.
-    graph += qrFile
-      ? `[3:v]format=rgba,fade=t=in:st=${PLATE.qr_in}:d=${PLATE.qr_fade}:alpha=1[q];` +
-        `[2:v][q]overlay=${box.x}:${box.y},`
-      : '[2:v]';
+    // The plate fitted to the file's frame and rate, then the QR fading in over it.
     graph +=
-      `scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,` +
-      `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=0x0B0806,setsar=${sar},fps=${rate},` +
+      `[2:v]scale=${width}:${height}:force_original_aspect_ratio=decrease:flags=lanczos,` +
+      `pad=${width}:${height}:(ow-iw)/2:(oh-ih)/2:color=0x0B0806,setsar=${sar},fps=${rate}`;
+    graph +=
+      qrFile && spot
+        ? '[fit];' +
+          `[3:v]format=rgba,fade=t=in:st=${PLATE.qr_in}:d=${PLATE.qr_fade}:alpha=1[q];` +
+          `[fit][q]overlay=${spot.x}:${spot.y},`
+        : ',';
+    graph +=
       // fps again after setpts: FFmpeg 7 drops the frame rate there, and xfade needs it.
       `trim=end_frame=${plateFrames},setpts=PTS-STARTPTS,fps=${rate},format=yuv420p[plate];` +
       // The video's last frame is held through the dissolve, so all of the video is seen and the
