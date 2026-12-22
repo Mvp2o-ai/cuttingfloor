@@ -52,6 +52,7 @@ export const KAZI_LINKS = {
   'demo-trip': 'PsFVYwBiOA',
   'demo-hum': 'PsFVYwBiOA',
   'demo-bark': 'PsFVYwBiOA',
+  'demo-layers': 'PsFVYwBiOA',
   // The general demos link until the showcase demo gets a guest chat of its own.
   'demo-roman': 'PsFVYwBiOA',
 } as const satisfies Record<string, string>;
