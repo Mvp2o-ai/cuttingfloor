@@ -6866,3 +6866,33 @@ a.flow-side:hover rect {
     stroke: var(--rule);
   }
 }
+/* /presentation-video: the hero beside a screenshot of the Share for discussion dialog. */
+.share-hero {
+  display: grid;
+  gap: clamp(24px, 4vw, 56px);
+  align-items: center;
+}
+.share-shot {
+  margin: 0;
+  max-width: 494px;
+}
+.share-shot img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border-radius: 12px;
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.28);
+}
+.share-shot figcaption {
+  margin-top: 12px;
+  color: var(--mute);
+  font-size: 14px;
+}
+@media (min-width: 1080px) {
+  .share-hero {
+    grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr);
+  }
+  .share-steps {
+    grid-template-columns: repeat(5, 1fr);
+  }
+}
