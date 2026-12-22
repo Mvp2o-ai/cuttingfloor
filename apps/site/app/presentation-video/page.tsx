@@ -98,6 +98,34 @@ export default function PresentationVideo() {
               </p>
             </div>
           </div>
+          <div className="share-kazi">
+            <figure className="share-still">
+              <img
+                src="/demo/share/recipient-view.jpg"
+                alt="The video's page on Kazi: the video plays on the left. On the right is the discussion, with the message, the supporting document thesis-chapter-2.pdf and a reply box. Ask Kazi about this is at the top."
+                width={1040}
+                height={440}
+                loading="lazy"
+              />
+              <figcaption>
+                What a classmate sees: your video, your message, your supporting documents and a
+                reply box. Email addresses are blurred here.
+              </figcaption>
+            </figure>
+            <figure className="share-still">
+              <img
+                src="/demo/share/ask-kazi-pdf.jpg"
+                alt="A classmate's Kazi chat with the thesis PDF open beside it. Kazi answers how the sidewalks were measured, from the PDF: 40 sites, 3 pm on clear days in July 2025, surface temperature only."
+                width={1014}
+                height={900}
+                loading="lazy"
+              />
+              <figcaption>
+                Ask Kazi about this. The classmate asked how the study was measured. Kazi answered
+                from the thesis chapter: 4.2 °C cooler under trees, 40 sites, 3 pm in July.
+              </figcaption>
+            </figure>
+          </div>
           <ul className="sfx-asks">
             {QUESTIONS.map((q) => (
               <li key={q}>
