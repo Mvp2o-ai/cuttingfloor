@@ -645,10 +645,6 @@ export const TimelineCreateResult = z.object({
   tracks: z
     .array(z.object({ id: z.string(), kind: TrackKind, name: z.string() }))
     .describe('The new tracks; edits take the id (track_id), not the name'),
-  first_version_note: z
-    .string()
-    .optional()
-    .describe('How an edit is built where the user can see it grow'),
 });
 export const TimelineGetResult = TimelineView;
 export const TimelineHistoryInput = z.object({

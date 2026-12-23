@@ -59,13 +59,7 @@ export function registerSoundTools(server: ToolHost, deps: ServerDeps): void {
         openWorldHint: false,
       },
     },
-    guard(async (args, ctx) =>
-      ok({
-        ...(await deps.runtime.sounds.list(args, signalOf(ctx))),
-        choosing_note:
-          'When the user is choosing a sound to go under their piece, let them hear the best two or three in this player and say which you would pick, before building on one.',
-      }),
-    ),
+    guard(async (args, ctx) => ok(await deps.runtime.sounds.list(args, signalOf(ctx)))),
   );
 
   server.registerTool(
