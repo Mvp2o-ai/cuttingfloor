@@ -443,7 +443,7 @@ describe('the download gate', () => {
     expect(text).toContain(`  [Download](${result.final_url})`);
     // The review copy has no download: it plays in the player and on its page.
     expect(result.url).toBeNull();
-    expect(text.slice(review)).toContain('Plays in the player');
+    expect(text.slice(review)).toContain("Can be played in this server's player");
     expect(text).not.toContain('/outputs/');
     expect(text).toContain('**May also be relevant**');
     expect(text).not.toContain('"watermark_note"');
