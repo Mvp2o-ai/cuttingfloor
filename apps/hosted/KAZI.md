@@ -44,9 +44,10 @@ callers (AuthKit, script keys) are unchanged.
   its contract key differs from the direct one; REST sends each caller's own key.
 
 ## Stale tool lists
-Each tool's `contract` is the hash of that tool alone. A call carrying an older key for a tool
-that changed is refused as a tool result: `isError: true`, `structuredContent.code`
-`tools_outdated`, nothing ran. Calls to tools that didn't change run, and a call with no key runs
-when its arguments fit the tool as it is now. Kazi re-lists when
+Each tool's `contract` is the hash of that tool's name and input structure (not its words). The key
+never blocks a call: a call runs when its arguments fit the tool as it is now. One carrying an
+older key (the tool's arguments changed since the list) also gets a warning as the result's first
+text block, and `_meta["cuttingfloor.ai/outdated"]` holds the key it sent; arguments the tool no
+longer takes are refused (`bad_request`) with the same warning in the hint. Kazi re-lists when
 `_meta["io.modelcontextprotocol/serverInfo"].version` changes, which it does on every release that
 changes a tool.

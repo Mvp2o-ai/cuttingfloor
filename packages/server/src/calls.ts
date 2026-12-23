@@ -37,6 +37,11 @@ export interface CallEntry {
    */
   client?: string;
   via?: string;
+  /**
+   * A tool call that carried an older contract key (the tool's arguments changed since the app
+   * read its list): the key it sent. The call ran when its arguments fit, with a warning.
+   */
+  outdated?: string;
 }
 
 export async function recordCall(
@@ -54,9 +59,15 @@ export async function readCalls(ws: Workspace, owner: string): Promise<CallEntry
   return entries.sort((a, b) => a.at.localeCompare(b.at));
 }
 
+/** Where a result says the call came from an out-of-date tool list (the key it sent), for the call log. */
+export const OUTDATED_META = 'cuttingfloor.ai/outdated';
+
 /** A tool result's outcome: a CfError's code and message, or the SDK's text for its own refusals. */
-export function callOutcome(result: unknown): Pick<CallEntry, 'ok' | 'error' | 'job_id'> {
+export function callOutcome(
+  result: unknown,
+): Pick<CallEntry, 'ok' | 'error' | 'job_id' | 'outdated'> {
   const r = (result ?? {}) as {
+    _meta?: Record<string, unknown>;
     isError?: boolean;
     structuredContent?: { code?: unknown; message?: unknown; job_id?: unknown };
     content?: { type: string; text?: string }[];
@@ -64,7 +75,10 @@ export function callOutcome(result: unknown): Pick<CallEntry, 'ok' | 'error' | '
   };
   const sc = r.structuredContent;
   const job = typeof sc?.job_id === 'string' ? sc.job_id : r.taskId;
-  if (!r.isError) return { ok: true, ...(typeof job === 'string' ? { job_id: job } : {}) };
+  const sent = r._meta?.[OUTDATED_META];
+  const outdated = typeof sent === 'string' ? { outdated: sent } : {};
+  if (!r.isError)
+    return { ok: true, ...(typeof job === 'string' ? { job_id: job } : {}), ...outdated };
   const text = r.content?.find((c) => c.type === 'text')?.text ?? '';
   return {
     ok: false,
@@ -72,6 +86,7 @@ export function callOutcome(result: unknown): Pick<CallEntry, 'ok' | 'error' | '
       code: typeof sc?.code === 'string' ? sc.code : 'invalid_call',
       message: (typeof sc?.message === 'string' ? sc.message : text).slice(0, MESSAGE_CHARS),
     },
+    ...outdated,
   };
 }
 
