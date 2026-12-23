@@ -55,6 +55,8 @@ export const KAZI_LINKS = {
   'demo-layers': 'PsFVYwBiOA',
   // The general demos link until the showcase demo gets a guest chat of its own.
   'demo-roman': 'PsFVYwBiOA',
+  // The general demos link until the beach short demo gets a guest chat of its own.
+  'demo-shorts': 'PsFVYwBiOA',
 } as const satisfies Record<string, string>;
 
 export type KaziPlace = keyof typeof KAZI_LINKS;

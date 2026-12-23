@@ -2330,6 +2330,214 @@ const TRIP: Demo = {
   ],
 };
 
+// A creator makes a short from her beach clips by talking to the Cutting Floor AI phone app (a real
+// take on production as a test account; the creator is generated), cut from 23 minutes to 105 s.
+const SHORTS: Demo = {
+  id: 'shorts',
+  slug: 'make-a-short-with-a-trending-sound-by-talking-to-your-phone',
+  title: 'Make a short with a trending sound by talking to your phone',
+  description:
+    'Layla has six clips from a day at the beach and asks the Cutting Floor AI phone app for a short that feels like summer. Kazi pitches the cut, plays her popular sounds to pick from, cuts her clips on the beat, lands a splash hit on the jump into the water, then writes her a funky old-school hip hop song of her own and hands over the clean short. Twenty-three minutes of session, cut to 105 seconds.',
+  steps: [
+    'Looked at a frame from each of her six beach clips and pitched the short before building anything: each clip trimmed to its best few seconds, laid end to end, about 20 seconds, closing on the jump into the water.',
+    'Searched the sound library for popular sounds and put two in a player for her to hear and pick: the most-used sound on Cutting Floor this week, and a dance track.',
+    'Measured the beat of the sound she picked (123 a minute), worked out the best moment of each clip, and cut six shots on the beat, with the music fading over the last one.',
+    'Found the jump into the water frame by frame, put a real splash sound on the beat it lands on, and dipped the music for that beat.',
+    'When she asked for more punch, added a deep bass boom under the splash and pulled the music back for half a beat.',
+    'Wrote her an original song at the cut’s own tempo: a dusty vintage drum kit, a walking electric bass and warm Rhodes chords, so every cut still lands on the beat, and put it under the short in place of the popular sound.',
+    'Exported the clean 15-second vertical short with no watermark, and checked its loudness and frames before handing it over.',
+    'Cut the 23-minute session to 105 seconds: every request, Kazi’s answers, a few seconds of each preview, with captions for both voices.',
+    'The finished short at the end is the file Kazi exported: the phone app hid its player at the time (fixed since), so the phone never showed it playing.',
+  ],
+  uploaded: '2026-12-23',
+  moments: [
+    { name: 'Her beach day', start: 2.5, end: 11.2 },
+    { name: 'The ask', start: 11.2, end: 26.1 },
+    { name: 'A popular sound', start: 26.1, end: 39.7 },
+    { name: 'Cut on the beat', start: 39.7, end: 50.6 },
+    { name: 'The splash hits', start: 50.6, end: 65.8 },
+    { name: 'Her own song', start: 65.8, end: 86 },
+    { name: 'The clean short', start: 86, end: 107.2 },
+  ],
+  agent: 'Kazi',
+  raw: {
+    src: '/demo/shorts/raw.mp4',
+    poster: '/demo/shorts/raw.jpg',
+    label: 'session-recording.mp4 · 23:09',
+    seconds: 1389.4,
+    sound: true,
+  },
+  transcript: [
+    { text: 'Seven requests, each answered out loud' },
+    { text: 'Her beach day, and the six clips she sends from her camera roll' },
+    { text: 'A few seconds of the sounds player and of each preview' },
+    { text: 'The waits while each answer is worked out, and the slow previews', cut: 0 },
+    { text: 'Most of each spoken answer', cut: 0 },
+  ],
+  turns: [
+    {
+      prompt:
+        'I’ve got my clips from the beach today. Can you make them into a short? I want it to feel like summer.',
+      reply:
+        'Hi, Layla, I’m Kazi. Trim each clip to its best few seconds and lay them end to end for about 20 seconds.',
+      calls: [
+        { fn: 'media.list', note: 'her six beach clips' },
+        { fn: 'skills.search', note: 'a summer short from beach clips' },
+        { fn: 'skills.get', note: 'the rough cut method' },
+        { fn: 'render.frames', note: 'a frame from each clip' },
+      ],
+      status: 'Looking at her clips…',
+      done: 'It closes on the jump into the water at sunset. Sound like the right feel?',
+      video: {
+        src: '/demo/shorts/turn1.mp4',
+        poster: '/demo/shorts/turn1.jpg',
+        label: 'the ask · 0:15',
+        seconds: 14.9,
+        wide: true,
+      },
+    },
+    {
+      prompt: 'Put a trending sound on it. Something everyone’s using right now.',
+      reply:
+        'I found the most-used sound on Cutting Floor this week, a summery house track that’s been everywhere.',
+      calls: [
+        { fn: 'skills.get', note: 'auditioning music' },
+        { fn: 'sounds.list', note: 'popular sounds, then summery and upbeat ones' },
+        { fn: 'sounds.list', note: 'the two picks, in a player' },
+      ],
+      status: 'Finding popular sounds…',
+      done: 'I’ve put it in a player with one other dance option so you can hear both and pick. Give both a listen and tell me which one feels right.',
+      video: {
+        src: '/demo/shorts/turn2.mp4',
+        poster: '/demo/shorts/turn2.jpg',
+        label: 'a popular sound · 0:14',
+        seconds: 13.6,
+        wide: true,
+      },
+    },
+    {
+      prompt: 'Yes. That one. Make the cuts land on the beat.',
+      reply:
+        'The cut’s done, Layla: six beach shots, about seventeen seconds, each one landing on a beat.',
+      calls: [
+        { fn: 'media.import', note: 'the sound she picked' },
+        { fn: 'timeline.create', note: '1080×1920, 30 fps' },
+        { fn: 'media.analyze', note: 'the beats: 123 a minute' },
+        { fn: 'render.frames', note: 'frames from every clip' },
+        { fn: 'judge.ask', note: 'the shot order and each clip’s best moment' },
+        { fn: 'media.analyze', note: 'the look of three clips' },
+        { fn: 'edit.batch', note: 'six clips on the beat, the sound under them' },
+        { fn: 'audio.set_gain', note: 'the music fades over the last shot' },
+        { fn: 'export.video', note: 'a free quick preview' },
+      ],
+      status: 'Cutting on the beat…',
+      done: 'The music fades out over the last shot. It’s playing now. What would you like to change?',
+      video: {
+        src: '/demo/shorts/turn3.mp4',
+        poster: '/demo/shorts/turn3.jpg',
+        label: 'cut on the beat · 0:11',
+        seconds: 10.9,
+        wide: true,
+      },
+    },
+    {
+      prompt: 'When we jump in the water, I want it to hit.',
+      reply:
+        'Left the splash hitting the beat, with a real splash sound under it and the music dipping for that beat.',
+      calls: [
+        { fn: 'timeline.get', note: 'the cut so far' },
+        { fn: 'media.seek', note: 'the jump and the splash' },
+        { fn: 'edit.batch', note: 'a tighter cut around the jump' },
+        { fn: 'render.frames', note: 'the splash, frame by frame' },
+        { fn: 'sounds.list', note: 'a splash into water' },
+        { fn: 'media.import', note: 'the splash' },
+        { fn: 'media.analyze', note: 'its loudness' },
+        { fn: 'edit.batch', note: 'the splash on the downbeat, the music dipped for that beat' },
+        { fn: 'export.video', note: 'a second preview' },
+      ],
+      status: 'Lining up the splash…',
+      done: 'It’s in the viewer now. Have a watch and tell me if the hit feels right, or if you want it punched up more.',
+      video: {
+        src: '/demo/shorts/turn4.mp4',
+        poster: '/demo/shorts/turn4.jpg',
+        label: 'the hit · 0:08',
+        seconds: 7.6,
+        wide: true,
+      },
+    },
+    {
+      prompt: 'Yeah. Do that.',
+      reply:
+        'Done, Layla. The jump into the water now lands on the beat with a deep bass boom under the splash.',
+      calls: [
+        { fn: 'media.analyze', note: 'where the splash starts' },
+        { fn: 'sounds.list', note: 'a deep bass boom' },
+        { fn: 'media.import', note: 'the boom' },
+        { fn: 'media.analyze', note: 'its loudness' },
+        { fn: 'edit.batch', note: 'the boom under the splash, the music back for half a beat' },
+        { fn: 'export.video', note: 'a third preview' },
+      ],
+      status: 'Punching up the hit…',
+      done: 'The music pulls back for half a beat so the hit really slams. It’s playing in the viewer now.',
+      video: {
+        src: '/demo/shorts/turn5.mp4',
+        poster: '/demo/shorts/turn5.jpg',
+        label: 'the boom · 0:08',
+        seconds: 7.7,
+        wide: true,
+      },
+    },
+    {
+      prompt:
+        'Actually, can you make me my own song for it? Something funky, kinda old-school hip hop. Something nobody else has.',
+      reply:
+        'Love that: a funky old-school beat of your own, built to land on your cuts. Making it now.',
+      calls: [
+        { fn: 'skills.search', note: 'an original funky hip hop beat' },
+        { fn: 'skills.get', note: 'scoring to picture, and loop first' },
+        { fn: 'score.create', note: '124 beats a minute, the cut’s own tempo' },
+        { fn: 'score.add_part', note: 'Drums, Bass and Keys' },
+        { fn: 'score.add_device', note: 'a vintage kit, an electric bass, a Rhodes' },
+        { fn: 'score.add_notes', note: '15 seconds of each' },
+        { fn: 'score.render', note: 'a check: quiet, so 12 dB up and a limiter' },
+        { fn: 'edit.batch', note: 'the popular sound out, her song under the cut' },
+        { fn: 'export.video', note: 'a preview with her song' },
+      ],
+      status: 'Writing her song…',
+      done: 'That’s an original beat I built for this cut: a dusty vintage drum kit, a walking electric bass and warm Rhodes chords, at the same tempo as before so every cut still lands on the beat, and the splash hit still punches on the downbeat.',
+      video: {
+        src: '/demo/shorts/turn6.mp4',
+        poster: '/demo/shorts/turn6.jpg',
+        label: 'her own song · 0:20',
+        seconds: 20.2,
+        wide: true,
+      },
+    },
+    {
+      prompt: 'Love it. Send me the video.',
+      reply:
+        'Done, Layla: the clean 15-second vertical cut, with your funky old-school beat under it and no watermark.',
+      calls: [
+        { fn: 'export.video', note: 'the full-quality short, 1080×1920' },
+        { fn: 'job.get', note: 'beach-summer-short.mp4, 0:15, no watermark' },
+        { fn: 'skills.get', note: 'checking a video before delivery' },
+        { fn: 'media.analyze', note: 'its loudness' },
+        { fn: 'render.frames', note: 'six frames, a last look' },
+      ],
+      status: 'Exporting the short…',
+      done: 'The peaks run a touch hot if you want them tamed. Want me to keep this one in your My Files?',
+      video: {
+        src: '/demo/shorts/cut.mp4',
+        poster: '/demo/shorts/cut.jpg',
+        label: 'beach-summer-short.mp4 · 1:57',
+        seconds: 117.2,
+        captions: '/demo/shorts/cut.vtt',
+        wide: true,
+      },
+    },
+  ],
+};
+
 // A producer says what he wants and Kazi builds it one layer at a time on the Cutting Floor AI phone
 // app (a real take on production as a test account; the producer is generated), cut from 17 minutes
 // to 89 s.
@@ -2735,6 +2943,7 @@ const ROMAN: Demo = {
 };
 
 export const DEMOS: Demo[] = [
+  SHORTS,
   LAYERS,
   ROMAN,
   SPORTS,
