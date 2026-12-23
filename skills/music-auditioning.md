@@ -1,7 +1,7 @@
 ---
 name: music-auditioning
-description: Auditioning music and sounds with cuttingfloor - before a track or sound goes under the user's piece, they hear the best two or three candidates in the sounds player, the assistant says which it would pick and why, and nothing is built on one until the user chooses. Use when someone asks for a sound, a song, a track, music, a popular or trending sound or a sound effect to go under their video, or says "find me something that fits".
-version: 1
+description: Auditioning music and sounds with cuttingfloor - before a track or sound goes under the user's piece, they hear the best two or three candidates in the sounds player, the assistant says which it would pick and why, and nothing is built on one until the user chooses. Use when someone asks to put a sound, a song, a track, music or a popular or trending sound on or under their video ("put a trending sound on it", "add some music", "something everyone is using"), or a sound effect on a moment, or says "find me something that fits".
+version: 2
 type: playbook
 source: system
 author: Ken Wiltshire

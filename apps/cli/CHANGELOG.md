@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.109.1
+
+### Patch Changes
+
+- bc7397e: rough-cut agrees the direction before building anything; music-auditioning matches how people ask ("put a trending sound on it"), and sounds.list names it.
+
 ## 0.109.0
 
 ### Minor Changes
