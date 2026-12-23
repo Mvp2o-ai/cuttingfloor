@@ -108,8 +108,8 @@ export function exportText(
           ' · ',
         )
       : out.page_url
-        ? `Plays in the player; to watch or share it: [its page](${out.page_url}) (no download)`
-        : 'Plays in the player (no download); read the job again for its page';
+        ? `Can be played in this server's player, where the chat app shows it (not playing until shown or played); to watch or share it: [its page](${out.page_url}) (no download)`
+        : "Can be played in this server's player, where the chat app shows it (not playing until shown or played; no download); read the job again for its page";
   const qa =
     typeof out.qa_note === 'string' && !preview
       ? `Before you send it, check it against what they asked for with the QA skill: skills.get {slug: "${QA_SKILL}"}.`
