@@ -499,13 +499,13 @@ describe('Kazi as a first-party caller', () => {
     expect(forged.status).toBe(401);
   });
 
-  it('tells Kazi a changed tool is one turn old, not a connection to refresh', async () => {
+  it('runs a changed tool for Kazi and says the turn is one release old, not to refresh', async () => {
     const kazi = await connect(await assertion());
     const res = await call(kazi, 'job.list', { contract: 'aaaaaaaaaaaa' });
-    expect(res.structuredContent).toMatchObject({ code: 'tools_outdated' });
-    expect(String(res.structuredContent.hint)).toContain(
-      'their next message lists its new version',
-    );
-    expect(String(res.structuredContent.hint)).not.toMatch(/refresh/);
+    expect(res.isError).toBeFalsy();
+    expect(res.structuredContent).toHaveProperty('jobs');
+    const warning = String((res as { content?: Array<{ text?: string }> }).content?.[0]?.text);
+    expect(warning).toContain("the user's next message lists the new version");
+    expect(warning).not.toMatch(/refresh/);
   });
 });
