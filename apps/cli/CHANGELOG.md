@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.109.2
+
+### Patch Changes
+
+- 8bb8715: make-a-highlight-reel composes rough-cut and music-auditioning: a library sound is chosen by ear, and the cut on the beat is played before the ramps, pops and graphics are added.
+
 ## 0.109.1
 
 ### Patch Changes
