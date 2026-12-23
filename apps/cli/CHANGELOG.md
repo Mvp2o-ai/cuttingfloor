@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.110.2
+
+### Patch Changes
+
+- bdb2e93: A watermarked export's result says it can be played in the player where the chat app shows it, not that it plays: an agent read "Plays in the player" as already playing and told the user so.
+
 ## 0.110.1
 
 ### Patch Changes
