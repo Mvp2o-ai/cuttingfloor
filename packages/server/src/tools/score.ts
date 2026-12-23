@@ -21,6 +21,7 @@ import {
   ScoreBatchInput,
   ScoreBatchResult,
   ScoreCreateInput,
+  ScoreCreateResult,
   type ScoreDoc,
   ScoreEditResults,
   type ScoreEditTool,
@@ -257,13 +258,17 @@ export function registerScoreTools(server: ToolHost, deps: ServerDeps): void {
       title: 'Create score',
       description: `Start an empty score: music made in layers and rendered to audio media for a timeline. A score is its own document beside the timeline: parts (layers), each with devices (instruments, then effects) and regions (stretches of notes or audio) on a grid of beats. tempo, meter and sample_rate are required; nothing is assumed. Positions are beats from 0 (a quarter note is 1; decimals allowed); results give each one in seconds too, and in frames when fps is given, and any position argument can be given in seconds instead (at_seconds for at_beats, and so on). Scores are immutable: every edit returns a new score_id, and older ids stay valid for ${KEEP} after last use. For work longer than that, keep the score.get document on your side and restore it with score.load. Returns the score_id.`,
       inputSchema: ScoreCreateInput,
-      outputSchema: ScoreIdResult,
+      outputSchema: ScoreCreateResult,
       annotations: { ...annotations, title: 'Create score' },
     },
     guard(async (args) => {
       const doc = newScore(args);
       doc.op = { tool: 'score.create', args };
-      return ok({ score_id: await rt.scores.put(deps.owner(), doc) });
+      return ok({
+        score_id: await rt.scores.put(deps.owner(), doc),
+        first_version_note:
+          'Get the core of the music looping live early (score.play) so the user hears it, then add layers turn by turn as they react; render a file when they ask for it.',
+      });
     }),
   );
 

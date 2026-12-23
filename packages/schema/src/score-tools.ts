@@ -506,6 +506,12 @@ export const ScoreCreateInput = z.object({
   name: z.string().min(1).max(200).default('Untitled').describe('A label'),
 });
 export const ScoreIdResult = z.object({ score_id: ScoreId });
+export const ScoreCreateResult = ScoreIdResult.extend({
+  first_version_note: z
+    .string()
+    .optional()
+    .describe('How music is built where the user can hear it grow'),
+});
 
 export const SCORE_INCLUDES = [
   'parts',

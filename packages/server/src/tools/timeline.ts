@@ -195,6 +195,10 @@ export function registerTimelineTools(server: ToolHost, deps: ServerDeps): void 
     openWorldHint: false,
   };
 
+  /** Said once, when an edit starts: the user watches it grow rather than waiting for the whole. */
+  const FIRST_CUT_NOTE =
+    'Once the user has agreed the direction, put a quick first version in front of them (a rough cut on its sound, rendered and played), then add effects, captions, grading and polish in later turns as they react; make the finished file when they ask for it.';
+
   server.registerTool(
     'timeline.create',
     {
@@ -210,6 +214,7 @@ export function registerTimelineTools(server: ToolHost, deps: ServerDeps): void 
       return ok({
         timeline_id: await rt.timelines.put(deps.owner(), doc),
         tracks: doc.tracks.map(({ id, kind, name }) => ({ id, kind, name })),
+        first_version_note: FIRST_CUT_NOTE,
       });
     }),
   );

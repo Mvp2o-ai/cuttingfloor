@@ -117,6 +117,10 @@ export const SoundsListResult = z.object({
       'true: sounds ranked by query, closest first. false: the library in order (no query, or the search could not run; note says why)',
     ),
   note: z.string().optional().describe('Why a query was not searched, or searched only in part'),
+  choosing_note: z
+    .string()
+    .optional()
+    .describe('How the user chooses a sound to go under their piece'),
   sounds: z.array(LibrarySound),
   next_offset: z.number().int().nullable().describe('offset for the next page; null on the last'),
   total: z
