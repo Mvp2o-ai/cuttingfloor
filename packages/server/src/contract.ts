@@ -149,11 +149,19 @@ function outdated(name: string, sent: unknown, payer?: 'kazi'): string {
     : `${head} Ask the user to refresh the cuttingfloor connection in this app (or remove it and add it again) so calls match the tools as they are now.`;
 }
 
-/** A result with the warning first, and the key that was sent in its _meta for the call log. */
+/**
+ * A result with the warning first, and the key that was sent in its _meta for the call log. A
+ * task's answer (no content) carries the _meta alone.
+ */
 function warned(result: unknown, warning: string, sent: unknown): unknown {
   const r = result as { content?: unknown[]; _meta?: Record<string, unknown> } | undefined;
-  if (!r || !Array.isArray(r.content)) return result;
-  return outdatedMeta({ ...r, content: [{ type: 'text', text: warning }, ...r.content] }, sent);
+  if (!r || typeof r !== 'object') return result;
+  return outdatedMeta(
+    Array.isArray(r.content)
+      ? { ...r, content: [{ type: 'text', text: warning }, ...r.content] }
+      : r,
+    sent,
+  );
 }
 
 /** The result with the key the call sent in its _meta (OUTDATED_META), which the call log reads. */
@@ -206,8 +214,8 @@ const ANNOTATIONS = new Set([
   'readOnly',
   'writeOnly',
 ]);
-/** Keywords whose value is data, not a schema, kept exactly as they are. */
-const DATA = new Set(['const', 'enum', 'default']);
+/** Keywords whose value is data or names, not a schema, kept exactly as they are. */
+const DATA = new Set(['const', 'enum', 'default', 'required', 'dependentRequired']);
 /** Keywords whose value maps names (a property's, a definition's) to schemas. */
 const NAMED = new Set([
   'properties',
