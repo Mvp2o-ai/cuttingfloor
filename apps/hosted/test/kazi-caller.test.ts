@@ -178,7 +178,7 @@ const call = (c: Client, name: string, args: Record<string, unknown>) =>
   c.callTool({ name, arguments: args }) as Promise<Out>;
 
 /** A finished export of `seconds` for `owner`, as export.video leaves one (`kazi`: Kazi's caller asked). */
-async function exported(owner: string, seconds: number, kazi = false) {
+async function exported(owner: string, seconds: number, kazi = false, preset = 'mp4_h264') {
   const store = runtime.jobs.store;
   const job = await store.create({
     owner,
@@ -194,7 +194,7 @@ async function exported(owner: string, seconds: number, kazi = false) {
     uri: `video://jobs/${job.id}/output`,
     bytes: 10,
     frames: Math.round(seconds * 25),
-    preset: 'mp4_h264',
+    preset,
     mime_type: 'video/mp4',
     duration_seconds: seconds,
   };
@@ -279,6 +279,23 @@ describe('Kazi as a first-party caller', () => {
     };
     expect(task.result?.structuredContent?.watermarked).toBe(false);
     expect(task.result?._meta?.['ai.apifunnel/credits']).toBe(0.75);
+    expect(spends).toEqual([]);
+  });
+
+  it('hands over a quick preview Kazi made as the free review copy, charging nothing', async () => {
+    const { jobId, url } = await exported(ACCOUNT, 20, true, 'mp4_h264_fast');
+    const kazi = await connect(await assertion({ credits: 5 }));
+    const read = await call(kazi, 'job.get', { job_id: jobId });
+    const result = (read.structuredContent as { result: Record<string, unknown> }).result;
+    expect(result).toMatchObject({ watermarked: true });
+    expect(read._meta?.['ai.apifunnel/credits']).toBeUndefined();
+    expect(
+      await runtime.ws.records.collection(RELEASES, { owner: ACCOUNT }).get(jobId),
+    ).toBeUndefined();
+    expect(await (await fetch(url)).text()).toBe(`clean cut.mp4${MARK}`);
+    // Read again: still the review copy, still free.
+    const again = await call(kazi, 'job.get', { job_id: jobId });
+    expect(again._meta?.['ai.apifunnel/credits']).toBeUndefined();
     expect(spends).toEqual([]);
   });
 

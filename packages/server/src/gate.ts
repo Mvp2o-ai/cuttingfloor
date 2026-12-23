@@ -134,6 +134,8 @@ interface Gated {
 }
 
 const PICTURE = /^(?:video|image)\//;
+/** The export preset for watching a cut: through Kazi it is the free review copy. */
+const QUICK = 'mp4_h264_fast';
 const MARKED_PREFIX = 'cf-marked--';
 /** Marked copies of this mark and end plate (and voice); older ones are made again. */
 const CARDS_VERSION = `${MARK_VERSION}--`;
@@ -257,6 +259,13 @@ export class DownloadGate {
     return page && this.#hooks.watchPage ? `${page(releaseId)}/kazi` : undefined;
   }
 
+  /** Whether a gated file is an export of the quick preview preset. */
+  async #quickPreview(owner: string, releaseId: string): Promise<boolean> {
+    if (!releaseId.startsWith('j_')) return false;
+    const job = await this.#rt.jobs.store.get(releaseId, owner);
+    return (job?.result?.structuredContent as { preset?: string } | undefined)?.preset === QUICK;
+  }
+
   /** Whether a Kazi caller started the job that made a gated file. */
   async #kaziMade(owner: string, gated: Gated): Promise<boolean> {
     if (!gated.releaseId.startsWith('j_')) return false;
@@ -283,6 +292,14 @@ export class DownloadGate {
       watermark_note: kaziReviewNote(gated.credits),
     };
     if (await reviewCopies.get(gated.releaseId)) return review;
+    // A quick preview is for watching the cut: it stays the free review copy until released.
+    if (await this.#quickPreview(owner, gated.releaseId)) {
+      await reviewCopies.insertOnce(gated.releaseId, {
+        id: gated.releaseId,
+        handed_at: new Date().toISOString(),
+      });
+      return review;
+    }
     if (pay.left === undefined || pay.left >= gated.credits) {
       if ((await this.#record(owner, gated, 'kazi')).stood) charge(pay, gated.credits);
       return { watermarked: false };

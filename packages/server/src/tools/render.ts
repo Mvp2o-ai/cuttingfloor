@@ -188,7 +188,7 @@ export function registerRenderTools(server: ToolHost, deps: ServerDeps): void {
         ...(rt.gate
           ? [
               deps.payer === 'kazi'
-                ? 'A picture export (video, GIF) comes without watermark and costs the user\'s Kazi credits once, priced by its finished length, when its finished result reaches you (_meta["ai.apifunnel/credits"] says how many); when their credits don\'t cover it, it is the review copy with a watermark until export.release.'
+                ? 'A picture export (video, GIF) comes without watermark and costs the user\'s Kazi credits once, priced by its finished length, when its finished result reaches you (_meta["ai.apifunnel/credits"] says how many); when their credits don\'t cover it, it is the review copy with a watermark until export.release. A quick preview (mp4_h264_fast) is always the review copy and costs nothing.'
                 : "A picture export (video, GIF) has a cuttingfloor watermark until it is released (export.release, priced by length): until then it has no download (url null) and plays and is shared on page_url, its page; the result says when it has one, the price and the user's credits.",
             ]
           : []),
