@@ -175,7 +175,7 @@ function outdatedMeta<R extends { _meta?: Record<string, unknown> | undefined }>
 /** A refusal whose hint also says the caller's list is out of date. */
 function withWarning(error: CfError, warning: string): CfError {
   return new CfError(error.code, error.message, {
-    hint: [error.hint, warning].filter(Boolean).join(' '),
+    hint: error.hint ? `${error.hint.replace(/[.!?]?$/, '.')} ${warning}` : warning,
     ...(error.detail ? { detail: error.detail } : {}),
   });
 }

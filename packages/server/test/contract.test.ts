@@ -109,7 +109,9 @@ describe('contract key', () => {
     expect(refused.isError).toBe(true);
     expect(refused.structuredContent).toMatchObject({ code: 'bad_request' });
     expect(String(refused.structuredContent.message)).toContain('takes no track');
-    expect(String(refused.structuredContent.hint)).toMatch(/refresh the cuttingfloor connection/);
+    expect(String(refused.structuredContent.hint)).toMatch(
+      /^Arguments there: seconds\. clip\.nudge.s arguments changed.*refresh the cuttingfloor connection/,
+    );
   });
 
   it('runs a call that carries the tool’s current key', async () => {
