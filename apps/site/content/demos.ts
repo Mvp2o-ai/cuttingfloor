@@ -2478,7 +2478,7 @@ const SHORTS: Demo = {
         { fn: 'export.video', note: 'a third preview' },
       ],
       status: 'Punching up the hit…',
-      done: 'The music pulls back for half a beat so the hit really slams. It’s playing in the viewer now.',
+      done: 'And the music pulled back for half a beat so the hit really slams. It’s playing in the viewer now.',
       video: {
         src: '/demo/shorts/turn5.mp4',
         poster: '/demo/shorts/turn5.jpg',
@@ -2525,7 +2525,7 @@ const SHORTS: Demo = {
         { fn: 'render.frames', note: 'six frames, a last look' },
       ],
       status: 'Exporting the short…',
-      done: 'The peaks run a touch hot if you want them tamed. Want me to keep this one in your My Files?',
+      done: 'One nit I caught in the check: the audio peaks a hair over full scale, so I can shave it down a touch if you ever want it spotless. Want me to keep this one in your My Files?',
       video: {
         src: '/demo/shorts/cut.mp4',
         poster: '/demo/shorts/cut.jpg',
