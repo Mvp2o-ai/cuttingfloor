@@ -25,8 +25,6 @@ import { QA_SKILL } from './skills.ts';
  * Said with every render: three first-run agents delivered music they had not checked, each
  * saying it could not listen (blind tests, 2026-11-27). The QA skill says how it is read back.
  */
-const SOUNDTRACK_NOTE =
-  "Music made for a video is that video's soundtrack: the user hears it by watching the cut with it underneath, so put it under the cut and play the cut. Alone, or looping in the studio, they hear it without the picture.";
 const SCORE_QA_NOTE = `This cannot be heard from here, but it can be read back with measurements before the user gets it: the QA skill says how (skills.get {slug: "${QA_SKILL}"}).`;
 
 /** Where a render's facts are kept with the media it made, so a repeat of the same render has them. */
@@ -169,7 +167,6 @@ export function registerScoreRenderTools(server: ToolHost, deps: ServerDeps): vo
           ...mediaMade(record),
           render: await read(record),
           qa_note: SCORE_QA_NOTE,
-          soundtrack_note: SOUNDTRACK_NOTE,
         }),
       );
     }),

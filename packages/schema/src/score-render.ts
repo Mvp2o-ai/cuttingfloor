@@ -97,10 +97,6 @@ export type ScoreRenderFacts = z.infer<typeof ScoreRenderFacts>;
 export const ScoreRenderResult = MediaMade.extend({
   render: ScoreRenderFacts,
   qa_note: z.string().optional().describe('How to check music that cannot be heard from here'),
-  soundtrack_note: z
-    .string()
-    .optional()
-    .describe('How the user hears music made for a video: with that video'),
 });
 export type ScoreRenderResult = z.infer<typeof ScoreRenderResult>;
 
