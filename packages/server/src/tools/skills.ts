@@ -121,6 +121,10 @@ export function registerSkillTools(
 
   if (!deps) return;
   const rt = deps.runtime;
+  /** How long one check on the review waits for it to end, so the progress moves in between. */
+  const REVIEW_POLL_S = 10;
+  /** The pace the review's bar eases at while the reviewer reads (its expected length). */
+  const REVIEW_EASE_MS = 45_000;
   const rounds = SKILL_LIMITS.proposeRounds;
 
   server.registerTool(
@@ -214,6 +218,9 @@ export function registerSkillTools(
         progress: (fraction: number, message: string) => void;
         alive: () => void;
       }) => {
+        // The stages are this server's own steps, told through the job (a task, job.get, the
+        // player): nothing depends on the reviewer's runtime to report them.
+        progress(0.05, 'Reading what was recorded while this video was made');
         const material = await reviewMaterial({
           runtime: rt,
           owner,
@@ -233,14 +240,23 @@ export function registerSkillTools(
         });
         started = true;
         signal.addEventListener('abort', () => void runs.cancel(run_id).catch(() => undefined));
-        progress(0.1, 'Waiting for the reviewer');
-        let run = await runs.get(run_id, 60);
+        progress(0.25, 'Sent to the reviewer with the record and the closest skills');
+        let run = await runs.get(run_id, REVIEW_POLL_S);
+        let reading: number | undefined;
         while (run.status === 'queued' || run.status === 'running') {
           signal.throwIfAborted();
-          if (run.status === 'running') progress(0.5, 'Reviewing the skill');
-          else alive();
-          run = await runs.get(run_id, 60);
+          if (run.status === 'queued') {
+            progress(0.3, 'Waiting for a reviewer to be free');
+          } else {
+            // How long a review takes isn't known ahead: the bar eases toward the end as time passes.
+            reading ??= Date.now();
+            const f = 1 - Math.exp(-(Date.now() - reading) / REVIEW_EASE_MS);
+            progress(0.35 + 0.55 * f, 'The reviewer is reading the skill against the record');
+          }
+          alive();
+          run = await runs.get(run_id, REVIEW_POLL_S);
         }
+        progress(0.95, 'Recording the verdict');
         const parsed = SkillReview.safeParse(run.result);
         if (run.status !== 'done' || !parsed.success) {
           throw new CfError(
