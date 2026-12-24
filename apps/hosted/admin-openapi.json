@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "cuttingfloor admin API",
-    "version": "1.14.0",
+    "version": "1.15.0",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
@@ -1068,12 +1068,12 @@
         "properties": {
           "id": {
             "type": "string",
-            "description": "The entry's id, unique within the account: grant:activation, opening:…, a payment intent (pi_…), a refund (re_…), <job>-release for a spend, adjust:<id> for an admin's adjustment"
+            "description": "The entry's id, unique within the account: grant:activation, opening:…, a payment intent (pi_…), a refund (re_…), dispute:<id> and dispute-won:<id> (Stripe) or paddle-chargeback:<id> and paddle-chargeback-reverse:<id>, <job>-release for a spend, adjust:<id> for an admin's adjustment"
           },
           "kind": {
             "type": "string",
-            "enum": ["grant", "opening", "purchase", "refund", "spend", "adjust"],
-            "description": "grant: given (the activation grant); opening: carried over at the split from Kazi; purchase and refund: a pack; spend: a watermark removed; adjust: an admin"
+            "enum": ["grant", "opening", "purchase", "refund", "dispute", "spend", "adjust"],
+            "description": "grant: given (the activation grant); opening: carried over at the split from Kazi; purchase and refund: a pack; dispute: a dispute or chargeback taking a pack back (negative), or its reversal when won (positive); spend: a watermark removed; adjust: an admin"
           },
           "credits": {
             "type": "number",

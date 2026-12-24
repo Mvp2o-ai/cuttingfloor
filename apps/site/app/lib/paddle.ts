@@ -68,3 +68,25 @@ export async function createTransaction(
   if (!url) throw new Error('Paddle transaction: no checkout url (set the default payment link)');
   return url;
 }
+
+/**
+ * The credits of the account's own Paddle transaction whose checkout went through but whose
+ * payment hasn't cleared yet (a local bank method still on its way), or 0: paid, someone else's,
+ * not a pack, or on any doubt.
+ */
+export async function transactionClearing(
+  p: PaddleEnv,
+  input: { userId: string; txn: string; packs: (id: string) => Pack | undefined },
+  call: typeof fetch = fetch,
+): Promise<number> {
+  const res = await call(`${base(p)}/transactions/${encodeURIComponent(input.txn)}`, {
+    headers: { authorization: `Bearer ${p.apiKey}` },
+    cache: 'no-store',
+  }).catch(() => undefined);
+  if (!res?.ok) return 0;
+  const t = ((await res.json().catch(() => ({}))) as { data?: Record<string, unknown> }).data ?? {};
+  const data = (t.custom_data ?? {}) as { user?: unknown; pack?: unknown };
+  const pack = typeof data.pack === 'string' ? input.packs(data.pack) : undefined;
+  if (data.user !== input.userId || !pack) return 0;
+  return t.status === 'billed' || t.status === 'ready' ? pack.credits : 0;
+}

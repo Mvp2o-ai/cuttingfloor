@@ -52,7 +52,7 @@ import { recipientState } from './sequence.ts';
 //   admin's id and reason, idempotent by the caller's id.
 
 /** The API's version: within v1 it only grows, so every change bumps minor or patch. */
-export const ADMIN_API_VERSION = '1.14.0';
+export const ADMIN_API_VERSION = '1.15.0';
 const BASE = '/admin/v1';
 /** Admin keys: their own prefix and folder, so a script key never opens this API. */
 export const ADMIN_KEYS: KeyKind = { prefix: 'cfa_', dir: 'admin-keys', label: 'Admin key' };
@@ -907,11 +907,11 @@ async function countExports(ws: Runtime['ws'], owner: string): Promise<number> {
   return n;
 }
 
-/** The packs bought through Paddle, from the ledger: each purchase less its refunds. */
+/** The packs bought through Paddle, from the ledger: each purchase less its refunds and chargebacks. */
 function paddlePurchases(entries: CreditEntry[]): NonNullable<Account['purchases']> {
   const refunded = new Map<string, number>();
   for (const e of entries)
-    if (e.kind === 'refund' && e.paddle_transaction)
+    if ((e.kind === 'refund' || e.kind === 'dispute') && e.paddle_transaction)
       refunded.set(e.paddle_transaction, (refunded.get(e.paddle_transaction) ?? 0) - e.credits);
   return entries.flatMap((e) => {
     const pack = e.kind === 'purchase' && e.paddle_transaction ? packOf(e.pack) : undefined;

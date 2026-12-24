@@ -147,6 +147,12 @@ const WEBHOOK_EVENTS = [
   'charge.refunded',
   'refund.created',
   'refund.updated',
+  // Disputes follow the money: funds withdrawn take a pack back, funds reinstated give it back.
+  'charge.dispute.created',
+  'charge.dispute.updated',
+  'charge.dispute.closed',
+  'charge.dispute.funds_withdrawn',
+  'charge.dispute.funds_reinstated',
 ];
 const hooks = await stripe('/v1/webhook_endpoints?limit=100');
 const hookUrl = `${SERVER}/stripe/webhook`;

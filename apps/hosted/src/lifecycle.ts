@@ -22,11 +22,11 @@ import type { ScriptKeys } from './keys.ts';
 import { Insufficient, type Ledger, type NewEntry, type Spend } from './ledger.ts';
 import { oneWriteAtATime } from './metadata.ts';
 import {
+  adjustmentEntry,
   ourTransaction,
   type PaddleConfig,
   paddleAdjustment,
   paddleTransaction,
-  refundEntry,
   transactionEntry,
   verifySignature,
 } from './paddle-credits.ts';
@@ -1486,7 +1486,7 @@ export class Lifecycle {
   /**
    * Paddle's events, signed with the notification secret: a transaction completed
    * (`transaction.completed`), and an adjustment made or changed (`adjustment.created`,
-   * `adjustment.updated`), which counts once it is an approved refund. Each is read again from
+   * `adjustment.updated`), which counts once it is an approved refund, chargeback or reversal. Each is read again from
    * Paddle and written to the ledger once. Any other event is acknowledged and ignored; a failure
    * answers 500 and Paddle sends it again.
    */
@@ -1533,8 +1533,10 @@ export class Lifecycle {
   }
 
   /**
-   * Writes an approved refund of a Paddle transaction, both read from Paddle: undefined for any
-   * other adjustment, or one of a transaction that isn't ours.
+   * Writes an approved refund, chargeback or reversed chargeback of a Paddle transaction, both
+   * read from Paddle: undefined for any other adjustment, or one of a transaction that isn't ours.
+   * Credits follow the money and no further: a take-back is capped by what the transaction has
+   * already lost, and a reversal gives back no more than its chargebacks took.
    */
   async #syncAdjustment(
     id: string,
@@ -1542,14 +1544,27 @@ export class Lifecycle {
     const cfg = this.#o.paddle;
     if (!cfg) return undefined;
     const a = await paddleAdjustment(cfg, id);
-    if (!a || a.action !== 'refund' || a.status !== 'approved') return undefined;
+    if (!a) return undefined;
     const t = await paddleTransaction(cfg, a.transaction_id);
     const ours = ourTransaction(t);
-    const entry = ours && refundEntry(a, t, ours.pack);
+    const entry = ours && adjustmentEntry(a, t, ours.pack);
     if (!ours || !entry) return undefined;
-    // The purchase first, so a refund never lands on an account that lacks it.
+    // The purchase first, so a take-back never lands on an account that lacks it.
     await this.#writeEntry(ours.owner, transactionEntry(t, ours.pack));
-    return this.#writeEntry(ours.owner, entry);
+    // Its other entries so far (a replay of this one is ignored by its id when written).
+    const before = (await this.#o.ledger.entries(ours.owner)).filter(
+      (e) => e.paddle_transaction === t.id && e.id !== entry.id,
+    );
+    const lost = -before
+      .filter((e) => e.kind === 'refund' || e.kind === 'dispute')
+      .reduce((sum, e) => sum + e.credits, 0);
+    const chargedBack = -before
+      .filter((e) => e.kind === 'dispute')
+      .reduce((sum, e) => sum + e.credits, 0);
+    const room = entry.credits < 0 ? ours.pack.credits - lost : chargedBack;
+    const credits = Math.sign(entry.credits) * Math.min(Math.abs(entry.credits), room);
+    if (!(Math.abs(credits) > 0)) return undefined;
+    return this.#writeEntry(ours.owner, { ...entry, credits: Math.round(credits * 1000) / 1000 });
   }
 
   async #writeEntry(
