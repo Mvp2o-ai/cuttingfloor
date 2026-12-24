@@ -28,9 +28,9 @@ const HOW: Record<Exclude<Lang, 'en'>, Record<string, string>> = {
   ar: {
     kazi: 'cuttingfloor مدمج في Kazi، فلا شيء تحتاج إلى ربطه: افتح Kazi (app.apifunnel.ai) واطلب التعديل. عنوان الخادم مخصص فقط للتطبيقات الأخرى مثل ChatGPT وClaude.',
     claude:
-      'افتح Plugins، ثم Add، ثم Add custom connector. الصق العنوان، واختر OAuth، وفعّل Sign in عند الحاجة.',
+      'افتح Plugins، ثم Add، ثم Add custom connector. الصق العنوان، واختر OAuth، واضغط Sign in عند الحاجة.',
     chatgpt:
-      'افتح chatgpt.com/plugins، ثم Add، ثم Add custom MCP server. الصق العنوان (المصادقة OAuth مضبوطة مسبقاً)، ثم Create as a plugin.',
+      'افتح chatgpt.com/plugins، ثم Add، ثم Add custom MCP server. الصق العنوان (المصادقة OAuth مضبوطة مسبقاً)، ثم اضغط Create as a plugin.',
   },
 };
 
@@ -66,9 +66,9 @@ const TEXT: Record<
   ar: {
     label: 'استخدمه من مساعدك',
     heading: 'Kazi أو ChatGPT أو Claude.',
-    page: (name: string) => `التعديل مع ${name} (بالإنجليزية)`,
+    page: (name: string) => `عدّل باستخدام ${name} (بالإنجليزية)`,
     video:
-      'ثم أرسل الفيديو: أرفقه في المحادثة في ChatGPT، أو يعطيك مساعدك رابطاً ترسله منه من هاتفك أو حاسوبك.',
+      'ثم أرسل الفيديو: أرفقه في المحادثة في ChatGPT، أو يعطيك مساعدك رابطاً ترفع منه الفيديو من هاتفك أو حاسوبك.',
     more: 'Claude Code وCodex وCursor وأي تطبيق آخر يدعم MCP:',
     connect: 'كل طرق الإعداد',
   },
