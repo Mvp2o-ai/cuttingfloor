@@ -7,8 +7,11 @@ import { BIN, run } from './exec.ts';
 // line a little wider than libass sets it, never narrower in practice, so a line laid out here
 // fits where it is put.
 
-/** Width of a string in ems (multiply by the font size in pixels). */
-export type Measure = (text: string) => number;
+/**
+ * Width of a string in ems (multiply by the font size in pixels); `has` says whether the font
+ * itself has a character (else it draws from a fallback font).
+ */
+export type Measure = ((text: string) => number) & { has?: (cp: number) => boolean };
 
 /** Reads a font file's character widths. */
 export function fontMeasure(buf: Buffer): Measure {
@@ -34,7 +37,7 @@ export function fontMeasure(buf: Buffer): Measure {
     buf.readUInt16BE(hmtx + 4 * Math.min(glyph, Math.max(0, metrics - 1)));
   const glyphOf = charMap(buf, cmap);
   const cache = new Map<number, number>();
-  return (text) => {
+  const measure = (text: string) => {
     let units = 0;
     for (const ch of text) {
       const cp = ch.codePointAt(0) ?? 0;
@@ -47,6 +50,7 @@ export function fontMeasure(buf: Buffer): Measure {
     }
     return units / unitsPerEm;
   };
+  return Object.assign(measure, { has: (cp: number) => glyphOf(cp) !== 0 });
 }
 
 /** The character to glyph lookup: a Unicode format 12 subtable, else format 4. */
@@ -142,4 +146,57 @@ export function loadFace(face: Face): Promise<Measure> {
     loaded.set(key, got);
   }
   return got;
+}
+
+const files = new Map<string, Promise<Measure>>();
+
+/** The widths of a font file, read once. */
+function fileMeasure(file: string): Promise<Measure> {
+  let got = files.get(file);
+  if (!got) {
+    got = readFile(file).then(fontMeasure);
+    got.catch(() => files.delete(file));
+    files.set(file, got);
+  }
+  return got;
+}
+
+/**
+ * `primary` with the characters of `text` it lacks measured in the fonts that draw them
+ * instead: for each, the font fontconfig picks for the face with that character (as libass
+ * falls back), so text in a script the chosen font has no letters for is measured by the
+ * letters that render. Unchanged when the face has every character.
+ */
+export async function withFallback(face: Face, primary: Measure, text: string): Promise<Measure> {
+  const has = primary.has;
+  if (!has) return primary;
+  const missing = [...new Set(Array.from(text, (c) => c.codePointAt(0) ?? 0))]
+    .filter((cp) => cp > 0x20 && !has(cp))
+    .slice(0, 1024);
+  if (!missing.length) return primary;
+  const family = face.file ? 'sans-serif' : face.family;
+  const style = `weight=${face.bold ? 200 : 80}:slant=${face.italic ? 100 : 0}`;
+  const by = new Map<number, Measure>();
+  for (const cp of missing) {
+    if (by.has(cp)) continue;
+    const file = (
+      await run(BIN.fcMatch, ['-f', '%{file}', `${family}:${style}:charset=${cp.toString(16)}`], {
+        timeoutMs: 30_000,
+      }).catch(() => ({ stdout: '' }))
+    ).stdout.trim();
+    const m = file ? await fileMeasure(file).catch(() => undefined) : undefined;
+    if (!m?.has?.(cp)) continue;
+    // One fallback font usually draws a whole script: it takes every missing letter it has.
+    for (const other of missing) if (!by.has(other) && m.has(other)) by.set(other, m);
+  }
+  if (!by.size) return primary;
+  const measure = (s: string) => {
+    let em = 0;
+    for (const ch of s) {
+      const cp = ch.codePointAt(0) ?? 0;
+      em += (has(cp) ? primary : (by.get(cp) ?? primary))(ch);
+    }
+    return em;
+  };
+  return Object.assign(measure, { has: (cp: number) => has(cp) || by.has(cp) });
 }

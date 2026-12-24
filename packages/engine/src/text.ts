@@ -83,6 +83,60 @@ interface WordLook {
   size?: number;
 }
 
+/** Scripts written without spaces between words (Thai, Lao, Khmer, Myanmar, Chinese, Japanese). */
+const UNSPACED =
+  /[\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
+
+/** Whether text has words in a script written without spaces, whose lines break here. */
+export function unspaced(text: string): boolean {
+  return UNSPACED.test(text);
+}
+
+/**
+ * What a line never starts with: closing punctuation and marks that belong to the word before
+ * (Thai ๆ and ฯ, Japanese small kana and the long-vowel mark, full stops and commas).
+ */
+const NO_LINE_START =
+  /^[\p{Pe}\p{Pf}!?,.:;ๆฯ。、，．・：；！？ーぁぃぅぇぉっゃゅょゎゕゖァィゥェォッャュョヮヵヶ々ゝゞヽヾ]/u;
+
+interface Token {
+  text: string;
+  start: number;
+  end: number;
+  /** A word of an unspaced script after another in the same written word: nothing between them. */
+  glued?: boolean;
+}
+
+/**
+ * Tokens in an unspaced script split into their words (ICU's word breaks), each glued to the
+ * one before, so a line may break between them; a split word's time is shared out by letters.
+ */
+function splitUnspaced(tokens: Token[]): Token[] {
+  if (!tokens.some((t) => UNSPACED.test(t.text))) return tokens;
+  const words = new Intl.Segmenter(undefined, { granularity: 'word' });
+  const out: Token[] = [];
+  for (const t of tokens) {
+    if (!t.text.trim() || !UNSPACED.test(t.text)) {
+      out.push(t);
+      continue;
+    }
+    const pieces = Array.from(words.segment(t.text), (w) => w.segment);
+    const total = [...t.text].length;
+    let at = 0;
+    for (const [k, piece] of pieces.entries()) {
+      const len = [...piece].length;
+      out.push({
+        text: piece,
+        start: t.start + ((t.end - t.start) * at) / total,
+        end: t.start + ((t.end - t.start) * (at + len)) / total,
+        ...(k ? { glued: true } : {}),
+      });
+      at += len;
+    }
+  }
+  return out;
+}
+
 /** A screenful of text: its tokens, the tokens that start a new line, and when it shows. */
 interface Page {
   /** Token range [from, to) of the whole text. */
@@ -96,24 +150,26 @@ interface Page {
 
 /**
  * Lines broken by measured widths: greedy at `limit`, a forced break before each token in
- * `forced`. Returns the tokens that begin each line after the first.
+ * `forced`, never before a token `keep` holds to the one before. `gap` is the space before a
+ * token. Returns the tokens that begin each line after the first.
  */
 function breakLines(
   order: number[],
   widths: Map<number, number>,
-  space: number,
+  gap: (i: number) => number,
   limit: number,
   forced: Set<number>,
+  keep: (i: number) => boolean = () => false,
 ): number[] {
   const out: number[] = [];
   let line = -1;
   for (const i of order) {
     const w = widths.get(i) ?? 0;
     if (line < 0) line = w;
-    else if (forced.has(i) || line + space + w > limit) {
+    else if (forced.has(i) || (!keep(i) && line + gap(i) + w > limit)) {
       out.push(i);
       line = w;
-    } else line += space + w;
+    } else line += gap(i) + w;
   }
   return out;
 }
@@ -166,16 +222,24 @@ export function buildAss(clip: TextClip, o: AssOptions): string {
           end: (w.end - clip.in) / o.tpf,
         }))
       : undefined;
-  const tokens =
+  const tokens: Token[] = splitUnspaced(
     words ??
-    clip.text
-      .split(/(\s+)/)
-      .filter((t) => t.length)
-      .map((text) => ({ text, start: 0, end: n }));
+      clip.text
+        .split(/(\s+)/)
+        .filter((t) => t.length)
+        .map((text) => ({ text, start: 0, end: n })),
+  );
   const isSpace = (i: number) => !tokens[i]?.text.trim().length;
-  // Each visible token's word number, which spans count in.
+  // Each visible token's word number, which spans count in: the words of an unspaced script
+  // split out of one written word keep its number.
   const wordOf = new Map<number, number>();
-  for (const [i] of tokens.entries()) if (!isSpace(i)) wordOf.set(i, wordOf.size);
+  let word = -1;
+  for (const [i, t] of tokens.entries()) {
+    if (isSpace(i)) continue;
+    if (!t.glued) word++;
+    wordOf.set(i, Math.max(0, word));
+  }
+  const glued = (i: number) => Boolean(tokens[i]?.glued);
 
   // Spans: each word's look over the clip style, a later span winning.
   const spans = clip.spans ?? [];
@@ -219,10 +283,14 @@ export function buildAss(clip: TextClip, o: AssOptions): string {
   };
 
   // Pages: with max_lines, the text a screenful at a time, broken into lines here by the font's
-  // widths (libass then keeps those lines as given).
+  // widths (libass then keeps those lines as given). Words of an unspaced script are broken here
+  // too, on one page without max_lines: libass breaks lines only at spaces.
   const pages: Page[] = [];
   const all = [...wordOf.keys()];
-  if (style.max_lines && all.length) {
+  const plainFace = { font, bold: Boolean(style.bold), italic: Boolean(style.italic), mediaId };
+  const breaking =
+    Boolean(style.max_lines) || (tokens.some((t) => t.glued) && Boolean(o.measure?.(plainFace)));
+  if (breaking && all.length) {
     const measureOf = (i: number) => {
       const l = lookOf(i);
       const m = o.measure?.({ font, bold: l.bold, italic: l.italic, mediaId });
@@ -234,14 +302,15 @@ export function buildAss(clip: TextClip, o: AssOptions): string {
       const text = tokens[i]?.text ?? '';
       widths.set(i, measureOf(i)(text) * px(lookOf(i).size) + spacing * [...text].length);
     }
-    const plainFace = { font, bold: Boolean(style.bold), italic: Boolean(style.italic), mediaId };
     const space = (o.measure?.(plainFace)?.(' ') ?? 0) * size + spacing;
+    const gap = (i: number) => (glued(i) ? 0 : space);
+    const keep = (i: number) => NO_LINE_START.test(tokens[i]?.text ?? '');
     // Line breaks the text asks for: a newline in the space before a word.
     const forced = new Set(
       all.filter((i) => !words && i > 0 && isSpace(i - 1) && /\n/.test(tokens[i - 1]?.text ?? '')),
     );
-    const starts = [all[0] as number, ...breakLines(all, widths, space, width, forced)];
-    const max = style.max_lines;
+    const starts = [all[0] as number, ...breakLines(all, widths, gap, width, forced, keep)];
+    const max = style.max_lines ?? Number.POSITIVE_INFINITY;
     for (let l = 0; l < starts.length; l += max) {
       const first = starts[l] as number;
       const next = starts[l + max];
@@ -253,13 +322,13 @@ export function buildAss(clip: TextClip, o: AssOptions): string {
       let hi = width;
       for (let k = 0; k < 24 && hi - lo > 0.5; k++) {
         const mid = (lo + hi) / 2;
-        if (breakLines(order, widths, space, mid, forced).length + 1 <= lines) hi = mid;
+        if (breakLines(order, widths, gap, mid, forced, keep).length + 1 <= lines) hi = mid;
         else lo = mid;
       }
       pages.push({
         from: first,
         to: next ?? tokens.length,
-        breaks: new Set(breakLines(order, widths, space, hi, forced)),
+        breaks: new Set(breakLines(order, widths, gap, hi, forced, keep)),
         start: 0,
       });
     }
@@ -272,7 +341,7 @@ export function buildAss(clip: TextClip, o: AssOptions): string {
     for (const p of pages.slice(1))
       p.start = Math.round(words ? (tokens[p.from]?.start ?? 0) : (letters(0, p.from) / total) * n);
   } else pages.push({ from: 0, to: tokens.length, breaks: new Set(), start: 0 });
-  const paged = pages.length > 1 || Boolean(style.max_lines);
+  const paged = pages.length > 1 || breaking;
 
   // The reveal: when each token (or letter) appears, in milliseconds from the event start.
   const revealFrames = Math.max(1, Math.round((style.reveal_seconds ?? 0.8) * fps));
@@ -308,8 +377,10 @@ export function buildAss(clip: TextClip, o: AssOptions): string {
         paged && wordIndex > 0
           ? page.breaks.has(i)
             ? '\\N'
-            : ' '
-          : words && i > 0 && !paged
+            : glued(i)
+              ? ''
+              : ' '
+          : words && i > 0 && !paged && !glued(i)
             ? ' '
             : '';
       const tags: string[] = [lookTags(i, highlights)];
@@ -377,7 +448,7 @@ export function buildAss(clip: TextClip, o: AssOptions): string {
           .filter((i) => i >= page.from && i < page.to)
           .map(
             (i, k) =>
-              `${k ? (page.breaks.has(i) ? '\\N' : ' ') : ''}${assText(tokens[i]?.text ?? '')}`,
+              `${k ? (page.breaks.has(i) ? '\\N' : glued(i) ? '' : ' ') : ''}${assText(tokens[i]?.text ?? '')}`,
           )
           .join('')
       : assText(words ? words.map((w) => w.text).join(' ') : clip.text);
