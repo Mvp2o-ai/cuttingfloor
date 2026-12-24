@@ -22,6 +22,8 @@ export class KaziRefused extends Error {
 
 /** How long one check on a partner run waits for it to end (Kazi takes up to 120 s). */
 const RUN_WAIT_S = 60;
+/** A run's time at Kazi: within the 12 minutes Kazi's liveness check allows any run today. */
+const RUN_MINUTES = 10;
 /** Kazi's run failures that are its own (contract v1), not the task's. */
 const RUNNER_CODES = new Set(['time_limit', 'quiet_timeout']);
 /** Checks on a run that may fail in a row before the wait gives up. */
@@ -100,6 +102,7 @@ export class Kazi {
         instructions: task.prompt,
         material: task.material,
         output_schema: task.schema,
+        max_minutes: RUN_MINUTES,
         ref: task.ref,
       });
     } catch (error) {

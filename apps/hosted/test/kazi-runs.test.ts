@@ -71,6 +71,7 @@ describe('agent runs on Kazi', () => {
       instructions: 'Judge it.',
       material: [{ name: 'skill', text: 'a draft' }],
       output_schema: { type: 'object' },
+      max_minutes: 10,
       ref: 'ok',
     });
     expect(seen.some((s) => s.url.startsWith('/api/partner/runs/sa_ok?wait='))).toBe(true);
