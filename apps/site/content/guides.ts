@@ -1379,8 +1379,8 @@ export const GUIDES: Guide[] = [
   },
   // A thesis or defense talk made into a narrated video: slides timed to the speaker's own
   // recording (in any language), chapter cards, subtitles and quiet music. From a job people
-  // bring; the demo is a fictional thesis. The built-in voice speaks English only, so the pages
-  // say to bring your own narration in another language.
+  // bring; the demo is a fictional thesis. The built-in voice speaks seven languages, so the pages
+  // say to bring your own narration in any other.
   {
     slug: 'turn-your-thesis-into-a-video',
     lang: 'en',
@@ -1428,7 +1428,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: 'Can the AI read it for me in my language?',
-        a: 'The built-in voice reads English today. For another language, record yourself (a phone is fine) or bring a narration file, and your agent times everything to it.',
+        a: 'The built-in voice reads English, Spanish, French, Hindi, Italian, Portuguese or Mandarin; for other languages such as Urdu or Arabic, record yourself (a phone is fine) or bring a narration file, and your agent times everything to it.',
       },
       {
         q: 'My slides and my recording don’t line up. Is that a problem?',
@@ -1496,7 +1496,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: '¿La IA puede leerlo por mí?',
-        a: 'La voz integrada lee en inglés por ahora. Para otro idioma, grábate (con el teléfono está bien) o trae un archivo de narración, y tu agente sincroniza todo con él.',
+        a: 'La voz integrada lee en inglés, español, francés, hindi, italiano, portugués o mandarín; para otros idiomas como el urdu o el árabe, grábate (con el teléfono está bien) o trae un archivo de narración, y tu agente sincroniza todo con él.',
       },
       {
         q: 'Mis diapositivas y mi grabación no coinciden. ¿Es un problema?',
