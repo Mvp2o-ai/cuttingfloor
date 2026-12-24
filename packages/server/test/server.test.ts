@@ -1,4 +1,4 @@
-import { installedFonts } from '@cuttingfloor/engine';
+import { fontsCovering, installedFonts } from '@cuttingfloor/engine';
 import { BatchResult, CfError, EditResult } from '@cuttingfloor/schema';
 import { TASKS_EXTENSION_ID_V2 } from '@modelcontextprotocol/ext-tasks/core/v2';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
@@ -160,12 +160,13 @@ describe('protocol surface', () => {
     for (const t of tools) expect(t.description ?? '', t.name).not.toMatch(/curl|Content-Range/);
     const path = await call(client, 'media.import', { source: { path: '/mnt/user-data/a.mp4' } });
     expect(path.structured).toMatchObject({ code: 'path_not_allowed' });
-    expect(path.structured.hint).toContain(`upload page, ${page}`);
+    // Every refusal of a file coming in ends on the upload page, the way in that always works.
+    expect(path.structured.hint).toContain(`the user can drop it on ${page}, signed in`);
     const gone = await call(client, 'media.import', {
       source: { upload_id: `u_${'a'.repeat(26)}` },
     });
     expect(gone.structured).toMatchObject({ code: 'not_found' });
-    expect(gone.structured.hint).toContain(page);
+    expect(gone.structured.hint).toContain(`the user can drop it on ${page}, signed in`);
 
     const local = await connect(env.runtime);
     expect(local.getInstructions()).not.toContain('upload page');
@@ -1028,6 +1029,41 @@ describe('media and jobs without engines', () => {
 const fonts = await installedFonts();
 
 describe('text fonts', () => {
+  it.skipIf(!fonts.length)(
+    'names the installed fonts that have every character of the text first',
+    async () => {
+      const thai = 'สวัสดีตอนเช้า';
+      const covering = await fontsCovering(thai);
+      if (!covering.length) return;
+      const client = await connect(env.runtime);
+      const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {
+        name: 'script fonts',
+        sequence: SEQ_720P25,
+      });
+      const refused = await call(client, 'title.add', {
+        timeline_id,
+        track_id: 't1',
+        text: thai,
+        style: { font: 'Noto' },
+        preview: 'none',
+      });
+      expect(refused.structured).toMatchObject({ code: 'bad_request' });
+      const hint = String(refused.structured.hint);
+      const named = /every character of the text: ([^.]+)\./.exec(hint)?.[1]?.split(', ') ?? [];
+      expect(named.length).toBeGreaterThan(0);
+      for (const family of named) expect(covering).toContain(family);
+      // Latin-only text names no such list.
+      const latin = await call(client, 'title.add', {
+        timeline_id,
+        track_id: 't1',
+        text: 'Hi',
+        style: { font: 'Noto' },
+        preview: 'none',
+      });
+      expect(String(latin.structured.hint)).not.toMatch(/every character/);
+    },
+  );
+
   it.skipIf(!fonts.length)('refuses a font that is not installed and names real ones', async () => {
     const client = await connect(env.runtime);
     const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {

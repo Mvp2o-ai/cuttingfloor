@@ -444,6 +444,61 @@ describe('HTTP face', () => {
     await client.close();
   });
 
+  it('says whether an incomplete upload was never sent or is arriving now', async () => {
+    const base = await listen(parseApiKeys(`dana:${KEY}`));
+    (runtime.config as { publicUrl: string }).publicUrl = base;
+    const client = new Client({ name: 't', version: '0' });
+    await client.connect(
+      new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
+        requestInit: { headers: { authorization: `Bearer ${KEY}` } },
+      }),
+    );
+    const tool = async (name: string, args: Record<string, unknown>) =>
+      (await client.callTool({ name, arguments: args })) as {
+        isError?: boolean;
+        structuredContent: Record<string, unknown>;
+      };
+    const up = (await tool('media.upload', { name: 'walk.mov' })).structuredContent as {
+      upload_id: string;
+      url: string;
+    };
+    const early = await tool('media.import', { source: { upload_id: up.upload_id } });
+    expect(early.isError).toBe(true);
+    expect(early.structuredContent).toMatchObject({ code: 'media_not_ready' });
+    expect(String(early.structuredContent.hint)).toMatch(/^Nothing has been sent to its url yet/);
+
+    // A send that has begun and not finished: some bytes in, the rest still to come.
+    const sending = request(up.url, { method: 'PUT', headers: { 'content-length': '400' } });
+    const answered = new Promise<number>((resolve, reject) => {
+      sending.on('response', (r) => {
+        r.resume();
+        resolve(r.statusCode ?? 0);
+      });
+      sending.on('error', reject);
+    });
+    sending.write(Buffer.alloc(100, 7));
+    const listed = async () =>
+      (
+        (await tool('media.list', {})).structuredContent as {
+          uploads: Array<{ upload_id: string; arriving_at?: string }>;
+        }
+      ).uploads.find((u) => u.upload_id === up.upload_id);
+    await vi.waitFor(async () => expect((await listed())?.arriving_at).toBeTruthy());
+    const during = await tool('media.import', { source: { upload_id: up.upload_id } });
+    expect(during.isError).toBe(true);
+    expect(during.structuredContent).toMatchObject({ code: 'media_not_ready' });
+    expect(String(during.structuredContent.hint)).toMatch(/^Bytes last came in \d+ s ago/);
+
+    sending.end(Buffer.alloc(300, 7));
+    expect(await answered).toBe(200);
+    const after = await listed();
+    expect(after).toMatchObject({ upload_id: up.upload_id });
+    expect(after).not.toHaveProperty('arriving_at');
+    const imported = await tool('media.import', { source: { upload_id: up.upload_id } });
+    expect(imported.isError).toBeFalsy();
+    await client.close();
+  });
+
   it('imports a data: URI, an attached file, and shows the upload page in a browser', async () => {
     const base = await listen(parseApiKeys(`alice:${KEY}`));
     (runtime.config as { publicUrl: string }).publicUrl = base;

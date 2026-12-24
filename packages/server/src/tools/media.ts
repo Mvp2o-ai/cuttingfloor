@@ -63,6 +63,7 @@ import {
   TIMELINE_ANALYSES,
   TIMELINE_PICTURE_ANALYSES,
   TIMELINE_SOUND_ANALYSES,
+  uploadFallback,
   withJob,
 } from '@cuttingfloor/schema';
 import * as z from 'zod/v4';
@@ -644,7 +645,7 @@ export function registerMediaTools(server: ToolHost, deps: ServerDeps): void {
       title: 'Import media',
       description: [
         "Ingest the user's own video, audio, image or font into an editable media_id: probe, fingerprint, conform if needed (VFR, rotation, HDR → BT.709), 540p proxy and integrated loudness. A reference image to recreate needs no import: rebuild it with create.motion or create.still.",
-        `A file on the user's phone or computer must be staged first (media.upload${rt.config.uploadPage ? `, or their upload page, ${rt.config.uploadPage}` : ''}).`,
+        `A file on the user's device or in your own workspace must be staged first (media.upload${rt.config.uploadPage ? `, or their upload page, ${rt.config.uploadPage}` : ''}).`,
         `Sources: ${rt.config.mediaRoots.length ? `a path under ${rt.config.mediaRoots.join(', ')}, ` : ''}an http(s) URL to the file itself (public Dropbox and Google Drive share links work as they are; a video site's page such as YouTube, or a private share, does not; fetched once, at the start), the upload_id of a staged file, a small file as a data: URI (up to ${MEDIA_LIMITS.inlineBytes / 1024 ** 2} MB, with its sha256), the job_id of a completed export.video, a still (one frame of a video or an edit, as a PNG), or a file the chat attaches, as file.`,
         `Long-running: returns a task, or {job_id, media_id}. The media_id is editable once the job reports processing, so start every import, then edit. The same file returns the same media_id; the copy stays here ${span(KEEP_MS.media)} after last use.`,
       ].join(' '),
@@ -680,12 +681,12 @@ export function registerMediaTools(server: ToolHost, deps: ServerDeps): void {
       // sees) is refused now rather than by the import job.
       const scheme = 'url' in given ? new URL(given.url).protocol : 'https:';
       if (scheme !== 'http:' && scheme !== 'https:') {
-        const page = rt.config.uploadPage ? `, or their upload page, ${rt.config.uploadPage}` : '';
+        const fallback = uploadFallback(rt.config.uploadPage);
         throw new CfError(
           'bad_request',
           `Only http and https URLs can be imported (got ${scheme})`,
           {
-            hint: `The server downloads the URL itself, so it must be an http(s) link that opens without signing in. A file only you or the user can open (on their phone or computer, or a path in your own workspace) must be staged first (media.upload${page})`,
+            hint: `The server downloads the URL itself, so it must be an http(s) link that opens without signing in. A file only you or the user can open (on their phone or computer, or a path in your own workspace) must be staged first: media.upload's url takes an HTTP PUT of its bytes from code that can read it, or the user sends it there. ${fallback}`.trim(),
           },
         );
       }
@@ -926,10 +927,10 @@ export function registerMediaTools(server: ToolHost, deps: ServerDeps): void {
     {
       title: 'Upload media',
       description: [
-        `A private link where the user sends one file from their phone or computer: returns a url and an upload_id to import it with. A chat app that displays this server's views shows the result to the user as an upload box: they pick a video, photo or other file there and it is sent without leaving the chat, and the box says in the chat when it is in. Opened in a browser, the url is a page where the user picks a file and sends it; it is for this one upload and works for ${span(KEEP_MS.upload)}. For a file on the user's device that you can't reach, such as a path on their computer. The url also takes the file straight from code that holds it, as an HTTP PUT of its bytes: a file you downloaded or made in your own code execution, too big for a data: URI.`,
+        `A private link that stages one file on this server, which can't read the user's device or your own workspace: returns a url and an upload_id to import it with. A file you can read yourself (in a shell or code execution: on the user's computer, downloaded or made there) goes up as one HTTP PUT of its bytes to the url, whole and unchanged, up to max_bytes; the user does nothing. A send cut off part way resumes: the url says how many bytes it holds. For a file only the user can reach (their phone, another computer), a chat app that displays this server's views shows the result to the user as an upload box: they pick or drop a video, photo or other file there and it is sent without leaving the chat, and the box says in the chat when it is in. Opened in a browser, the url is a page where the user picks a file and sends it; it is for this one upload and works for ${span(KEEP_MS.upload)}. While a file is arriving, import says how much is in and when bytes last came.`,
         ...(rt.config.uploadPage
           ? [
-              `Files the user drops on their upload page, ${rt.config.uploadPage}, are staged too: many at once, after signing in to the same account.`,
+              `Files the user drops on their upload page, ${rt.config.uploadPage}, are staged too: many at once, after signing in to the same account, and an upload that stopped (theirs or yours) carries on there from where it got to.`,
             ]
           : []),
         `A .zip is unpacked once it is in: each file in it (up to ${ZIP_FILES}) is staged as an upload of its own, listed with the user's sent files, and the .zip's own upload_id then stands for no file.`,
@@ -958,7 +959,7 @@ export function registerMediaTools(server: ToolHost, deps: ServerDeps): void {
         ...upload,
         ...(args.record ? { record: true } : {}),
         native_view: nativeView('upload'),
-        how: `Where the chat app displays views, the user sees an upload box with this result to pick the file and send it. Opened in a browser, ${upload.url} is a page that does the same. This upload id can be used to import this asset to the cutting floor, where all editing occurs.`,
+        how: `A file you can read: PUT its bytes to the url. Otherwise the user sends it: where the chat app displays views, they see an upload box with this result; opened in a browser, ${upload.url} is a page that does the same. Once it is in, this upload_id imports it to the cutting floor, where all editing occurs.`,
       });
     }),
   );

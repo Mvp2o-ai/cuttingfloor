@@ -23,9 +23,9 @@ import {
   type SourceSize,
 } from './composite.ts';
 import { effectFilters, keysOutColour } from './effects.ts';
-import { faceKey, loadFace, type Measure } from './fontmetrics.ts';
+import { faceKey, loadFace, type Measure, withFallback } from './fontmetrics.ts';
 import { sourceKey } from './sourcepass.ts';
-import { type AssOptions, buildAss, type TextFace } from './text.ts';
+import { type AssOptions, buildAss, type TextFace, unspaced } from './text.ts';
 import {
   applyEffects,
   clipPlan,
@@ -652,27 +652,36 @@ const textFaceKey = (f: TextFace) =>
     : faceKey({ family: f.font, bold: f.bold, italic: f.italic });
 
 /**
- * Loads the character widths of every face that text with max_lines is set in (the timeline's
- * and its nested timelines'), so the compiler can break its lines; undefined when none has.
+ * Loads the character widths of every face that text breaking its own lines is set in (max_lines,
+ * or words in a script written without spaces; the timeline's and its nested timelines'), with
+ * the fallback fonts its characters render in, so the compiler can break its lines; undefined
+ * when none has. A face only unspaced text needs that can't be read leaves that text to libass.
  */
 async function textMeasures(
   doc: TimelineDoc,
   sources: Map<string, MltSource>,
 ): Promise<AssOptions['measure']> {
-  const faces = new Map<string, TextFace>();
+  const faces = new Map<string, TextFace & { text: string; required: boolean }>();
   const docs = [doc, ...Object.values(doc.nested ?? {})];
   for (const d of docs)
     for (const t of d.tracks)
       for (const c of t.clips) {
         if (c.type !== 'title' && c.type !== 'caption') continue;
         const style = { ...TEXT_DEFAULTS[c.type], ...c.style };
-        if (!style.max_lines) continue;
+        const text = `${c.text}${c.type === 'caption' ? (c.words ?? []).map((w) => w.text).join('') : ''}`;
+        const required = Boolean(style.max_lines);
+        if (!required && !unspaced(text)) continue;
         const mediaId = style.font_media_id;
         const family = mediaId ? sources.get(mediaId)?.family : undefined;
         const font = (family ?? style.font ?? 'Inter').replace(/,/g, ' ');
         const add = (bold: boolean, italic: boolean) => {
           const face = { font, bold, italic, ...(family ? { mediaId } : {}) };
-          faces.set(textFaceKey(face), face);
+          const had = faces.get(textFaceKey(face));
+          faces.set(textFaceKey(face), {
+            ...face,
+            text: `${had?.text ?? ''}${text}`,
+            required: required || Boolean(had?.required),
+          });
         };
         add(Boolean(style.bold), Boolean(style.italic));
         for (const sp of c.spans ?? [])
@@ -682,9 +691,11 @@ async function textMeasures(
   const loaded = new Map<string, Measure>();
   for (const [key, f] of faces) {
     const file = f.mediaId ? sources.get(f.mediaId)?.path : undefined;
+    const face = { family: f.font, bold: f.bold, italic: f.italic, file };
     try {
-      loaded.set(key, await loadFace({ family: f.font, bold: f.bold, italic: f.italic, file }));
+      loaded.set(key, await withFallback(face, await loadFace(face), f.text));
     } catch (e) {
+      if (!f.required) continue;
       throw new CfError(
         'render_failed',
         `Could not read the widths of font ${f.font} to break lines by`,

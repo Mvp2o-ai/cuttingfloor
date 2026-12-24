@@ -475,6 +475,63 @@ describe('MLT compiler', () => {
     expect(xml).toContain('<property name="level">12=-100;');
   });
 
+  it("has ICU's word breaks for scripts written without spaces (a full-ICU Node)", () => {
+    const words = new Intl.Segmenter(undefined, { granularity: 'word' });
+    expect([...words.segment('ถนนโค้ง')].length).toBeGreaterThan(1);
+    expect([...words.segment('今日は友達と')].length).toBeGreaterThan(1);
+  });
+
+  it('breaks lines of a script written without spaces between its words, never before ๆ', () => {
+    const text = 'วันนี้เราจะไปเที่ยวน้ำตกกันที่เชียงใหม่ จริง ๆ';
+    const titled = runEdits(
+      newTimeline('t', seq, { video: 1, audio: 0 }),
+      'tl_z',
+      [
+        {
+          tool: 'title.add',
+          args: {
+            track_id: 't1',
+            text,
+            duration_seconds: 2,
+            style: { max_width: 0.3, shadow: null },
+            spans: [{ first_word: 0, last_word: 0, color: '#FFE000' }],
+          },
+        },
+      ],
+      () => media,
+      { tool: 'x', args: null },
+    ).doc;
+    const ass = (measure?: (text: string) => number) => {
+      const files = new Map<string, string>();
+      compileMlt(titled, {
+        width: 640,
+        height: 360,
+        sources: new Map(),
+        files,
+        ...(measure ? { measure: () => measure } : {}),
+      });
+      const script = [...files].find(([name]) => name.endsWith('_text.ass'))?.[1] ?? '';
+      return script.split('\n').filter((l) => l.startsWith('Dialogue:'));
+    };
+    // Every letter half an em: a 192 px line holds about 17 letters at the title's size.
+    const events = ass((s) => [...s].length * 0.5);
+    expect(events).toHaveLength(1);
+    const shown = (events[0] ?? '').replace(/^(?:[^,]*,){9}/, '').replace(/\{[^}]*\}/g, '');
+    const lines = shown.split('\\N');
+    expect(lines.length).toBeGreaterThan(2);
+    // The words come back as written, broken between words: no space added, every letter kept.
+    expect(lines.join(' ').replace(/ /g, '')).toBe(text.replace(/ /g, ''));
+    expect(lines.every((l) => l.length && !l.startsWith('ๆ') && !l.startsWith(' '))).toBe(true);
+    expect(shown).toContain('จริง ๆ');
+    // The span on word 0 colours the whole first written word, all its pieces.
+    expect(events[0]).toContain('{\\1c&H00E0FF&}วัน');
+    expect(events[0]).toMatch(/\{\\1c&H00E0FF&\}กัน/);
+    // Without widths to measure by, libass gets the text as it was, unbroken.
+    const unmeasured = ass();
+    expect(unmeasured[0]).not.toContain('\\N');
+    expect(unmeasured[0]).not.toContain('\\q2');
+  });
+
   it('styles spans of words and shows max_lines a screenful at a time', () => {
     const titled = runEdits(
       newTimeline('t', seq, { video: 1, audio: 0 }),

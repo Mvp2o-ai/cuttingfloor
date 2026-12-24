@@ -6,6 +6,7 @@ import {
   betweenPicture,
   betweenStart,
   clipPasses,
+  fontsCovering,
   type ImageFormat,
   installedFonts,
   lengthFrames,
@@ -424,11 +425,24 @@ export function fontsIn(value: unknown, out: string[] = []): string[] {
   return out;
 }
 
+/** Every string value under a `text` key, anywhere in an args tree (what titles and captions show). */
+export function textsIn(value: unknown, out: string[] = []): string[] {
+  if (Array.isArray(value)) for (const v of value) textsIn(v, out);
+  else if (value && typeof value === 'object') {
+    for (const [k, v] of Object.entries(value)) {
+      if (k === 'text' && typeof v === 'string') out.push(v);
+      else textsIn(v, out);
+    }
+  }
+  return out;
+}
+
 /**
  * Refuses a font family the image doesn't have, which would otherwise render in the default
- * font without a word. Skipped where fontconfig can't list fonts.
+ * font without a word. Skipped where fontconfig can't list fonts. `text` is what the edit shows:
+ * the families that have all its characters are named first.
  */
-export async function assertFonts(names: string[]): Promise<void> {
+export async function assertFonts(names: string[], text = ''): Promise<void> {
   if (!names.length) return;
   const installed = await installedFonts();
   if (!installed.length) return;
@@ -440,12 +454,18 @@ export async function assertFonts(names: string[]): Promise<void> {
     .split(/[\s_-]+/)
     .filter((w) => w.length > 2);
   const near = installed.filter((f) => words.some((w) => f.toLowerCase().includes(w)));
-  const shown = (near.length ? near : installed).slice(0, 12);
+  const covering = await fontsCovering(text);
+  // Close matches that cover the text lead; then the rest that cover it.
+  const fit = [
+    ...covering.filter((f) => near.includes(f)),
+    ...covering.filter((f) => !near.includes(f)),
+  ].slice(0, 12);
+  const shown = (near.length ? near : installed).filter((f) => !fit.includes(f)).slice(0, 12);
   throw new CfError(
     'bad_request',
     `Font "${missing}" is not installed, so the text would fall back to the default font`,
     {
-      hint: `${near.length ? 'Close matches' : 'Installed fonts include'}: ${shown.join(', ')} (video://catalog/fonts lists them all). For another font, media.import its .ttf or .otf and set font_media_id`,
+      hint: `${fit.length ? `Installed fonts with every character of the text: ${fit.join(', ')}. ` : ''}${near.length ? 'Close matches' : 'Installed fonts include'}: ${shown.join(', ')} (video://catalog/fonts lists them all). For another font, media.import its .ttf or .otf and set font_media_id`,
     },
   );
 }

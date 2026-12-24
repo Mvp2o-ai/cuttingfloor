@@ -120,3 +120,13 @@ export function mediaNotReady(
     },
   );
 }
+
+/**
+ * The one sentence every refusal of a file coming in ends with, where the server has an upload
+ * page: the way in that works when another keeps failing.
+ */
+export function uploadFallback(page: string | undefined): string {
+  return page
+    ? `If sending a file keeps failing, the user can drop it on ${page}, signed in to this account: many files at once, and an upload that stopped carries on there from where it got to.`
+    : '';
+}
