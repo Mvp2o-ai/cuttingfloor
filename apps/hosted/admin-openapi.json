@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "cuttingfloor admin API",
-    "version": "1.13.0",
+    "version": "1.14.0",
     "license": {
       "name": "AGPL-3.0-only",
       "identifier": "AGPL-3.0-only"
@@ -920,7 +920,7 @@
                 "type": "null"
               }
             ],
-            "description": "Packs bought, newest first, from Stripe. Only get_account reads them: null in list pages, and when Stripe did not answer"
+            "description": "Packs bought, newest first, through Stripe and Paddle. Only get_account reads them: null in list pages, and when Stripe did not answer"
           },
           "apps": {
             "type": "array",
@@ -1097,6 +1097,11 @@
             "type": "string"
           },
           "payment_intent": {
+            "description": "The Stripe payment (a purchase or refund)",
+            "type": "string"
+          },
+          "paddle_transaction": {
+            "description": "The Paddle transaction (a purchase or refund)",
             "type": "string"
           },
           "reason": {

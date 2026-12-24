@@ -30,6 +30,8 @@ export type AccountProps = {
   progress: { first_call_at?: string; first_edit_at?: string; first_export_at?: string };
   /** Credits just bought, from checkout's return address. */
   bought?: string;
+  /** Whether packs can also be paid through Paddle: PayPal, UPI and local methods. */
+  paddle?: boolean;
   files?: Files;
   keys?: ScriptKey[];
   /** Only for an admin (the server's rights table): keys for the admin API. */
@@ -100,7 +102,7 @@ export function AccountView(p: AccountProps & { nav: ReactNode }) {
         </Card>
       ) : null}
 
-      {a?.top_up ? <Buy account={a} /> : null}
+      {a?.top_up ? <Buy account={a} paddle={Boolean(p.paddle)} /> : null}
 
       {p.files && !p.refused ? (
         <Card
@@ -346,7 +348,7 @@ function Balance({ account: a }: { account: Account }) {
   );
 }
 
-function Buy({ account: a }: { account: Account }) {
+function Buy({ account: a, paddle }: { account: Account; paddle: boolean }) {
   const top = a.top_up;
   if (!top) return null;
   const saved = top.card_saved;
@@ -381,6 +383,17 @@ function Buy({ account: a }: { account: Account }) {
               <button type="submit" className="buy acct-pack-buy" data-track={`Buy: ${p.credits}`}>
                 {saved ? `Buy now · $${p.price}` : `Buy ${p.credits} credits`}
               </button>
+              {paddle ? (
+                <button
+                  type="submit"
+                  formAction="/api/paddle"
+                  className="buy quiet acct-pack-more"
+                  data-track={`Buy more ways: ${p.credits}`}
+                  title="PayPal, UPI and local payment methods"
+                >
+                  More ways to pay
+                </button>
+              ) : null}
             </form>
           );
         })}
@@ -390,7 +403,9 @@ function Buy({ account: a }: { account: Account }) {
           <Lock />{' '}
           {saved
             ? 'Charged at once to the card you saved with Stripe.'
-            : 'Secure checkout by Stripe. We never see your card number.'}
+            : paddle
+              ? 'Secure checkout by Stripe, or Paddle for PayPal, UPI and local methods. We never see your card number.'
+              : 'Secure checkout by Stripe. We never see your card number.'}
         </li>
         <li>
           <Check /> Unused credits from a pack bought in the last 14 days are refundable.{' '}

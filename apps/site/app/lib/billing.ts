@@ -83,24 +83,32 @@ export async function accountStatus(
 }
 
 /**
- * Credits a payment that just went through (a one-click buy's payment intent, or the checkout
- * session it returned from), so the page shows it at once instead of when Stripe's event
- * arrives. Either way the server credits a payment once; a failure here only waits for the event.
+ * Credits a payment that just went through (a one-click buy's payment intent, the checkout
+ * session it returned from, or a Paddle transaction), so the page shows it at once instead of
+ * when the payment's event arrives. Either way the server credits a payment once; a failure here
+ * only waits for the event (Stripe's or Paddle's webhook). Answers the credits it added now (0
+ * when they were already in, or on any failure).
  */
 export async function creditPayment(
   userId: string,
-  payment: { payment_intent: string } | { checkout_session: string },
-): Promise<void> {
+  payment:
+    | { payment_intent: string }
+    | { checkout_session: string }
+    | { paddle_transaction: string },
+): Promise<number> {
   const key = process.env.CUTTINGFLOOR_ACCOUNT_KEY;
   const server = process.env.CUTTINGFLOOR_SERVER_URL ?? 'https://api.cuttingfloor.ai';
-  if (!key) return;
-  await fetch(`${server}/account/payments`, {
+  if (!key) return 0;
+  const res = await fetch(`${server}/account/payments`, {
     method: 'POST',
     headers: { authorization: `Bearer ${key}`, 'content-type': 'application/json' },
     body: JSON.stringify({ user: userId, ...payment }),
     cache: 'no-store',
     signal: AbortSignal.timeout(10_000),
   }).catch(() => undefined);
+  if (!res?.ok) return 0;
+  const body = (await res.json().catch(() => ({}))) as { credited?: number };
+  return typeof body.credited === 'number' ? body.credited : 0;
 }
 
 /** Sets automatic top-up (a pack's id, or null for off) through the MCP server. */

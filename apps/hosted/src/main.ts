@@ -17,6 +17,7 @@ import { ScriptKeys } from './keys.ts';
 import { FileLedger, type Ledger, MongoLedger } from './ledger.ts';
 import { Lifecycle } from './lifecycle.ts';
 import { discoverAuthorizationServer, JwtTokenVerifier } from './oauth.ts';
+import { paddleFromEnv } from './paddle-credits.ts';
 import { ProviderKeys } from './provider-keys.ts';
 import { Rights } from './rights.ts';
 import { Sequence, WorkosSubscribers } from './sequence.ts';
@@ -162,6 +163,8 @@ const sequenceOn = !unset.length && Boolean(publicUrl);
 /** The apps each account's requests came from, for the admin API. */
 const apps = new AppsSeen(runtime.ws);
 const mailer = accountMailer(process.env, standby);
+/** Paddle Billing, the second checkout (PADDLE_API_KEY, PADDLE_NOTIFICATION_SECRET, PADDLE_ENV). */
+const paddle = paddleFromEnv(process.env);
 const lifecycle =
   access && workosKey && stripeKey
     ? new Lifecycle({
@@ -190,6 +193,7 @@ const lifecycle =
         ...(process.env.CUTTINGFLOOR_ACCOUNT_KEY
           ? { accountKey: process.env.CUTTINGFLOOR_ACCOUNT_KEY }
           : {}),
+        ...(paddle ? { paddle } : {}),
         ...(partners.size ? { partners } : {}),
         ...(providerKeys ? { providerKeys } : {}),
       })
@@ -271,6 +275,8 @@ if (lifecycle) {
     ['STRIPE_WEBHOOK_SECRET', process.env.STRIPE_WEBHOOK_SECRET],
     ['CUTTINGFLOOR_ACCOUNT_KEY', process.env.CUTTINGFLOOR_ACCOUNT_KEY],
     ['CUTTINGFLOOR_KEY_SECRET', process.env.CUTTINGFLOOR_KEY_SECRET],
+    ['PADDLE_API_KEY', paddle],
+    ['PADDLE_NOTIFICATION_SECRET', paddle?.notificationSecret],
   ] as const)
     if (!set) process.stderr.write(`lifecycle: ${name} unset; that part is off\n`);
 }
