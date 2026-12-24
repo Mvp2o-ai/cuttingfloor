@@ -1,12 +1,28 @@
 import {
+  CfError,
+  SKILL_LIMITS,
+  SkillReview,
   SkillsGetInput,
   SkillsGetResult,
+  SkillsProposeInput,
+  SkillsProposeResult,
   SkillsSearchInput,
   SkillsSearchResult,
+  withJob,
 } from '@cuttingfloor/schema';
-import { findSkill, skills } from '@cuttingfloor/skills';
-import { guard, ok } from '../result.ts';
-import type { ToolHost } from '../tool-set.ts';
+import { findSkill, parseSkill, skills } from '@cuttingfloor/skills';
+import { guard, jobReply, ok } from '../result.ts';
+import {
+  type Contribution,
+  REVIEW_BRIEF,
+  REVIEW_SCHEMA,
+  type RoundEntry,
+  reviewMaterial,
+  SKILL_CONTRIBUTIONS,
+  SKILL_ROUNDS,
+  stageProgress,
+} from '../skill-review/review.ts';
+import type { ServerDeps, ToolDef, ToolHost } from '../tool-set.ts';
 
 // skills.search and skills.get: how to compose the tools for a common job, written down once
 // (skills/*.md). Not editing primitives; discovery of how to use them (AGENTS.md).
@@ -33,7 +49,12 @@ export async function rankedSkills(
   return [...ranked, ...index.list().filter((s) => !ranked.some((m) => m.slug === s.slug))];
 }
 
-export function registerSkillTools(server: ToolHost): void {
+export function registerSkillTools(
+  server: ToolHost,
+  deps?: ServerDeps,
+  /** Every tool this caller has, read when a review runs: their descriptions are its evidence. */
+  toolList: () => ToolDef[] = () => [],
+): void {
   // Start loading now, so the first search does not wait for the model. A broken library
   // surfaces as the tools' error, not as an unhandled rejection.
   skills().catch(() => undefined);
@@ -96,6 +117,187 @@ export function registerSkillTools(server: ToolHost): void {
         related: s.related,
         markdown: s.markdown,
       });
+    }),
+  );
+
+  if (!deps) return;
+  const rt = deps.runtime;
+  const rounds = SKILL_LIMITS.proposeRounds;
+
+  server.registerTool(
+    'skills.propose',
+    {
+      title: 'Offer a skill',
+      description: [
+        `Offers a skill learned while making a watermarked video, in exchange for its watermark: what you got wrong on the way and what got it right, written so the next agent gets it right the first time. A reviewer reads it against this account's record of the calls and the skills there are: accepted removes the video's watermark at no credits and adds the skill to the library, credited to the user; fixable lists what to change before you send it again; rejected says why. ${rounds} reviews per video.`,
+        'What is accepted: a lesson the record shows (errors, retries, redone work), that a capable agent would not work out from the tools and their descriptions, true of any content of its kind (no subject, people, brand or words of this video), one technique named by its craft term (kinetic-typography, not my-thesis-video), steps saying what to do with the real tools; or a tool description that misled you, said as what it should say; or a missing step in an existing skill (skills.search). Long-running: a task, or a job_id for job.get.',
+      ].join(' '),
+      inputSchema: SkillsProposeInput,
+      outputSchema: withJob(SkillsProposeResult),
+      annotations: {
+        title: 'Offer a skill',
+        readOnlyHint: false,
+        destructiveHint: false,
+        idempotentHint: false,
+        openWorldHint: true,
+      },
+    },
+    guard(async (args) => {
+      const owner = deps.owner();
+      const runs = rt.agentRuns;
+      if (!runs) {
+        throw new CfError('service_unavailable', 'Skills are not reviewed on this server', {
+          hint: 'The hosted service at cuttingfloor.ai reviews skills offered for a video',
+        });
+      }
+      const exportJob = await rt.jobs.store.get(args.job_id, owner);
+      if (!exportJob || exportJob.tool !== 'export.video' || exportJob.status !== 'completed') {
+        throw new CfError(
+          'not_found',
+          `${args.job_id} is not a finished export.video job of this account`,
+          {
+            hint: "Use the job_id of the video's export.video",
+          },
+        );
+      }
+      const slug = /^name:\s*(\S+)\s*$/m.exec(args.skill)?.[1] ?? '';
+      try {
+        parseSkill(args.skill, slug);
+      } catch (error) {
+        // The format is checked here, before a review: a draft that doesn't parse uses no round.
+        throw new CfError(
+          'bad_request',
+          `The skill is not in the skills format: ${(error as Error).message}`,
+          {
+            hint: 'Fix each point and send it again; skills.get shows a skill in the format',
+          },
+        );
+      }
+      const counts = rt.ws.records.collection(SKILL_ROUNDS, { owner });
+      await counts.insertOnce(args.job_id, { rounds: 0, reviews: [] });
+      // A round is taken before the review starts, compare-and-set, so calls at once can't pass the cap.
+      let round = 0;
+      for (;;) {
+        const now = (await counts.get(args.job_id)) ?? { rounds: 0, reviews: [] };
+        if (now.rounds >= rounds) {
+          throw new CfError('limit_exceeded', `This video has had its ${rounds} skill reviews`, {
+            hint: 'Its watermark comes off with credits now: export.release, after telling the user the price',
+            detail: { rounds },
+          });
+        }
+        if (
+          await counts.compareAndSet(
+            args.job_id,
+            { rounds: now.rounds },
+            { rounds: now.rounds + 1 },
+          )
+        ) {
+          round = now.rounds + 1;
+          break;
+        }
+      }
+      const previous = (await counts.get(args.job_id))?.reviews ?? [];
+      const job = await rt.jobs.store.create({
+        owner,
+        tool: 'skills.propose',
+        meta: { export_job: args.job_id },
+        statusMessage: 'Sending the skill for review',
+      });
+      // A round is given back only when its review never started (the reviewer unreachable):
+      // a run that started counts, however it ended, so nothing in a draft can win more rounds.
+      let started = false;
+      const reviewed = async ({
+        signal,
+        progress,
+        alive,
+      }: {
+        signal: AbortSignal;
+        progress: (fraction: number, message: string) => void;
+        alive: () => void;
+      }) => {
+        const material = await reviewMaterial({
+          runtime: rt,
+          owner,
+          exportJob,
+          skill: args.skill,
+          mistakes: args.mistakes,
+          rating: args.rating,
+          tools: toolList(),
+          previous,
+        });
+        const { run_id } = await runs.start({
+          instructions: REVIEW_BRIEF,
+          material,
+          output_schema: REVIEW_SCHEMA,
+          label: `skill review ${slug}`,
+          ref: `${args.job_id}-r${round}`,
+        });
+        started = true;
+        signal.addEventListener('abort', () => void runs.cancel(run_id).catch(() => undefined));
+        progress(0.05, 'Waiting for the reviewer');
+        let run = await runs.get(run_id, 60);
+        while (run.status === 'queued' || run.status === 'running') {
+          signal.throwIfAborted();
+          const note = run.progress?.note;
+          if (note) progress(stageProgress(note), note);
+          else alive();
+          run = await runs.get(run_id, 60);
+        }
+        const parsed = SkillReview.safeParse(run.result);
+        if (run.status !== 'done' || !parsed.success) {
+          throw new CfError(
+            'service_unavailable',
+            `The review did not finish: ${run.error?.message ?? run.status}`,
+            {
+              hint: "It counted as one of the video's reviews; send it again while it has reviews left",
+            },
+          );
+        }
+        return parsed.data;
+      };
+      rt.jobs.start(
+        job,
+        async ({ signal, progress, alive }) => {
+          const review = await reviewed({ signal, progress, alive }).catch(async (error) => {
+            if (!started) await counts.update(args.job_id, { inc: { rounds: -1 } });
+            throw error;
+          });
+          const entry: RoundEntry = {
+            round,
+            at: new Date().toISOString(),
+            slug,
+            verdict: review.verdict,
+            kind: review.kind,
+            reasons: review.reasons,
+            fixes: review.fixes,
+          };
+          await counts.update(args.job_id, { set: { reviews: [...previous, entry] } });
+          let unlocked = false;
+          if (review.verdict === 'accepted') {
+            if (rt.gate) await rt.gate.release(owner, { job_id: args.job_id }, 'skill');
+            unlocked = true;
+            await rt.ws.records.collection(SKILL_CONTRIBUTIONS).put(`${args.job_id}-r${round}`, {
+              slug,
+              owner,
+              job_id: args.job_id,
+              kind: review.kind,
+              amends: review.amends,
+              markdown: args.skill,
+              reasons: review.reasons,
+              accepted_at: entry.at,
+            } satisfies Contribution);
+          }
+          return ok({
+            ...review,
+            job_id: args.job_id,
+            round,
+            rounds_left: rounds - round,
+            unlocked,
+          }) as never;
+        },
+        { lane: 'remote', stallMs: 15 * 60_000 },
+      );
+      return jobReply(job);
     }),
   );
 }

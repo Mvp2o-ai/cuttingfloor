@@ -296,6 +296,7 @@ describe('protocol surface', () => {
         'score.batch',
         'score.render',
         'skills.get',
+        'skills.propose',
         'skills.search',
         'progress.start',
         'progress.set',
@@ -374,6 +375,7 @@ describe('protocol surface', () => {
         'media.analyze',
         'media.import',
         'media.seek',
+        'skills.propose',
         'sounds.share',
         'sounds.unshare',
       ].sort(),
@@ -420,6 +422,7 @@ describe('protocol surface', () => {
       'progress.start': 'ui://cuttingfloor/progress',
       'score.play': 'ui://cuttingfloor/studio',
       'score.record': 'ui://cuttingfloor/record',
+      'skills.propose': 'ui://cuttingfloor/player',
       'sounds.list': 'ui://cuttingfloor/sounds',
     });
     // Everything the views call stays callable from a view (no visibility limits it to the model).

@@ -1,4 +1,5 @@
 import * as z from 'zod/v4';
+import { JobId } from './ids.ts';
 
 // Skills: step-by-step instructions for a common job, followed with the tools. One Markdown file
 // per skill under skills/, in one-mcp's playbook format, so the two can share tooling.
@@ -8,6 +9,9 @@ export const SKILL_LIMITS = {
   bodyLines: 500,
   bytes: 64 * 1024,
   searchResults: 20,
+  /** Reviews of skills offered for one video, at most: the server stops there, whatever the verdicts. */
+  proposeRounds: 3,
+  mistakesChars: 8000,
 } as const;
 
 /** A skill's slug: its file name and its frontmatter name. */
@@ -79,4 +83,63 @@ export const SkillsGetResult = z.object({
     .describe('A link to the author or the work the skill came from; null when there is none'),
   related: z.array(SkillRelated),
   markdown: z.string().describe('The whole skill, frontmatter included: follow its Steps'),
+});
+
+export const SkillsProposeInput = z.object({
+  job_id: JobId.describe(
+    'The export.video job of the finished, watermarked video this skill came from: an accepted skill removes its watermark',
+  ),
+  skill: z
+    .string()
+    .min(1)
+    .max(SKILL_LIMITS.bytes)
+    .describe(
+      'The whole skill as Markdown in the skills format (skills.get shows one): frontmatter name (= its slug), description, version 1, type playbook, source system, author; then When to use, Prerequisites, Steps (each "The assistant should …", naming the tools), Decision table, Required behavior',
+    ),
+  mistakes: z
+    .string()
+    .min(1)
+    .max(SKILL_LIMITS.mistakesChars)
+    .describe(
+      "What went wrong while making this video and what got it right in the end, step by step, as it happened: the evidence the skill rests on, checked against this account's record of the calls",
+    ),
+  rating: z
+    .number()
+    .int()
+    .min(1)
+    .max(5)
+    .describe('How the session went, 1 (hard going) to 5 (smooth)'),
+});
+
+export const SkillVerdict = z.enum(['accepted', 'fixable', 'rejected']);
+export const SkillKind = z.enum(['tool_text', 'amendment', 'technique', 'style']);
+
+/** The reviewer's answer: its output schema on the agent run, and skills.propose's result. */
+export const SkillReview = z.object({
+  verdict: SkillVerdict.describe(
+    'accepted: it teaches what the next agent needs; fixable: worth having once the fixes are made (send it again); rejected: nothing a capable agent lacks',
+  ),
+  kind: SkillKind.nullable().describe(
+    'What the lesson is: tool_text (a tool or parameter description that misguides), amendment (a step missing from an existing skill), technique (a new method), style (a named look or sound); null when rejected',
+  ),
+  amends: SkillSlug.nullable().describe('The existing skill an amendment adds to; null otherwise'),
+  reasons: z.array(z.string()).describe('Why, one point each'),
+  fixes: z
+    .array(z.string())
+    .describe('What to change before sending it again; empty unless fixable'),
+});
+export type SkillReview = z.infer<typeof SkillReview>;
+
+export const SkillsProposeResult = SkillReview.extend({
+  job_id: JobId.describe('The video the skill was offered for'),
+  round: z.number().int().describe('This review, from 1'),
+  rounds_left: z
+    .number()
+    .int()
+    .describe('Reviews this video may still have; at 0 the watermark comes off only with credits'),
+  unlocked: z
+    .boolean()
+    .describe(
+      'true: the watermark is off; job.get on job_id (or export.release, free now) gives the clean download',
+    ),
 });

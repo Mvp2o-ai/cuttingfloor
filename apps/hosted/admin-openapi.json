@@ -876,8 +876,8 @@
                 },
                 "via": {
                   "type": "string",
-                  "enum": ["tool", "rest", "page", "kazi"],
-                  "description": "tool: an agent; rest: an app over /v1; page: the release page; kazi: Kazi, paid in its credits"
+                  "enum": ["tool", "rest", "page", "kazi", "skill"],
+                  "description": "tool: an agent; rest: an app over /v1; page: the release page; kazi: Kazi, paid in its credits; skill: earned by a skill the reviewer accepted (skills.propose), no credits"
                 }
               },
               "required": ["id", "released_at", "credits", "via"]

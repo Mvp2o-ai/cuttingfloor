@@ -37,8 +37,11 @@ export interface Release {
  */
 export const KAZI_CREDITS = 'ai.apifunnel/credits';
 
-/** How a release was asked for; `kazi` is paid in Kazi's credits, never from this account's. */
-export type ReleaseVia = 'tool' | 'rest' | 'page' | 'kazi';
+/**
+ * How a release was asked for; `kazi` is paid in Kazi's credits, never from this account's;
+ * `skill` was earned by a skill a reviewer accepted (skills.propose) and spends nothing.
+ */
+export type ReleaseVia = 'tool' | 'rest' | 'page' | 'kazi' | 'skill';
 
 /**
  * One request from Kazi (contract v1.4): the person's spendable Kazi credits as its token states
@@ -323,7 +326,8 @@ export class DownloadGate {
     const record: Release = {
       id: gated.releaseId,
       released_at: new Date().toISOString(),
-      credits: gated.credits,
+      // One earned with a skill was not paid for.
+      credits: via === 'skill' ? 0 : gated.credits,
       minutes: gated.minutes,
       via,
     };
@@ -474,6 +478,7 @@ export class DownloadGate {
     file: { id: string; name: string };
   }> {
     const kazi = via === 'kazi';
+    const earned = via === 'skill';
     const file = await this.#file(owner, ref);
     const gated = await this.#gated(owner, file.id);
     const price = gated?.credits ?? 0;
@@ -492,14 +497,18 @@ export class DownloadGate {
     const known = await this.#released(owner, gated.releaseId);
     if (known) return free(known.released_at);
     if (kazi && pay?.left !== undefined && pay.left < price) throw kaziShort(price, pay.left);
-    const spent = kazi ? { balance: null } : await this.#spend(owner, gated);
+    const spent = kazi
+      ? { balance: null }
+      : earned
+        ? { balance: await this.#hooks.balance(owner) }
+        : await this.#spend(owner, gated);
     // The ledger spent once under its ref; Kazi charges what the result says, so only the
     // release that stood says a price.
     const record = await this.#record(owner, gated, via);
     if (kazi && record.stood && pay) charge(pay, price);
     return {
       job_id: jobId,
-      credits: kazi && !record.stood ? 0 : price,
+      credits: earned || (kazi && !record.stood) ? 0 : price,
       price,
       balance: spent.balance,
       released_at: record.released_at,

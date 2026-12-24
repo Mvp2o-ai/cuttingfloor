@@ -257,7 +257,7 @@ export function buildTools(deps: ServerDeps): ToolSet {
   registerRenderSoundTools(tools, withScores(deps));
   registerScoreRenderTools(tools, deps);
   registerInterchangeTools(tools, deps);
-  registerSkillTools(tools);
+  registerSkillTools(tools, deps, () => tools.list());
   registerProgressTools(tools, deps);
   // support.contact only on the hosted service: a server you run yourself has no team reading
   // its messages.

@@ -583,6 +583,12 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'never',
   },
   {
+    name: 'skills.propose',
+    title: 'Offer a skill',
+    readOnly: false,
+    longRunning: 'always',
+  },
+  {
     name: 'progress.start',
     title: 'Progress',
     readOnly: false,

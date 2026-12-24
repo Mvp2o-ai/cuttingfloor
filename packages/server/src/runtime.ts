@@ -44,6 +44,7 @@ import { attachment, outputMime } from './mime.ts';
 import { Outputs } from './outputs.ts';
 import { LEAD, leadWith } from './result.ts';
 import { LIVE_LIMITS, LIVE_LINKS } from './score-live.ts';
+import { type AgentRuns, SKILL_ROUNDS } from './skill-review/review.ts';
 import {
   MongoSoundLibrary,
   RemoteSoundLibrary,
@@ -409,6 +410,8 @@ export class Runtime {
   readonly modelsDir: string;
   /** Hosted: the download gate (the mark and clean-copy releases); none locally. */
   gate: DownloadGate | undefined;
+  /** Hosted: agents run for this server (skill reviews); none locally, so skills.propose can't review. */
+  agentRuns: AgentRuns | undefined;
   /** What sounds.list reads: the library in the record database, or the hosted one. */
   sounds: SoundLibrary;
   /** Sharing sounds into the community pack, where the library is this server's own. */
@@ -449,6 +452,7 @@ export class Runtime {
     });
     this.modelsDir = config.modelsDir ?? join(config.dataDir, 'models');
     this.gate = undefined;
+    this.agentRuns = undefined;
     const sounds = config.sounds ?? (config.records ? 'mongo' : HOSTED_SOUNDS);
     if (sounds === 'mongo') {
       const records = this.ws.records;
@@ -701,6 +705,8 @@ export class Runtime {
       // A release outlives its file (made again, it is a new export), kept like the downloads.
       await records.collection(RELEASES, { owner }).expire(FUNNEL_TTL_MS);
       await records.collection(KAZI_REVIEW_COPIES, { owner }).expire(FUNNEL_TTL_MS);
+      // A video's skill reviews outlive it, as its release does, so its rounds can't start over.
+      await records.collection(SKILL_ROUNDS, { owner }).expire(FUNNEL_TTL_MS);
     }
     await records.collection(LIVE_LINKS).expire(LIVE_LIMITS.linkMs);
     await this.#sweepCache();

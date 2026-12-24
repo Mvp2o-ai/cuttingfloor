@@ -1,3 +1,4 @@
+import type { AgentRun, AgentRunRequest, AgentRuns } from '@cuttingfloor/server';
 import * as z from 'zod/v4';
 
 // Kazi, cuttingfloor's sister product, over its partner API: the one-time link that takes someone
@@ -71,7 +72,39 @@ export class Kazi {
     return this.#call('POST', `/api/partner/videos/${encodeURIComponent(id)}/shares`, body);
   }
 
-  async #call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /**
+   * An agent run for this product (partner runs, contract v1): its own service account, a kit
+   * with only the `servers` named (none: it reads only the material), the answer held to
+   * `output_schema`. The same `ref` answers with the same run.
+   */
+  startRun(body: AgentRunRequest): Promise<{ run_id: string; status: string }> {
+    return this.#call('POST', '/api/partner/runs', body);
+  }
+
+  /** A run, once done or after waiting up to `waitSeconds` (≤120) for it. */
+  getRun(runId: string, waitSeconds: number): Promise<AgentRun> {
+    return this.#call(
+      'GET',
+      `/api/partner/runs/${encodeURIComponent(runId)}?wait=${waitSeconds}`,
+      undefined,
+      (waitSeconds + 15) * 1000,
+    );
+  }
+
+  async cancelRun(runId: string): Promise<void> {
+    await this.#call('POST', `/api/partner/runs/${encodeURIComponent(runId)}/cancel`, {});
+  }
+
+  /** As AgentRuns, for skills.propose's reviews. */
+  agentRuns(): AgentRuns {
+    return {
+      start: (request) => this.startRun(request),
+      get: (runId, wait) => this.getRun(runId, wait),
+      cancel: (runId) => this.cancelRun(runId),
+    };
+  }
+
+  async #call<T>(method: string, path: string, body?: unknown, timeoutMs = 10_000): Promise<T> {
     const res = await fetch(`${this.#url}${path}`, {
       method,
       headers: {
@@ -79,7 +112,7 @@ export class Kazi {
         ...(body ? { 'content-type': 'application/json' } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const out = (await res.json().catch(() => ({}))) as T & { error?: string };
     if (res.status === 400) throw new KaziRefused(out.error ?? 'bad request');

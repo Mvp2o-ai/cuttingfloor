@@ -282,9 +282,9 @@ export const AdminAccount = z.object({
         released_at: time,
         credits: z.number().describe('Credits spent removing the watermark'),
         via: z
-          .enum(['tool', 'rest', 'page', 'kazi'])
+          .enum(['tool', 'rest', 'page', 'kazi', 'skill'])
           .describe(
-            'tool: an agent; rest: an app over /v1; page: the release page; kazi: Kazi, paid in its credits',
+            'tool: an agent; rest: an app over /v1; page: the release page; kazi: Kazi, paid in its credits; skill: earned by a skill the reviewer accepted (skills.propose), no credits',
           ),
       }),
     )

@@ -72,6 +72,8 @@ const TOOL_VIEWS: Record<string, Record<string, unknown>> = {
   'score.record': RECORD_TOOL_META,
   'score.play': STUDIO_TOOL_META,
   'progress.start': PROGRESS_TOOL_META,
+  // The review of a skill offered for a video, then the video, its watermark off when accepted.
+  'skills.propose': PLAYER_TOOL_META,
 };
 
 /**
