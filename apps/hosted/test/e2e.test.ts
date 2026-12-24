@@ -1912,6 +1912,44 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       expect(seen[5]).toBeGreaterThan(95);
     }, 120_000);
 
+    it('plays a slowed clip its whole slowed length when its source has frames enough', async () => {
+      // A 25 fps source at half speed on a 10 fps timeline needs 20 fps: it plays as it is,
+      // through timeremap, not from a copy. Its 4 s last 8 s, and what follows starts at 8 s.
+      const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {
+        name: 'slowed',
+        sequence: { width: 320, height: 180, fps: { num: 10, den: 1 } },
+      });
+      const slowed = (
+        await ok<{ timeline_id: string }>(client, 'edit.batch', {
+          timeline_id,
+          preview: 'none',
+          ops: [
+            { tool: 'clip.add', args: { track_id: 't1', media_id: ramp, av: 'video' } },
+            { tool: 'clip.set_speed', args: { clip_id: { $ref: 'ops[0].clip_id' }, rate: 0.5 } },
+            { tool: 'clip.add', args: { track_id: 't1', media_id: beep, av: 'video' } },
+          ],
+        })
+      ).timeline_id;
+      const res = await call(client, 'render.frames', {
+        timeline_id: slowed,
+        at_seconds: [1, 6, 7.5, 8.5],
+        layout: 'single',
+        format: 'png',
+        long_edge: 320,
+      });
+      if (res.isError) throw new Error(JSON.stringify(res.structured));
+      const images = res.content
+        .filter((c) => c.type === 'image')
+        .map((c) => Buffer.from(c.data as string, 'base64'));
+      const lumas = await Promise.all(images.map((img) => regionStats(img, '64:64:128:58')));
+      const seen = lumas.map((l) => Math.round((l.y - 16) / 2));
+      // Source seconds 0.5, 3 and 3.75 (frames 12, 75, 93), then the black clip after it.
+      expect(Math.abs((seen[0] as number) - 12)).toBeLessThanOrEqual(1);
+      expect(Math.abs((seen[1] as number) - 75)).toBeLessThanOrEqual(1);
+      expect(Math.abs((seen[2] as number) - 93)).toBeLessThanOrEqual(1);
+      expect(seen[3]).toBe(0);
+    }, 120_000);
+
     it('holds a frame at rate 0 for the rest of the clip', async () => {
       const frozen = await withClip([
         { tool: 'clip.unlink', args: { clip_id: 'c4' } },

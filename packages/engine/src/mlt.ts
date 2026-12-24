@@ -477,7 +477,10 @@ function retimedChain(
   const map = (steady ? kept.slice(0, 1) : kept).map(([i, v]) => `${i}=${v}`).join(';');
   const only = c.kind === 'video' ? 'audio_index' : 'video_index';
   const pitch = c.kind === 'audio' && c.speed?.preserve_pitch !== false ? 1 : 0;
-  return `<chain id="${id}" out="${n + span.head + span.tail - 1}">${prop('mlt_service', 'avformat')}${prop('resource', path)}${prop(only, -1)}${prop('seekable', 1)}<link>${prop('mlt_service', 'timeremap')}${prop('time_map', map)}${prop('image_mode', c.speed?.interpolate === 'blend' && media.stretch === undefined ? 'blend' : 'nearest')}${prop('pitch', pitch)}</link></chain>`;
+  // The chain's length is the clip's, not its source's: without it MLT cuts the chain to the
+  // source's own length, so a slowed clip ended early and everything after it played early.
+  const length = n + span.head + span.tail;
+  return `<chain id="${id}" out="${length - 1}">${prop('length', length)}${prop('mlt_service', 'avformat')}${prop('resource', path)}${prop(only, -1)}${prop('seekable', 1)}<link>${prop('mlt_service', 'timeremap')}${prop('time_map', map)}${prop('image_mode', c.speed?.interpolate === 'blend' && media.stretch === undefined ? 'blend' : 'nearest')}${prop('pitch', pitch)}</link></chain>`;
 }
 
 /** Keyframes "key=value;..." keeping only the corners of straight runs; one value if constant. */
