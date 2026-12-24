@@ -1391,7 +1391,6 @@ export const GUIDES: Guide[] = [
     answer:
       'Connect cuttingfloor to the AI you already use (Kazi, ChatGPT or Claude) and send your slides and a recording of yourself presenting them, in any language. It puts each slide on screen while you talk about it, brings your slides to life as you speak (numbers counting up, points arriving as you name them), adds a card for each chapter and your field photos, adds subtitles in English or your language (and an SRT file), puts quiet music under your voice and exports the video.',
     updated: '2026-12-24',
-    alternate: '/es/convertir-tu-tesis-en-video',
     steps: [
       {
         title: 'Connect your agent once',
@@ -1459,7 +1458,7 @@ export const GUIDES: Guide[] = [
     answer:
       'Conecta cuttingfloor a la IA que ya usas (Kazi, ChatGPT o Claude) y mándale tus diapositivas y una grabación tuya presentándolas, en cualquier idioma. Pone cada diapositiva en pantalla mientras hablas de ella, da vida a tus diapositivas mientras hablas (los números suben hasta su valor y cada punto aparece cuando lo nombras), agrega una portada para cada capítulo y tus fotos de campo, agrega subtítulos en tu idioma o en inglés (y un archivo SRT), pone música suave debajo de tu voz y exporta el video.',
     updated: '2026-12-24',
-    alternate: '/guides/turn-your-thesis-into-a-video',
+    of: 'turn-your-thesis-into-a-video',
     steps: [
       {
         title: 'Conecta tu agente una vez',
