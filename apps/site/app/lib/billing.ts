@@ -111,6 +111,17 @@ export async function creditPayment(
   return typeof body.credited === 'number' ? body.credited : 0;
 }
 
+/**
+ * Whether the account's checkout went through but its payment hasn't cleared yet: a bank debit or
+ * transfer (SEPA, ACH and the like), whose credits land when Stripe says it succeeded, days later.
+ * False on any doubt, a card payment, or another account's checkout.
+ */
+export async function checkoutClearing(userId: string, session: string): Promise<boolean> {
+  const s = await stripe(`/v1/checkout/sessions/${encodeURIComponent(session)}`).catch(() => ({}));
+  const { client_reference_id, status, payment_status } = s as Record<string, unknown>;
+  return client_reference_id === userId && status === 'complete' && payment_status === 'unpaid';
+}
+
 /** Sets automatic top-up (a pack's id, or null for off) through the MCP server. */
 export async function setTopUp(userId: string, pack: string | null): Promise<void> {
   const key = env('CUTTINGFLOOR_ACCOUNT_KEY');

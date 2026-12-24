@@ -1,6 +1,6 @@
 import { withAuth } from '@workos-inc/authkit-nextjs';
 import { AppNav, accountLinks } from '../app-ui.tsx';
-import { accountStatus, creditPayment, workos } from '../lib/billing.ts';
+import { accountStatus, checkoutClearing, creditPayment, workos } from '../lib/billing.ts';
 import { filesOf } from '../lib/files.ts';
 import { keysOf } from '../lib/keys.ts';
 import { providerKeysOf } from '../lib/provider-keys.ts';
@@ -18,8 +18,16 @@ export default async function AccountPage({
   const { bought, session } = await searchParams;
   // Back from checkout: credited now, before the balance is read (the server takes only the
   // signed-in user's own payment, once).
-  if (session && /^cs_[A-Za-z0-9_]{1,250}$/.test(session))
-    await creditPayment(user.id, { checkout_session: session });
+  // A bank payment still clearing is credited later, by Stripe's event; the page says so.
+  const ours = session && /^cs_[A-Za-z0-9_]{1,250}$/.test(session) ? session : undefined;
+  const clearing = ours
+    ? (
+        await Promise.all([
+          creditPayment(user.id, { checkout_session: ours }),
+          checkoutClearing(user.id, ours),
+        ])
+      )[1]
+    : false;
   const [status, found, files, keys, adminKeys, providerKeys] = await Promise.all([
     accountStatus(user.id, Boolean(bought)),
     workos(`/user_management/users/${encodeURIComponent(user.id)}`).catch(() => ({})),
@@ -44,6 +52,7 @@ export default async function AccountPage({
         first_export_at: metadata.first_export_at,
       }}
       bought={bought && /^\d+$/.test(bought) ? bought : undefined}
+      clearing={clearing}
       paddle={Boolean(process.env.PADDLE_API_KEY && process.env.PADDLE_CLIENT_TOKEN)}
       files={files}
       keys={keys}
