@@ -46,6 +46,18 @@ describe('words', () => {
       ['recorrer', 1.3, 1.8],
       ['el,', 1.8, 2],
     ]);
+    // A contraction or a number in several tokens stays one word.
+    const english = groupPieces([
+      piece(' don', 0.1, 0.3),
+      piece("'t", 0.3, 0.4),
+      piece(' 20', 0.5, 0.7),
+      piece('26', 0.7, 0.9),
+      piece('.', 0.9, 0.95),
+    ]);
+    expect(english.map((w) => [w.text, w.start_seconds, w.end_seconds])).toEqual([
+      ["don't", 0.1, 0.4],
+      ['2026.', 0.5, 0.95],
+    ]);
     const chinese = groupPieces([
       piece('大家好', 0.08, 1.12),
       piece(',', 1.12, 1.33),
