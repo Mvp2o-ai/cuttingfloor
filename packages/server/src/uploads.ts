@@ -518,10 +518,15 @@ export class Uploads {
     if (!meta.complete) {
       const received = await this.#size(key, meta);
       const total = meta.bytes ?? null;
+      const since = meta.arriving_at === undefined ? null : Date.now() - meta.arriving_at;
       const ago =
-        meta.arriving_at === undefined
+        since === null
           ? null
-          : Math.max(0, Math.round((Date.now() - meta.arriving_at) / 1000));
+          : since < 120_000
+            ? `${Math.max(0, Math.round(since / 1000))} s`
+            : since < 2 * 3_600_000
+              ? `${Math.round(since / 60_000)} minutes`
+              : span(since);
       const parts = meta.part_bytes
         ? `; it is sent in parts of ${readableSize(meta.part_bytes)}, each counted once it has all landed`
         : '';
@@ -531,7 +536,7 @@ export class Uploads {
         {
           hint: `${
             ago !== null
-              ? `Bytes last came in ${ago} s ago${parts}`
+              ? `Bytes last came in ${ago} ago${parts}`
               : received === 0 && total === null
                 ? 'Nothing has been sent to its url yet'
                 : `The file is still arriving${parts}`
@@ -1209,13 +1214,16 @@ export class Uploads {
         .catch(() => undefined);
     };
     stamp();
-    for await (const chunk of body) {
-      if (Date.now() - stamped >= ARRIVING_EVERY_MS) stamp();
-      yield chunk;
+    try {
+      for await (const chunk of body) {
+        if (Date.now() - stamped >= ARRIVING_EVERY_MS) stamp();
+        yield chunk;
+      }
+    } finally {
+      // The body ends, or breaks off, only once its stamps are written, so none lands over
+      // what this request or the next records after (a filesystem record is written whole).
+      await writing;
     }
-    // The body ends only once its stamps are written, so none lands over what the request
-    // records after (a filesystem record is written whole).
-    await writing;
   }
 
   async #sign(path: string, exp: number): Promise<string> {
