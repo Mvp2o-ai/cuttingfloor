@@ -478,14 +478,15 @@ const THESIS: Demo = {
   slug: 'turn-your-thesis-into-a-narrated-video',
   title: 'Turn your thesis defense into a narrated video, in your own language',
   description:
-    'A PhD candidate gives ChatGPT her 17 defense slides and a recording of herself presenting them in Urdu. cuttingfloor puts each slide on screen as she talks about it, adds a card for each part in English and Urdu, animates her key chart, adds English subtitles and quiet piano under her voice: a 3:43 video for her committee.',
+    'A PhD candidate gives ChatGPT her 17 defense slides and a recording of herself presenting them in Urdu. cuttingfloor puts each slide on screen as she talks about it, brings 11 of them to life in step with her words (numbers counting up, points arriving as she names them, a pointer on the result), adds her field photos, a card for each part in English and Urdu, English subtitles and quiet piano under her voice: a 3:43 video for her committee.',
   steps: [
     'Found where each part of her talk starts: the 16 longest pauses in her recording split it into 17 parts, one for each slide.',
     'Took each slide out of her deck as a still and held it on screen for exactly as long as she talks about it.',
     'Shortened the long pauses between parts so the video moves, and kept every word she said.',
     'Made a card for each part of the thesis (introduction, methods, findings, conclusion), in English with the Urdu below it.',
-    'Put her fieldwork photos in with a slow push in: a vendor on the problem slide, her interview during data collection, a rickshaw driver on her last thought.',
-    'Animated her key chart so the bars grow as she describes the hours falling.',
+    'Brought 11 of the 17 slides to life in step with what she says: the +68% and her sample sizes count up, each research question and recommendation arrives as she names it, the six markets drop onto the map, and the bars grow as she describes them.',
+    'Pointed at what matters as she says it: the gap in the literature, and the construction workers who lose 41%.',
+    'Put her six field photos in where they back up the argument, each with a slow push in: a vendor on the problem, a water point as she asks what helps, a construction worker as she says the most physical work loses most, a shaded lane, her interview, a rickshaw driver on her last thought.',
     'Added English subtitles of what she says, timed to her speech, and made an SRT file of them for the committee.',
     'Made quiet music for it, piano and a warm pad that stay under her voice, ending on one held chord.',
     'Measured the loudness, kept peaks under −1 dB and exported it wide for her committee.',
@@ -520,9 +521,9 @@ const THESIS: Demo = {
   turns: [
     {
       prompt:
-        'Here are my thesis defense slides and a recording of me presenting them in Urdu. They don’t line up. Make a video for my committee: put each slide on screen while I talk about it, add a title card for each part (introduction, methods, findings, conclusion), use my three field photos, animate the chart on slide 9, add English subtitles of what I say, and put quiet piano music under my voice. Give me the subtitles as an SRT file too.',
+        'Here are my thesis defense slides and a recording of me presenting them in Urdu. They don’t line up. Make a video for my committee: put each slide on screen while I talk about it, add a title card for each part (introduction, methods, findings, conclusion), use my field photos where they fit, bring the slides to life with the numbers and points appearing as I say them, add English subtitles of what I say, and put quiet piano music under my voice. Give me the subtitles as an SRT file too.',
       reply:
-        'I’ll find where each part of your talk starts from your pauses and words, hold each slide on screen for as long as you speak about it, and add the cards, your photos, an animated chart, English subtitles and quiet piano under your voice.',
+        'I’ll find where each part of your talk starts from your pauses and words, hold each slide on screen for as long as you speak about it, animate the slides in step with your words, and add the cards, your photos, English subtitles and quiet piano under your voice.',
       calls: [
         { fn: 'media.upload', note: 'your slides, recording and photos' },
         { fn: 'media.import', note: 'your slides, recording and photos' },
@@ -530,13 +531,15 @@ const THESIS: Demo = {
         { fn: 'media.analyze', note: 'the pauses between parts' },
         { fn: 'media.import', note: 'each slide as a still, 17 of them' },
         { fn: 'create.motion', note: 'four part cards, English and Urdu' },
-        { fn: 'create.motion', note: 'the chart on slide 9, animated' },
+        { fn: 'create.motion', note: '11 slides animated, each as long as you talk about it' },
         { fn: 'timeline.create', note: 'wide, 30 fps' },
         { fn: 'edit.batch', note: 'slides, cards, photos, your voice and English subtitles' },
         { fn: 'render.frames', note: 'checked every part' },
         { fn: 'edit.batch', note: 'closed four one-frame gaps' },
-        { fn: 'create.motion', note: 'the chart again, as long as you talk about it' },
-        { fn: 'clip.add', note: 'the longer chart in place of the slowed one' },
+        {
+          fn: 'edit.batch',
+          note: 'the animated slides in place of the stills, photos with a slow push in',
+        },
         { fn: 'score.create', note: 'a slow speed whose beats fall on frames' },
         { fn: 'score.batch', note: 'piano and a warm pad, looped under the talk' },
         { fn: 'score.render', note: 'the music' },
@@ -546,7 +549,7 @@ const THESIS: Demo = {
         { fn: 'export.timeline', note: 'the subtitles as SRT and VTT' },
       ],
       status: 'Timing your slides to your talk…',
-      done: 'Here it is: 3:43, every slide on screen while you talk about it, a card for each part in English and Urdu, your field photos, the hours chart building as you describe it, English subtitles and quiet piano under your voice. The subtitles are also an SRT file. Want a 60-second vertical clip of your key finding, or Urdu subtitles as well?',
+      done: 'Here it is: 3:43, every slide on screen while you talk about it, a card for each part in English and Urdu, 11 slides that build as you speak, your field photos, English subtitles and quiet piano under your voice. The subtitles are also an SRT file. Want a 60-second vertical clip of your key finding, or Urdu subtitles as well?',
       video: {
         src: '/demo/thesis/cut.mp4',
         poster: '/demo/thesis/cut.jpg',

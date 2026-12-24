@@ -1389,7 +1389,7 @@ export const GUIDES: Guide[] = [
     metaDescription:
       'Give Kazi, ChatGPT or Claude your slides and a recording of you presenting, in any language. It puts each slide on screen as you talk about it, adds chapter cards, subtitles and quiet music, and exports a video for your committee.',
     answer:
-      'Connect cuttingfloor to the AI you already use (Kazi, ChatGPT or Claude) and send your slides and a recording of yourself presenting them, in any language. It puts each slide on screen while you talk about it, adds a card for each chapter, animates a key chart, adds subtitles in English or your language (and an SRT file), puts quiet music under your voice and exports the video.',
+      'Connect cuttingfloor to the AI you already use (Kazi, ChatGPT or Claude) and send your slides and a recording of yourself presenting them, in any language. It puts each slide on screen while you talk about it, brings your slides to life as you speak (numbers counting up, points arriving as you name them), adds a card for each chapter and your field photos, adds subtitles in English or your language (and an SRT file), puts quiet music under your voice and exports the video.',
     updated: '2026-12-24',
     alternate: '/es/convertir-tu-tesis-en-video',
     steps: [
@@ -1403,7 +1403,7 @@ export const GUIDES: Guide[] = [
       },
       {
         title: 'Say what the video needs',
-        body: 'Each slide on screen while you talk about it, a card for each part (introduction, methods, findings, conclusion), subtitles for your committee, quiet music under your voice. Name the chart you want animated.',
+        body: 'Each slide on screen while you talk about it, a card for each part (introduction, methods, findings, conclusion), subtitles for your committee, quiet music under your voice. Ask for the slides to come to life as you speak: numbers counting up, points appearing as you name them. Send your field photos too.',
       },
       {
         title: 'Watch it and ask for changes',
@@ -1415,7 +1415,7 @@ export const GUIDES: Guide[] = [
       },
     ],
     prompt:
-      'Here are my thesis defense slides and a recording of me presenting them in Urdu. Make a video: put each slide on screen while I talk about it, add a title card for each part (introduction, methods, findings, conclusion), animate the chart on slide 9, add English subtitles of what I say, and put quiet piano music under my voice. Give me the subtitles as an SRT file too.',
+      'Here are my thesis defense slides and a recording of me presenting them in Urdu. Make a video: put each slide on screen while I talk about it, add a title card for each part (introduction, methods, findings, conclusion), bring the slides to life with the numbers and points appearing as I say them, use my field photos where they fit, add English subtitles of what I say, and put quiet piano music under my voice. Give me the subtitles as an SRT file too.',
     demos: [
       'turn-your-thesis-into-a-narrated-video',
       'make-a-motion-graphics-explainer-video',
@@ -1435,8 +1435,8 @@ export const GUIDES: Guide[] = [
         a: 'No, that is the job. Your agent finds where each part of your talk starts from your pauses and your words, and holds each slide on screen for exactly as long as you talk about it.',
       },
       {
-        q: 'Can it make the chapter cards and charts?',
-        a: 'Yes. It designs title and chapter cards in your colours, in your language’s own script, and can animate a chart from your numbers so the key finding builds on screen. Your thesis slides stay as you made them.',
+        q: 'Can it animate my slides?',
+        a: 'Yes. It rebuilds a slide with your layout and words and animates it in step with your voice: numbers count up to their value, points and boxes arrive as you name them, bars grow as you describe them, and a pointer marks the result you are talking about. It also designs title and chapter cards in your colours, in your language’s own script.',
       },
       {
         q: 'Can I share it with my committee or class?',
@@ -1457,7 +1457,7 @@ export const GUIDES: Guide[] = [
     metaDescription:
       'Dale a Kazi, ChatGPT o Claude tus diapositivas y una grabación tuya presentándolas, en cualquier idioma. Pone cada diapositiva en pantalla mientras hablas de ella, agrega portadas de capítulo, subtítulos y música suave, y exporta un video para tu comité.',
     answer:
-      'Conecta cuttingfloor a la IA que ya usas (Kazi, ChatGPT o Claude) y mándale tus diapositivas y una grabación tuya presentándolas, en cualquier idioma. Pone cada diapositiva en pantalla mientras hablas de ella, agrega una portada para cada capítulo, anima un gráfico clave, agrega subtítulos en tu idioma o en inglés (y un archivo SRT), pone música suave debajo de tu voz y exporta el video.',
+      'Conecta cuttingfloor a la IA que ya usas (Kazi, ChatGPT o Claude) y mándale tus diapositivas y una grabación tuya presentándolas, en cualquier idioma. Pone cada diapositiva en pantalla mientras hablas de ella, da vida a tus diapositivas mientras hablas (los números suben hasta su valor y cada punto aparece cuando lo nombras), agrega una portada para cada capítulo y tus fotos de campo, agrega subtítulos en tu idioma o en inglés (y un archivo SRT), pone música suave debajo de tu voz y exporta el video.',
     updated: '2026-12-24',
     alternate: '/guides/turn-your-thesis-into-a-video',
     steps: [
@@ -1471,7 +1471,7 @@ export const GUIDES: Guide[] = [
       },
       {
         title: 'Di qué necesita el video',
-        body: 'Cada diapositiva en pantalla mientras hablas de ella, una portada para cada parte (introducción, método, resultados, conclusión), subtítulos para tu comité y música suave debajo de tu voz. Di qué gráfico quieres animado.',
+        body: 'Cada diapositiva en pantalla mientras hablas de ella, una portada para cada parte (introducción, método, resultados, conclusión), subtítulos para tu comité y música suave debajo de tu voz. Pide que las diapositivas cobren vida mientras hablas: números que suben y puntos que aparecen cuando los nombras. Manda también tus fotos de campo.',
       },
       {
         title: 'Míralo y pide cambios',
@@ -1483,7 +1483,7 @@ export const GUIDES: Guide[] = [
       },
     ],
     prompt:
-      'Estas son las diapositivas de mi defensa de tesis y una grabación mía presentándolas. Haz un video: pon cada diapositiva en pantalla mientras hablo de ella, agrega una portada para cada parte (introducción, método, resultados, conclusión), anima el gráfico de la diapositiva 9, agrega subtítulos en español de lo que digo y pon música suave de piano debajo de mi voz. Dame también los subtítulos en un archivo SRT.',
+      'Estas son las diapositivas de mi defensa de tesis y una grabación mía presentándolas. Haz un video: pon cada diapositiva en pantalla mientras hablo de ella, agrega una portada para cada parte (introducción, método, resultados, conclusión), da vida a las diapositivas con los números y los puntos apareciendo cuando los digo, usa mis fotos de campo donde encajen, agrega subtítulos en español de lo que digo y pon música suave de piano debajo de mi voz. Dame también los subtítulos en un archivo SRT.',
     demos: [
       'turn-your-thesis-into-a-narrated-video',
       'make-a-motion-graphics-explainer-video',
@@ -1503,8 +1503,8 @@ export const GUIDES: Guide[] = [
         a: 'No, ese es el trabajo. Tu agente encuentra dónde empieza cada parte de tu charla por tus pausas y tus palabras, y deja cada diapositiva en pantalla justo el tiempo que hablas de ella.',
       },
       {
-        q: '¿Puede hacer las portadas y los gráficos?',
-        a: 'Sí. Diseña portadas de título y de capítulo con tus colores y puede animar un gráfico con tus datos para que el resultado principal se construya en pantalla. Tus diapositivas de la tesis quedan como las hiciste.',
+        q: '¿Puede animar mis diapositivas?',
+        a: 'Sí. Rehace la diapositiva con tu diseño y tus palabras y la anima al ritmo de tu voz: los números suben hasta su valor, los puntos y los recuadros aparecen cuando los nombras, las barras crecen mientras las describes y un puntero marca el resultado del que hablas. También diseña portadas de título y de capítulo con tus colores.',
       },
       {
         q: '¿Cuánto cuesta?',
