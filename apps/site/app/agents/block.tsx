@@ -21,9 +21,9 @@ const HOW: Record<Exclude<Lang, 'en'>, Record<string, string>> = {
   es: {
     kazi: 'cuttingfloor ya viene integrado en Kazi: no hay nada que conectar. Abre Kazi (app.apifunnel.ai) y pide la edición. La dirección del servidor es solo para otras apps, como ChatGPT y Claude.',
     claude:
-      'En Customize → Connectors, haz clic en + y luego en Add custom connector. Pega la dirección e inicia sesión.',
+      'Plugins → Add → Add custom connector. Pega la dirección, elige OAuth y pulsa Sign in cuando lo pida.',
     chatgpt:
-      'En chatgpt.com/plugins, haz clic en + y luego en Add custom MCP server. Pega la dirección y elige OAuth.',
+      'chatgpt.com/plugins → Add → Add custom MCP server. Pega la dirección (la autenticación ya es OAuth) y luego Create as a plugin.',
   },
   ar: {
     kazi: 'cuttingfloor مدمج في Kazi، فلا شيء تحتاج إلى ربطه: افتح Kazi (app.apifunnel.ai) واطلب التعديل. عنوان الخادم مخصص فقط للتطبيقات الأخرى مثل ChatGPT وClaude.',
