@@ -24,8 +24,8 @@ export class KaziRefused extends Error {
 const RUN_WAIT_S = 60;
 /** A run's time at Kazi: within the 12 minutes Kazi's liveness check allows any run today. */
 const RUN_MINUTES = 10;
-/** Kazi's run failures that are its own (contract v1), not the task's. */
-const RUNNER_CODES = new Set(['time_limit', 'quiet_timeout']);
+/** Kazi's run failures that are its own (contract v1.1), not the task's. */
+const RUNNER_CODES = new Set(['time_limit', 'quiet_timeout', 'infra_error']);
 /** Checks on a run that may fail in a row before the wait gives up. */
 const RUN_MISSES = 3;
 
@@ -137,8 +137,8 @@ export class Kazi {
     }
     if (run.status !== 'done') {
       const reason = run.error?.message ?? `the run was ${run.status}`;
-      // Out of time, or no progress for too long: Kazi's side, which no task can cause in a run
-      // with no tools. A run that ended without a fitting answer is the task's.
+      // Out of time, no progress for too long, or Kazi's own trouble: no task can cause those in a
+      // run with no tools. A run that ended without a fitting answer is the task's.
       throw RUNNER_CODES.has(run.error?.code ?? '')
         ? new AgentRunnerFailed(reason)
         : new Error(reason);

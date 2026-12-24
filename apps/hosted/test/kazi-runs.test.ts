@@ -15,6 +15,7 @@ const scripts: Record<string, Array<Record<string, unknown>>> = {
   fails: [{ status: 'failed', error: { code: 'output_schema_unmet', message: 'no answer' } }],
   slow: Array.from({ length: 50 }, () => ({ status: 'running' })),
   timeout: [{ status: 'failed', error: { code: 'quiet_timeout', message: 'no progress' } }],
+  outage: [{ status: 'failed', error: { code: 'infra_error', message: 'provider down' } }],
 };
 let server: Server;
 let kazi: Kazi;
@@ -90,9 +91,10 @@ describe('agent runs on Kazi', () => {
   });
 
   it("says a run Kazi timed out failed on Kazi's side, and one without an answer did not", async () => {
-    await expect(
-      kazi.agentRuns().run(task('timeout'), new AbortController().signal),
-    ).rejects.toBeInstanceOf(AgentRunnerFailed);
+    for (const ref of ['timeout', 'outage'])
+      await expect(
+        kazi.agentRuns().run(task(ref), new AbortController().signal),
+      ).rejects.toBeInstanceOf(AgentRunnerFailed);
     await expect(
       kazi.agentRuns().run(task('fails'), new AbortController().signal),
     ).rejects.not.toBeInstanceOf(AgentRunnerFailed);
