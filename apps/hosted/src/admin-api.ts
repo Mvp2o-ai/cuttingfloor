@@ -1,5 +1,6 @@
 import { timingSafeEqual } from 'node:crypto';
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { packOf } from '@cuttingfloor/plans';
 import {
   type AdminAccount,
   AdminAccountListQuery,
@@ -51,7 +52,7 @@ import { recipientState } from './sequence.ts';
 //   admin's id and reason, idempotent by the caller's id.
 
 /** The API's version: within v1 it only grows, so every change bumps minor or patch. */
-export const ADMIN_API_VERSION = '1.13.0';
+export const ADMIN_API_VERSION = '1.14.0';
 const BASE = '/admin/v1';
 /** Admin keys: their own prefix and folder, so a script key never opens this API. */
 export const ADMIN_KEYS: KeyKind = { prefix: 'cfa_', dir: 'admin-keys', label: 'Admin key' };
@@ -413,8 +414,19 @@ export class AdminApi {
       readSupportMessages(rt.ws, owner).catch(() => []),
       spend(rt.ws, owner).catch(() => []),
       this.#o.apps.read(owner).catch(() => []),
-      // Stripe only for one account: a page of 50 would be 50 calls.
-      !options.links ? null : customer ? this.#o.access.payments(customer).catch(() => null) : [],
+      // Stripe only for one account: a page of 50 would be 50 calls. Paddle's packs are on the
+      // ledger, read with them.
+      !options.links
+        ? null
+        : Promise.all([
+            customer ? this.#o.access.payments(customer).catch(() => null) : [],
+            this.#o.ledger
+              .entries(owner)
+              .then(paddlePurchases)
+              .catch(() => []),
+          ]).then(([stripe, paddle]) =>
+            stripe ? [...stripe, ...paddle].sort((a, b) => b.at.localeCompare(a.at)) : null,
+          ),
       readDownloads(rt.ws, owner).catch(() => []),
       rt.ws.records
         .collection(RELEASES, { owner })
@@ -895,6 +907,28 @@ async function countExports(ws: Runtime['ws'], owner: string): Promise<number> {
   return n;
 }
 
+/** The packs bought through Paddle, from the ledger: each purchase less its refunds. */
+function paddlePurchases(entries: CreditEntry[]): NonNullable<Account['purchases']> {
+  const refunded = new Map<string, number>();
+  for (const e of entries)
+    if (e.kind === 'refund' && e.paddle_transaction)
+      refunded.set(e.paddle_transaction, (refunded.get(e.paddle_transaction) ?? 0) - e.credits);
+  return entries.flatMap((e) => {
+    const pack = e.kind === 'purchase' && e.paddle_transaction ? packOf(e.pack) : undefined;
+    if (!pack || !e.paddle_transaction) return [];
+    const back = refunded.get(e.paddle_transaction) ?? 0;
+    return [
+      {
+        at: e.at,
+        credits: e.credits,
+        amount: pack.price,
+        refunded: Math.round(pack.price * Math.min(1, back / pack.credits) * 100) / 100,
+        currency: 'usd',
+      },
+    ];
+  });
+}
+
 /** A ledger entry as the admin API shows it: without the owner, which the path names. */
 function ledgerEntry(e: CreditEntry): AdminLedgerEntry {
   return {
@@ -906,6 +940,7 @@ function ledgerEntry(e: CreditEntry): AdminLedgerEntry {
     ...(e.tool ? { tool: e.tool } : {}),
     ...(e.pack ? { pack: e.pack } : {}),
     ...(e.payment_intent ? { payment_intent: e.payment_intent } : {}),
+    ...(e.paddle_transaction ? { paddle_transaction: e.paddle_transaction } : {}),
     ...(e.reason ? { reason: e.reason } : {}),
     ...(e.by ? { by: e.by } : {}),
   };

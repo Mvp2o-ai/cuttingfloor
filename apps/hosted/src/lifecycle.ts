@@ -19,8 +19,17 @@ import type { Mailer } from './email.ts';
 import { dueFiles, expiryMessage, exportOf, type Going } from './expiry-notices.ts';
 import type { Kazi } from './kazi.ts';
 import type { ScriptKeys } from './keys.ts';
-import { Insufficient, type Ledger, type Spend } from './ledger.ts';
+import { Insufficient, type Ledger, type NewEntry, type Spend } from './ledger.ts';
 import { oneWriteAtATime } from './metadata.ts';
+import {
+  ourTransaction,
+  type PaddleConfig,
+  paddleAdjustment,
+  paddleTransaction,
+  refundEntry,
+  transactionEntry,
+  verifySignature,
+} from './paddle-credits.ts';
 import { type ProviderKeys, SAVABLE } from './provider-keys.ts';
 import { cardName, chargePack, savedCard } from './purchase.ts';
 import type { Rights } from './rights.ts';
@@ -54,7 +63,9 @@ import {
 //   (`POST /account/notifications`, kept as `expiry_emails: off` in its WorkOS metadata).
 // - Stripe's webhook (`POST /stripe/webhook`) credits cuttingfloor's packs and takes back refunds
 //   (stripe-credits.ts), and the site does the same as checkout returns (`POST /account/payments`),
-//   whichever is first. (App Store packs of the old CuttingfloorAI app are in the ledger's
+//   whichever is first. Paddle's webhook (`POST /paddle/webhook`) and the site's return from
+//   Paddle's checkout (`POST /account/payments` with `paddle_transaction`) do the same for packs
+//   paid through Paddle (paddle-credits.ts). (App Store packs of the old CuttingfloorAI app are in the ledger's
 //   history only: purchases there go through Kazi now.)
 // - Lifetime is not given for using a client, or for being a Kazi member: only the `plan` tag gives
 //   it (access.ts).
@@ -98,6 +109,11 @@ export interface LifecycleOptions {
   welcome?: { url: string; serverUrl: string };
   /** Signs Stripe's webhook calls (whsec_…). Without it the webhook is refused. */
   stripeWebhookSecret?: string;
+  /**
+   * Paddle Billing, the second checkout (PayPal, UPI and local methods). Without it Paddle
+   * transactions are refused; without its notification secret, its webhook is.
+   */
+  paddle?: PaddleConfig;
   /**
    * Lets the site act for a signed-in account: read its plan and credits (`GET /account/usage`,
    * as account.get gives them) and its files
@@ -667,7 +683,7 @@ export class Lifecycle {
   }
 
   /**
-   * The routes the site and Stripe call: `POST /stripe/webhook`,
+   * The routes the site, Stripe and Paddle call: `POST /stripe/webhook`, `POST /paddle/webhook`,
    * `POST /account/payments`, `GET /account/usage`,
    * `POST /account/top-up`, `GET /account/media`, `POST /account/uploads`, and `GET`/`POST /account/keys` and
    * `POST /account/keys/revoke`, `POST /account/kazi-handoff`, and partners' `POST /partner/keys`
@@ -679,6 +695,7 @@ export class Lifecycle {
       this.#o.standby &&
       ((url.pathname === '/partner/users' && req.method === 'DELETE') ||
         url.pathname === '/stripe/webhook' ||
+        url.pathname === '/paddle/webhook' ||
         url.pathname === '/account/payments' ||
         url.pathname === '/account/top-up')
     ) {
@@ -703,6 +720,10 @@ export class Lifecycle {
     }
     if (url.pathname === '/stripe/webhook' && req.method === 'POST') {
       await this.#webhook(req, res);
+      return true;
+    }
+    if (url.pathname === '/paddle/webhook' && req.method === 'POST') {
+      await this.#paddleWebhook(req, res);
       return true;
     }
     if (url.pathname === '/account/payments' && req.method === 'POST') {
@@ -1463,18 +1484,107 @@ export class Lifecycle {
   }
 
   /**
+   * Paddle's events, signed with the notification secret: a transaction completed
+   * (`transaction.completed`), and an adjustment made or changed (`adjustment.created`,
+   * `adjustment.updated`), which counts once it is an approved refund. Each is read again from
+   * Paddle and written to the ledger once. Any other event is acknowledged and ignored; a failure
+   * answers 500 and Paddle sends it again.
+   */
+  async #paddleWebhook(req: IncomingMessage, res: ServerResponse): Promise<void> {
+    const body = await readBody(req, 1024 * 1024);
+    const cfg = this.#o.paddle;
+    const signature = String(req.headers['paddle-signature'] ?? '');
+    if (!cfg?.notificationSecret || !verifySignature(cfg.notificationSecret, signature, body))
+      return json(res, 400, { error: 'bad signature' });
+    const event = JSON.parse(body) as {
+      event_id?: string;
+      event_type?: string;
+      data?: { id?: unknown };
+    };
+    const id = typeof event.data?.id === 'string' ? event.data.id : '';
+    try {
+      const done =
+        event.event_type === 'transaction.completed' && id
+          ? await this.#syncTransaction(id)
+          : (event.event_type === 'adjustment.created' ||
+                event.event_type === 'adjustment.updated') &&
+              id
+            ? await this.#syncAdjustment(id)
+            : undefined;
+      return json(res, 200, done ? { received: true, ...done } : { ignored: true });
+    } catch (error) {
+      process.stderr.write(
+        `paddle webhook ${event.event_id ?? '?'}: ${(error as Error).message}\n`,
+      );
+      return json(res, 500, { error: 'not handled' });
+    }
+  }
+
+  /** Writes the pack a Paddle transaction bought, read from Paddle: undefined when it isn't ours. */
+  async #syncTransaction(
+    id: string,
+  ): Promise<{ owner: string; credited: number; balance: number } | undefined> {
+    const cfg = this.#o.paddle;
+    if (!cfg) return undefined;
+    const t = await paddleTransaction(cfg, id);
+    const ours = ourTransaction(t);
+    if (!ours) return undefined;
+    return this.#writeEntry(ours.owner, transactionEntry(t, ours.pack));
+  }
+
+  /**
+   * Writes an approved refund of a Paddle transaction, both read from Paddle: undefined for any
+   * other adjustment, or one of a transaction that isn't ours.
+   */
+  async #syncAdjustment(
+    id: string,
+  ): Promise<{ owner: string; credited: number; balance: number } | undefined> {
+    const cfg = this.#o.paddle;
+    if (!cfg) return undefined;
+    const a = await paddleAdjustment(cfg, id);
+    if (!a || a.action !== 'refund' || a.status !== 'approved') return undefined;
+    const t = await paddleTransaction(cfg, a.transaction_id);
+    const ours = ourTransaction(t);
+    const entry = ours && refundEntry(a, t, ours.pack);
+    if (!ours || !entry) return undefined;
+    // The purchase first, so a refund never lands on an account that lacks it.
+    await this.#writeEntry(ours.owner, transactionEntry(t, ours.pack));
+    return this.#writeEntry(ours.owner, entry);
+  }
+
+  async #writeEntry(
+    owner: string,
+    entry: NewEntry,
+  ): Promise<{ owner: string; credited: number; balance: number }> {
+    await this.#o.access.creditAccount(owner);
+    const written = await this.#o.ledger.credit(owner, entry);
+    this.#o.access.forget(owner);
+    return {
+      owner,
+      credited: written.duplicate ? 0 : entry.credits,
+      balance: written.account.balance,
+    };
+  }
+
+  /**
    * The site, as checkout returns or a one-click buy goes through: POST {user, payment_intent}
-   * or {user, checkout_session} credits that payment now rather than when Stripe's event comes.
-   * Only the user's own cuttingfloor payment counts.
+   * or {user, checkout_session} credits that payment now rather than when Stripe's event comes,
+   * and {user, paddle_transaction} a Paddle transaction the same way. Only the user's own cuttingfloor
+   * payment counts.
    */
   async #paymentsRoute(req: IncomingMessage, res: ServerResponse): Promise<void> {
     if (!this.#fromSite(req)) return json(res, 401, { error: 'unauthorized' });
-    let body: { user?: unknown; payment_intent?: unknown; checkout_session?: unknown };
+    let body: {
+      user?: unknown;
+      payment_intent?: unknown;
+      checkout_session?: unknown;
+      paddle_transaction?: unknown;
+    };
     try {
       body = JSON.parse(await readBody(req, 16 * 1024));
     } catch {
       return json(res, 400, {
-        error: 'body must be JSON: {user, payment_intent | checkout_session}',
+        error: 'body must be JSON: {user, payment_intent | checkout_session | paddle_transaction}',
       });
     }
     const owner = typeof body.user === 'string' ? body.user : '';
@@ -1483,6 +1593,25 @@ export class Lifecycle {
       typeof value === 'string' && value.startsWith(prefix) && /^[A-Za-z0-9_]{4,255}$/.test(value)
         ? value
         : undefined;
+    if (body.paddle_transaction !== undefined) {
+      const txn = named(body.paddle_transaction, 'txn_');
+      if (!txn)
+        return json(res, 400, { error: 'paddle_transaction must be a Paddle transaction id' });
+      if (!this.#o.paddle) return json(res, 404, { error: 'Paddle is not set up here' });
+      try {
+        const t = await paddleTransaction(this.#o.paddle, txn);
+        if (ourTransaction(t)?.owner !== owner)
+          return json(res, 404, { error: 'no such payment on this account' });
+        const credited = await this.#syncTransaction(t.id);
+        return json(res, 200, {
+          credited: credited?.credited ?? 0,
+          balance: credited?.balance ?? 0,
+        });
+      } catch (error) {
+        process.stderr.write(`lifecycle: ${owner}: paddle payment: ${(error as Error).message}\n`);
+        return json(res, 503, { error: 'the payment could not be read just now' });
+      }
+    }
     const session = named(body.checkout_session, 'cs_');
     let pi = named(body.payment_intent, 'pi_');
     if (!pi && !session)

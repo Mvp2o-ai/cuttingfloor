@@ -301,7 +301,7 @@ export const AdminAccount = z.object({
     )
     .nullable()
     .describe(
-      'Packs bought, newest first, from Stripe. Only get_account reads them: null in list pages, and when Stripe did not answer',
+      'Packs bought, newest first, through Stripe and Paddle. Only get_account reads them: null in list pages, and when Stripe did not answer',
     ),
   apps: z
     .array(z.object({ name: z.string(), first_seen_at: time, last_seen_at: time }))
@@ -367,7 +367,11 @@ export const AdminLedgerEntry = z.object({
   balance: z.number().describe('The balance after it'),
   tool: z.string().optional().describe('What spent it (a spend)'),
   pack: z.string().optional().describe('The pack (a purchase or refund)'),
-  payment_intent: z.string().optional(),
+  payment_intent: z.string().optional().describe('The Stripe payment (a purchase or refund)'),
+  paddle_transaction: z
+    .string()
+    .optional()
+    .describe('The Paddle transaction (a purchase or refund)'),
   reason: z.string().optional().describe('Why (an adjustment or a carry-over)'),
   by: z.string().optional().describe("The admin's WorkOS user id (an adjustment)"),
 });

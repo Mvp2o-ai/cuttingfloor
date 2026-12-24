@@ -7,7 +7,8 @@ import type { ClientSession, Db, Collection as MongoCollection } from 'mongodb';
 // Every change is an entry, and an entry's id is its idempotency key within the account: a grant
 // (`grant:activation`), the balance carried over from Kazi's ledger at the split
 // (`opening:<Kazi account id>`) or from before any ledger (`opening:carry`), a pack bought
-// (`pi_…`, the payment intent), a refund (`re_…`), a spend (`<job id>-release`) or an
+// (`pi_…`, the payment intent, or `paddle:<transaction id>`), a refund (`re_…`, or
+// `paddle-refund:<adjustment id>`), a spend (`<job id>-release`) or an
 // adjustment by hand. Writing an entry that is there already changes nothing and answers what the
 // account holds. An account's balance and totals are kept beside its entries, written in the same
 // transaction, and can always be worked out again from the entries alone (`totals`). A spend never
@@ -58,6 +59,8 @@ export interface CreditEntry {
   /** The pack a purchase or refund was for. */
   pack?: string;
   payment_intent?: string;
+  /** The Paddle transaction a purchase or refund was for. */
+  paddle_transaction?: string;
   /** Why, for an adjustment or a carry-over. */
   reason?: string;
   /** Who made an adjustment: the admin's WorkOS user id. */
