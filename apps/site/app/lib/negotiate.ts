@@ -36,7 +36,10 @@ export const TOP_TWINS = [
 // derived from ROUTES, so the Markdown helper never imports the route list.
 export const NOT_INDEXED = new Set<string>(['/sign-in-warning']);
 
-/** Sections whose pages have twins at `/<section>/<slug>.md`. */
+/**
+ * Sections whose pages have twins at `/<section>/<slug>.md`, including each language but English
+ * (content/langs.ts; a test holds the two lists, and the proxy's matcher, together).
+ */
 export const SECTIONS = [
   'blog',
   'demos',
@@ -46,6 +49,7 @@ export const SECTIONS = [
   'guides',
   'fixes',
   'es',
+  'ar',
   'compare',
 ] as const;
 export type Section = (typeof SECTIONS)[number];

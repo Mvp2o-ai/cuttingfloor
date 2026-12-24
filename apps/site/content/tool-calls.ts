@@ -1,3 +1,5 @@
+import type { Lang } from './langs.ts';
+
 // The MCP tool calls a guide or fix uses, for the "MCP tool calls" section: which tools an agent
 // calls for the job and what each does in it. Names are the server's (content/tools.ts); a test
 // fails on a name the server doesn't list.
@@ -23,10 +25,16 @@ export const TOOL_CALLS_TEXT = {
     note: 'Las herramientas de cuttingfloor que usa este trabajo, en orden. Tu agente las elige; tú solo pides.',
     all: 'Todas las herramientas',
   },
+  ar: {
+    label: 'استدعاءات MCP',
+    heading: 'ما يستدعيه مساعدك.',
+    note: 'أدوات cuttingfloor التي تستخدمها هذه المهمة، بالترتيب. مساعدك يختارها، وما عليك إلا أن تطلب.',
+    all: 'كل الأدوات',
+  },
 } as const;
 
 /** The section as Markdown, for a page's twin. */
-export const toolCallsMarkdown = (tools: ToolCall[], lang: 'en' | 'es') =>
+export const toolCallsMarkdown = (tools: ToolCall[], lang: Lang) =>
   `## ${TOOL_CALLS_TEXT[lang].label}\n\n${TOOL_CALLS_TEXT[lang].note}\n\n${tools.map((c, i) => `${i + 1}. \`${c.tool}\`: ${c.does}`).join('\n')}`;
 
 /** The bare tool name in a call: `media.analyze (colour)` is `media.analyze`. */

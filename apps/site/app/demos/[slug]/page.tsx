@@ -19,6 +19,7 @@ import { AddToYourApp } from '../add.tsx';
 import { AgentDemo } from '../demo.tsx';
 import { BeforeAfter } from '../pair.tsx';
 import { Seek } from '../seek.tsx';
+import { ShareFlow } from '../share-flow.tsx';
 import { videoObject } from '../video.ts';
 import { YouTube } from '../youtube.tsx';
 
@@ -108,6 +109,13 @@ export default async function DemoPage({ params }: Props) {
                     <span className="label">03</span>After
                   </a>
                 </li>
+                {d.share && (
+                  <li>
+                    <a href="#share" data-track="Demo jump: share">
+                      <span className="label">04</span>Share it
+                    </a>
+                  </li>
+                )}
               </ol>
             </nav>
           </div>
@@ -189,6 +197,19 @@ export default async function DemoPage({ params }: Props) {
           ))}
         </section>
 
+        {d.share && (
+          <section className="cell dm-act" id="share">
+            <div className="head">
+              <span className="label">04</span>
+              <div>
+                <h2 className="display">{d.share.heading}</h2>
+                <p className="lede">{d.share.lede}</p>
+              </div>
+            </div>
+            <ShareFlow share={d.share} />
+          </section>
+        )}
+
         <section className="cell wt-end">
           <p className="wt-links">
             {s && (
@@ -233,7 +254,13 @@ function Clip({ v, id }: { v: DemoVideo; id?: string }) {
       playsInline
       preload="none"
     >
-      <track kind="captions" srcLang="en" label="English" src={v.captions} default />
+      <track
+        kind="captions"
+        srcLang={v.lang ?? 'en'}
+        label={new Intl.DisplayNames([v.lang ?? 'en'], { type: 'language' }).of(v.lang ?? 'en')}
+        src={v.captions}
+        default
+      />
     </video>
   );
 }

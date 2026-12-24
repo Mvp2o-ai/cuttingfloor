@@ -1,3 +1,4 @@
+import type { Lang } from '../content/langs.ts';
 import { NOT_FROM_AGENT } from './from.tsx';
 
 // Kazi's share links: one per page, so Kazi knows where a visitor came from. Each opens a guest
@@ -50,6 +51,7 @@ export const KAZI_LINKS = {
   'demo-talk': 'PsFVYwBiOA',
   'demo-jingle': 'PsFVYwBiOA',
   'demo-trip': 'PsFVYwBiOA',
+  'demo-thesis': 'PsFVYwBiOA',
   'demo-hum': 'PsFVYwBiOA',
   'demo-bark': 'PsFVYwBiOA',
   'demo-layers': 'PsFVYwBiOA',
@@ -80,6 +82,10 @@ const TEXT = {
     link: 'Pruébalo en vivo en Kazi, gratis',
     how: 'Kazi es nuestro propio agente de IA, en el teléfono o la computadora. Abre con un clip de muestra y lo edita con cuttingfloor mientras miras.',
   },
+  ar: {
+    link: 'جرّبه مباشرة في Kazi، مجاناً',
+    how: 'Kazi هو مساعدنا الذكي، على هاتفك أو حاسوبك. يفتح بمقطع تجريبي ويعدّله على cuttingfloor أمامك.',
+  },
 };
 
 /** A link to try cuttingfloor in Kazi now, from `place`. */
@@ -89,7 +95,7 @@ export function TryKazi({
   label,
 }: {
   place: KaziPlace;
-  lang?: 'en' | 'es';
+  lang?: Lang;
   label?: string;
 }) {
   const t = TEXT[lang];

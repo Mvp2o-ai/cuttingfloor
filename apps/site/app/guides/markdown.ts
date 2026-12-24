@@ -1,15 +1,38 @@
 import { AGENTS } from '../../content/agents.ts';
 import { DEMOS } from '../../content/demos.ts';
-import { guide, guidePath, type Lang } from '../../content/guides.ts';
+import { guide, guidePath, type Lang, translations } from '../../content/guides.ts';
+import { LANGS } from '../../content/langs.ts';
 import { toolCallsMarkdown } from '../../content/tool-calls.ts';
 import { BUILDER_WAYS } from '../../content/ways.ts';
 import { doc, list, pageLink } from '../lib/markdown.ts';
 
-// Each guide as Markdown, in its own language: /guides/<slug>.md and /es/<slug>.md.
+// Each guide as Markdown, in its own language: /guides/<slug>.md and /<lang>/<slug>.md.
 
-const HEAD: Record<Lang, { steps: string; say: string; agents: string; demos: string }> = {
-  en: { steps: 'How', say: 'What to type', agents: 'Do it from your agent', demos: 'Watch' },
-  es: { steps: 'Cómo', say: 'Qué escribir', agents: 'Hazlo desde tu agente', demos: 'Ejemplos' },
+const HEAD: Record<
+  Lang,
+  { steps: string; say: string; clip: string; agents: string; demos: string }
+> = {
+  en: {
+    steps: 'How',
+    say: 'What to type',
+    clip: 'A clip to try it on',
+    agents: 'Do it from your agent',
+    demos: 'Watch',
+  },
+  es: {
+    steps: 'Cómo',
+    say: 'Qué escribir',
+    clip: 'Un clip para probar',
+    agents: 'Hazlo desde tu agente',
+    demos: 'Ejemplos',
+  },
+  ar: {
+    steps: 'الطريقة',
+    say: 'ما تكتبه',
+    clip: 'مقطع للتجربة',
+    agents: 'استخدمه من مساعدك',
+    demos: 'أمثلة',
+  },
 };
 
 export const guideMarkdown = (lang: Lang) => (slug: string) => {
@@ -24,7 +47,7 @@ export const guideMarkdown = (lang: Lang) => (slug: string) => {
     updated: g.updated,
     body: [
       `## ${h.steps}\n\n${g.steps.map((s, i) => `${i + 1}. **${s.title}.** ${s.body}`).join('\n')}`,
-      `## ${h.say}\n\n\`\`\`\n${g.prompt}\n\`\`\``,
+      `## ${h.say}\n\n\`\`\`\n${g.prompt}\n\`\`\`${g.clip ? `\n\n${pageLink(h.clip, g.clip)}` : ''}`,
       g.tools ? toolCallsMarkdown(g.tools, lang) : '',
       g.audience === 'builder'
         ? `## Call it\n\n${BUILDER_WAYS.map((w) => `### ${w.name}\n\n${w.text}${w.snippet ? `\n\n\`\`\`\n${w.snippet.code}\n\`\`\`` : ''}`).join('\n\n')}\n\n- ${pageLink('How to connect', '/how-to-connect#builders')}`
@@ -33,7 +56,11 @@ export const guideMarkdown = (lang: Lang) => (slug: string) => {
         ? `## ${h.demos}\n\n${list(demos.map((d) => `${pageLink(d.title, `/demos/${d.slug}`)} (${d.agent})`))}`
         : '',
       ...g.faqs.map((f) => `## ${f.q}\n\n${f.a}`),
-      g.alternate ? pageLink(lang === 'es' ? 'In English' : 'En español', g.alternate) : '',
+      list(
+        translations(g)
+          .filter((x) => x !== g)
+          .map((x) => pageLink(LANGS[x.lang].name, guidePath(x))),
+      ),
     ]
       .filter(Boolean)
       .join('\n\n'),

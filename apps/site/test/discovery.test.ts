@@ -6,9 +6,11 @@ import { cell } from '../app/lib/markdown.ts';
 import {
   markdownRoute,
   prefersMarkdown,
+  SECTIONS,
   sectionTwinRoute,
   twinPath,
 } from '../app/lib/negotiate.ts';
+import { OTHER_LANGS } from '../content/langs.ts';
 
 // The agent-facing layer: which requests get Markdown, that every public page has a twin that
 // builds, and the discovery files. The site reads skills/ relative to its own folder, as next does.
@@ -73,6 +75,18 @@ describe('the proxy', () => {
     expect(await run('/demos/x.md')).toBe('https://cuttingfloor.ai/md/demos/x');
     expect(await run('/', 'text/html, text/markdown;q=0.1')).toBeNull();
     expect(await run('/alternatives', 'text/markdown')).toBeNull();
+  });
+
+  it('serves every language’s pages as Markdown', async () => {
+    const { config } = await import('../proxy.ts');
+    const sections = config.matcher.find(
+      (m): m is string => typeof m === 'string' && m.startsWith('/:section('),
+    );
+    for (const lang of OTHER_LANGS) {
+      expect(SECTIONS, lang).toContain(lang);
+      expect(sections?.match(/\(([^)]*)\)/)?.[1]?.split('|'), lang).toContain(lang);
+      expect(await run(`/${lang}/x-y.md`)).toBe(`https://cuttingfloor.ai/md/${lang}/x-y`);
+    }
   });
 
   it('still sends signed-in pages through sign-in, whatever they accept', async () => {

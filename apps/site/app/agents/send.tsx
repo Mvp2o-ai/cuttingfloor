@@ -1,5 +1,6 @@
 'use client';
 
+import type { Lang } from '../../content/langs.ts';
 import { kaziUrl } from '../kazi.tsx';
 
 // Not seo.ts: it pulls the pricing and tool tables into the browser bundle.
@@ -32,9 +33,21 @@ const TEXT = {
     subject: 'Configurar cuttingfloor',
     body: 'Conecta cuttingfloor a Kazi, ChatGPT o Claude:',
   },
+  ar: {
+    lead: (app?: string) =>
+      app
+        ? `على هاتفك؟ إضافة cuttingfloor إلى ${app} تتم من الحاسوب.`
+        : 'على هاتفك؟ في معظم التطبيقات تتم إضافة cuttingfloor من الحاسوب.',
+    kazi: 'جرّبه الآن في Kazi، مجاناً',
+    kaziHow: 'Kazi يعمل على هاتفك، ويفتح بمقطع تجريبي يعدّله على cuttingfloor أمامك.',
+    later: 'أو اضبطه لاحقاً:',
+    button: 'أرسل لي خطوات الإعداد',
+    subject: 'إعداد cuttingfloor',
+    body: 'استخدم cuttingfloor في Kazi، أو اربطه بـ ChatGPT أو Claude:',
+  },
 };
 
-export function SendToSelf({ lang = 'en', app }: { lang?: 'en' | 'es'; app?: string }) {
+export function SendToSelf({ lang = 'en', app }: { lang?: Lang; app?: string }) {
   const t = TEXT[lang];
   const url = `${SITE_URL}/connect`;
   const mail = `mailto:?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(`${t.body} ${url}`)}`;

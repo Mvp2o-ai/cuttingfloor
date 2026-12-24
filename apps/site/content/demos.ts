@@ -11,6 +11,8 @@ export type DemoVideo = {
   seconds: number;
   /** WebVTT of what is said, in this video's own times. */
   captions?: string;
+  /** The language spoken, when it isn't English (BCP 47, e.g. "th"). */
+  lang?: string;
   /** 16:9 rather than the default 9:16. */
   wide?: boolean;
   /** Its sound is the point (a voice with no music yet, a hum): sound controls wherever it plays. */
@@ -36,6 +38,46 @@ export type DemoWord = {
   text: string;
   /** The turn (0-based) that cuts it. */
   cut?: number;
+};
+
+/** One block of an answer in a chat: a paragraph (its lead in bold), a table, or a quote. */
+export type DemoAnswer =
+  | { text: string; lead?: string }
+  | { table: string[][] }
+  | { quote: string };
+
+/**
+ * The free share for discussion after the edit, told as one person sending it and one recipient
+ * asking Kazi about it. Recreated from a real share between test accounts: the questions and
+ * Kazi's answers are real, shortened only by cutting.
+ */
+export type DemoShare = {
+  heading: string;
+  lede: string;
+  /** Under the steps: where the answers came from. */
+  note: string;
+  /** Five, in order: share, people, documents, send, a recipient asks Kazi. */
+  steps: { title: string; line: string }[];
+  sender: string;
+  /** The video's name on its Kazi page. */
+  name: string;
+  /** A frame of the finished video as the editor shows it, and as its Kazi page shows it. */
+  frame: string;
+  pageFrame: string;
+  /** Who it goes to, by how the sender knows them; the addresses are made up. */
+  groups: { role: string; people: { name: string; email: string }[] }[];
+  documents: { name: string; size: string }[];
+  message: string;
+  /** The recipient who asks Kazi (one of the people above). */
+  viewer: { name: string; email: string };
+  qa: {
+    question: string;
+    /** What Kazi read or watched to answer, as its activity line says. */
+    read: string;
+    answer: DemoAnswer[];
+    /** The document open beside the chat: a short excerpt, its key line marked. */
+    open: { file: string; heading: string; body: DemoAnswer[] };
+  }[];
 };
 
 export type Demo = {
@@ -65,6 +107,8 @@ export type Demo = {
   extra?: (DemoVideo & { caption: string })[];
   transcript: DemoWord[];
   turns: DemoTurn[];
+  /** The share for discussion afterwards, shown as its own act. */
+  share?: DemoShare;
 };
 
 // One dancer's routine filmed six ways in a parking garage at night (generated footage, edited for
@@ -466,6 +510,282 @@ const LISTING: Demo = {
       },
     },
   ],
+};
+
+// A PhD candidate's defense deck and her own recording of the talk in Urdu, which don't line up
+// (a fictional thesis with illustrative data; slides made as her deck, the narration generated as
+// her recording), made into a narrated video for real by cuttingfloor.
+const THESIS: Demo = {
+  id: 'thesis',
+  slug: 'turn-your-thesis-into-a-narrated-video',
+  title: 'Turn your thesis defense into a narrated video, in your own language',
+  description:
+    'A PhD candidate gives ChatGPT her 17 defense slides and a recording of herself presenting them in Urdu. cuttingfloor puts each slide on screen as she talks about it, brings 11 of them to life in step with her words (numbers counting up, points arriving as she names them, a pointer on the result), adds her field photos, a card for each part in English and Urdu, English subtitles and quiet piano under her voice: a 3:48 video for her committee.',
+  steps: [
+    'Found where each part of her talk starts: the 16 longest pauses in her recording split it into 17 parts, one for each slide.',
+    'Took each slide out of her deck as a still and held it on screen for exactly as long as she talks about it.',
+    'Shortened the long pauses between parts so the video moves, and kept every word she said.',
+    'Made a card for each part of the thesis (introduction, methods, findings, conclusion), in English with the Urdu below it.',
+    'Brought 11 of the 17 slides to life in step with what she says: the +68% and her sample sizes count up, each research question and recommendation arrives as she names it, the six markets drop onto the map, and the bars grow as she describes them.',
+    'Pointed at what matters as she says it: the gap in the literature, and the construction workers who lose 41%.',
+    'Put her six field photos in where they back up the argument, each with a slow push in: a vendor on the problem, a water point as she asks what helps, a construction worker as she says the most physical work loses most, a shaded lane, her interview, a rickshaw driver on her last thought.',
+    'Added English subtitles of what she says, timed to her speech, and made an SRT file of them for the committee.',
+    'Made quiet music for it, piano and a warm pad that stay under her voice, ending on one held chord.',
+    'Measured the loudness, kept peaks under −1 dB and exported it wide for her committee.',
+  ],
+  uploaded: '2026-12-24',
+  guide: 'turn-your-thesis-into-a-video',
+  moments: [
+    { name: 'Title and introduction', start: 0, end: 79 },
+    { name: 'Methods', start: 79, end: 114 },
+    { name: 'Findings', start: 114, end: 150.8 },
+    { name: 'Conclusion and thanks', start: 150.8, end: 223.4 },
+  ],
+  agent: 'ChatGPT',
+  raw: {
+    src: '/demo/thesis/raw.mp4',
+    poster: '/demo/thesis/raw.jpg',
+    label: 'defense-slides.mp4 + urdu-narration.mp3 · 3:28',
+    seconds: 207.6,
+    wide: true,
+    lang: 'ur',
+  },
+  transcript: [
+    { text: 'السلام علیکم۔ میرا نام عائشہ رحمان ہے… (introduces her thesis, Heat and the Street)' },
+    { text: '[a long pause]', cut: 0 },
+    { text: 'Days above 40°C are rising in Karachi; who loses the day’s wage?' },
+    { text: 'Three research questions, the literature and the gap, the framework' },
+    { text: 'Six markets, the methods, the fieldwork' },
+    { text: 'Findings: hours fall, income falls 31%, shade and water halve the loss' },
+    { text: 'Discussion, contributions, recommendations, limits' },
+    { text: 'Thanks to her supervisor and to the workers; questions welcome' },
+  ],
+  turns: [
+    {
+      prompt:
+        'Here are my thesis defense slides and a recording of me presenting them in Urdu. They don’t line up. Make a video for my committee: put each slide on screen while I talk about it, add a title card for each part (introduction, methods, findings, conclusion), use my field photos where they fit, bring the slides to life with the numbers and points appearing as I say them, add English subtitles of what I say, and put quiet piano music under my voice. Give me the subtitles as an SRT file too.',
+      reply:
+        'I’ll find where each part of your talk starts from your pauses and words, hold each slide on screen for as long as you speak about it, animate the slides in step with your words, and add the cards, your photos, English subtitles and quiet piano under your voice.',
+      calls: [
+        { fn: 'media.upload', note: 'your slides, recording and photos' },
+        { fn: 'media.import', note: 'your slides, recording and photos' },
+        { fn: 'media.analyze', note: 'every word, in Urdu' },
+        { fn: 'media.analyze', note: 'the pauses between parts' },
+        { fn: 'media.import', note: 'each slide as a still, 17 of them' },
+        { fn: 'create.motion', note: 'four part cards, English and Urdu' },
+        { fn: 'create.motion', note: '11 slides animated, each as long as you talk about it' },
+        { fn: 'timeline.create', note: 'wide, 30 fps' },
+        { fn: 'edit.batch', note: 'slides, cards, photos, your voice and English subtitles' },
+        { fn: 'render.frames', note: 'checked every part' },
+        { fn: 'edit.batch', note: 'closed four one-frame gaps' },
+        {
+          fn: 'edit.batch',
+          note: 'the animated slides in place of the stills, photos with a slow push in',
+        },
+        { fn: 'score.create', note: 'a slow speed whose beats fall on frames' },
+        { fn: 'score.batch', note: 'piano and a warm pad, looped under the talk' },
+        { fn: 'score.render', note: 'the music' },
+        { fn: 'edit.batch', note: 'the music under your voice' },
+        { fn: 'media.analyze', note: 'loudness, ten seconds at a time' },
+        { fn: 'export.video', note: 'wide, 3:48' },
+        { fn: 'export.timeline', note: 'the subtitles as SRT and VTT' },
+      ],
+      status: 'Timing your slides to your talk…',
+      done: 'Here it is: 3:48, every slide on screen while you talk about it, a card for each part in English and Urdu, 11 slides that build as you speak, your field photos, English subtitles and quiet piano under your voice. The subtitles are also an SRT file. Want a 60-second vertical clip of your key finding, or Urdu subtitles as well?',
+      video: {
+        src: '/demo/thesis/cut.mp4',
+        poster: '/demo/thesis/cut.jpg',
+        label: 'heat-and-the-street.mp4 · 3:48',
+        seconds: 227.8,
+        wide: true,
+        captions: '/demo/thesis/cut.vtt',
+      },
+    },
+  ],
+  share: {
+    heading: 'Share it. Let Kazi answer the questions.',
+    lede: 'She sends her defense to her supervisor, her committee and her classmates, with the thesis behind it. Each of them can ask Kazi about it. Kazi reads her documents and watches her video. Sharing is free.',
+    note: "Kazi's answers are real, from a test share of this thesis, shortened. The thesis and its data are illustrative.",
+    steps: [
+      { title: 'Share for discussion', line: 'Under her video, in the chat where she made it.' },
+      {
+        title: 'Add the people',
+        line: 'Her supervisor, her committee and her classmates: as many as she likes.',
+      },
+      {
+        title: 'Add the documents',
+        line: 'The thesis, the survey data, the interview guide and the slides.',
+      },
+      { title: 'Send', line: 'Each of them gets an email with a link to watch and discuss.' },
+      {
+        title: 'A classmate asks Kazi',
+        line: 'Sana signs in free, opens the video, and asks Kazi about it. Kazi answers from the documents and the video.',
+      },
+    ],
+    sender: 'Ayesha Rahman',
+    name: 'Heat and the Street',
+    frame: '/demo/thesis-share/frame.jpg',
+    pageFrame: '/demo/thesis-share/page-frame.jpg',
+    groups: [
+      {
+        role: 'Supervisor',
+        people: [{ name: 'Dr. Farhan Qureshi', email: 'f.qureshi@example.edu' }],
+      },
+      {
+        role: 'Committee',
+        people: [
+          { name: 'Dr. Nadia Hussain', email: 'n.hussain@example.edu' },
+          { name: 'Dr. Imran Sheikh', email: 'i.sheikh@example.edu' },
+          { name: 'Prof. Mehreen Ali', email: 'm.ali@example.edu' },
+        ],
+      },
+      {
+        role: 'Classmates',
+        people: [
+          { name: 'Sana Malik', email: 'sana.malik@example.edu' },
+          { name: 'Bilal Ahmed', email: 'bilal.ahmed@example.edu' },
+          { name: 'Zara Khan', email: 'zara.khan@example.edu' },
+          { name: 'Omar Farooq', email: 'omar.farooq@example.edu' },
+        ],
+      },
+    ],
+    documents: [
+      { name: 'heat-and-the-street-thesis.pdf', size: '178 KB' },
+      { name: 'survey-data.csv', size: '35 KB' },
+      { name: 'interview-guide.pdf', size: '56 KB' },
+      { name: 'defense-slides.pdf', size: '1.4 MB' },
+    ],
+    message:
+      'Here is my defense talk as a video, with the thesis, the survey data, the interview guide and the slides. Ask Kazi anything before Thursday, and tell me what is unclear.',
+    viewer: { name: 'Sana Malik', email: 'sana.malik@example.edu' },
+    qa: [
+      {
+        question:
+          'How exactly did she measure the income loss on hot days, and is it self-reported?',
+        read: 'Read heat-and-the-street-thesis.pdf, survey-data.csv, defense-slides.pdf',
+        answer: [
+          {
+            text: "I've confirmed the 31% / 28% / 35% / 41% figures reproduce exactly as the mean of each worker's own cool-day-to-hot-day income drop.",
+          },
+          {
+            text: 'In the in-person survey of 412 workers across six Karachi markets (April–June 2025), workers reported their typical daily earnings across temperature bands. Averaging these individual drops gives the headline figures in Section 5.2 (Table 2).',
+          },
+          {
+            lead: 'Yes, the income figures are self-reported,',
+            text: 'but with important methodological safeguards: the daily diary calculations agreed with the cross-sectional recall survey within one percentage point on income loss (Section 4.5).',
+          },
+          {
+            text: 'If a committee member raises the critique that recall bias might inflate the reported income losses, her strongest defense points are: prospective diary alignment, mechanistic coherence, objective temperature controls.',
+          },
+        ],
+        open: {
+          file: 'heat-and-the-street-thesis.pdf',
+          heading: '4. Study area and methods',
+          body: [
+            {
+              lead: '4.2 Survey (April to June 2025).',
+              text: '412 workers were surveyed in person, in Urdu: 280 street vendors, 77 rickshaw drivers and 55 construction workers.',
+            },
+            {
+              lead: '4.3 Daily diaries (May to July 2025).',
+              text: '60 of the surveyed workers (20 from each occupation) kept a daily diary for 90 days, recording hours worked, income and the time they stopped work.',
+            },
+            {
+              quote:
+                "4.5 Analysis. The diary results were used to check the survey's self-reported figures; the two agreed within one percentage point on income loss.",
+            },
+          ],
+        },
+      },
+      {
+        question:
+          'From the survey data: which of the six markets loses the most income on hot days? And how do the women vendors compare with the men?',
+        read: 'Analyzed survey-data.csv (412 rows)',
+        answer: [
+          {
+            lead: 'Clifton leads, but the spread is tiny and it’s a composition effect.',
+            text: '',
+          },
+          {
+            table: [
+              ['Market', 'n', 'Mean loss'],
+              ['Clifton', '77', '32.6%'],
+              ['Lyari', '71', '31.3%'],
+              ['Gulshan', '61', '30.8%'],
+              ['Saddar', '60', '30.6%'],
+              ['Korangi', '81', '30.3%'],
+              ['Orangi', '62', '29.8%'],
+            ],
+          },
+          {
+            text: 'Clifton has the highest share of construction workers (16.9% of its sample), and construction is the highest-loss occupation at 41%.',
+          },
+          {
+            lead: 'Women vs men vendors: essentially identical on income loss.',
+            text: 'Women 28.6%, men 27.6%: not statistically distinguishable (p = 0.33). A real difference does show up on heat illness: 27% of women vendors reported heat illness last summer against 15% of men.',
+          },
+        ],
+        open: {
+          file: 'survey-data.csv',
+          heading: 'survey-data.csv · 412 rows',
+          body: [
+            {
+              table: [
+                ['id', 'market', 'occupation', 'gender', '<35°C', '>40°C'],
+                ['R001', 'Gulshan', 'vendor', 'male', '2390', '2050'],
+                ['R002', 'Clifton', 'vendor', 'male', '2260', '1590'],
+                ['R003', 'Lyari', 'vendor', 'female', '2510', '1820'],
+                ['R004', 'Clifton', 'vendor', 'male', '2140', '1580'],
+                ['R005', 'Korangi', 'vendor', 'female', '2620', '1910'],
+                ['R006', 'Orangi', 'vendor', 'male', '2380', '1730'],
+                ['R007', 'Saddar', 'vendor', 'male', '2750', '1990'],
+                ['R008', 'Clifton', 'vendor', 'female', '2300', '1630'],
+              ],
+            },
+          ],
+        },
+      },
+      {
+        question:
+          'In the video, when does she talk about shade and water, and what exactly does she say?',
+        read: 'Watched the video',
+        answer: [
+          {
+            lead: '02:21 to 02:30',
+            text: '(Slide 11: “Shade and water halve the loss”). On-screen English subtitle:',
+          },
+          {
+            quote:
+              '“Third finding, and this one gives hope. Where there was shade and drinking water, the loss was cut in half.”',
+          },
+          {
+            lead: '02:56 to 03:02',
+            text: '(Slide 14: Policy recommendations): “shaded spaces in markets, free drinking-water points…”',
+          },
+          {
+            text: 'Her slides omit the “only one of the two (35%)” bar entirely, showing only the 31% vs. 15% contrast. If a committee member reads Table 3 closely, they may ask why having one intervention alone fails to provide intermediate protection.',
+          },
+        ],
+        open: {
+          file: 'heat-and-the-street-thesis.pdf',
+          heading: '5.3 Shade and water halve the loss',
+          body: [
+            {
+              table: [
+                ['At the place of work', 'Workers', 'Income lost'],
+                ['Neither shade nor a water point', '212', '31%'],
+                ['Only one of the two', '155', '35%'],
+                ['Both shade and a water point', '45', '15%'],
+              ],
+            },
+            {
+              text: 'Workers with both shade and a drinking-water point lost half as much as those with neither. Having only one of the two did not help.',
+            },
+          ],
+        },
+      },
+    ],
+  },
 };
 
 // A creator's raw tips video, four takes (generated footage, edited for real by cuttingfloor).
@@ -2943,6 +3263,7 @@ const ROMAN: Demo = {
 };
 
 export const DEMOS: Demo[] = [
+  THESIS,
   SHORTS,
   LAYERS,
   ROMAN,

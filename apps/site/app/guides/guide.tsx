@@ -1,18 +1,27 @@
 import type { Metadata } from 'next';
 import { API_URL } from '../../content/clients.ts';
 import { DEMOS } from '../../content/demos.ts';
-import { type Guide, guidePath, type Lang } from '../../content/guides.ts';
+import {
+  type Guide,
+  guideLanguages,
+  guidePath,
+  type Lang,
+  translations,
+} from '../../content/guides.ts';
+import { LANGS } from '../../content/langs.ts';
 import { BUILDER_WAYS } from '../../content/ways.ts';
 import { AgentBlock } from '../agents/block.tsx';
 import { DemoCards } from '../demos/cards.tsx';
 import { WayCard } from '../how-to-connect/card.tsx';
 import { LiveCard } from '../live-card.tsx';
+import { SITE_URL } from '../seo.ts';
 import { Breadcrumbs, Footer, formatDate, JsonLd, Nav, SIGN_UP } from '../shell.tsx';
 import { ToolCalls } from '../tool-calls.tsx';
 import { Copy } from '../walkthroughs/copy.tsx';
 
-// One template for every guide, English (/guides/<slug>) or Spanish (/es/<slug>). Nothing here
-// knows which guide it is showing; the words around the data come in the guide's language. An
+// One template for every guide, English (/guides/<slug>) or another language (/<lang>/<slug>).
+// Nothing here knows which guide it is showing; the words around the data come in the guide's
+// language, and the page runs in its direction (right to left for Arabic and Urdu). An
 // engineers' guide (audience 'builder') shows the ways to call the API where others show the
 // agents, and asks for a key rather than offering the live demo.
 
@@ -20,6 +29,7 @@ const TEXT: Record<
   Lang,
   {
     label: string;
+    home: string;
     updated: string;
     start: string;
     watch: string;
@@ -29,16 +39,18 @@ const TEXT: Record<
     promptHead: string;
     typed: string;
     copy: string;
+    clip: string;
+    copyLink: string;
     demos: string;
     demosHead: string;
     demosNote?: string;
     questions: string;
     asked: string;
-    other: string;
   }
 > = {
   en: {
     label: 'Guide',
+    home: 'Home',
     updated: 'Updated',
     start: 'Start free',
     watch: 'Watch it edit',
@@ -48,14 +60,16 @@ const TEXT: Record<
     promptHead: 'What to type.',
     typed: 'Paste it into your agent, or say it your way',
     copy: 'Copy prompt',
+    clip: 'No video of your own handy? Send your agent this clip with the prompt:',
+    copyLink: 'Copy link',
     demos: 'Watch',
     demosHead: 'Real edits, real agents.',
     questions: 'Questions',
     asked: 'Asked.',
-    other: 'En español',
   },
   es: {
     label: 'Guía',
+    home: 'Inicio',
     updated: 'Actualizado el',
     start: 'Empieza gratis',
     watch: 'Míralo editar',
@@ -65,20 +79,40 @@ const TEXT: Record<
     promptHead: 'Qué escribir.',
     typed: 'Pégalo en tu agente, o dilo a tu manera',
     copy: 'Copiar',
+    clip: '¿No tienes un video a mano? Manda este clip a tu agente con el texto:',
+    copyLink: 'Copiar enlace',
     demos: 'Ejemplos',
     demosHead: 'Ediciones reales, agentes reales.',
     demosNote:
       'El primer ejemplo es en español; los demás están en inglés y funcionan igual con un video en español.',
     questions: 'Preguntas',
     asked: 'Preguntas frecuentes.',
-    other: 'In English',
+  },
+  ar: {
+    label: 'دليل',
+    home: 'الرئيسية',
+    updated: 'آخر تحديث',
+    start: 'ابدأ مجاناً',
+    watch: 'شاهد المونتاج',
+    steps: 'الطريقة',
+    stepsHead: 'خطوات قليلة، كلها بالكلام.',
+    prompt: 'ماذا تقول',
+    promptHead: 'ما تكتبه.',
+    typed: 'الصقه في مساعدك، أو قله بطريقتك',
+    copy: 'نسخ',
+    clip: 'ليس معك فيديو الآن؟ أرسل هذا المقطع إلى مساعدك مع النص:',
+    copyLink: 'نسخ الرابط',
+    demos: 'أمثلة',
+    demosHead: 'مونتاج حقيقي، بمساعدين حقيقيين.',
+    demosNote: 'الأمثلة بالإنجليزية، لكن الطريقة نفسها تنجح مع فيديو بالعربية.',
+    questions: 'أسئلة',
+    asked: 'أسئلة شائعة.',
   },
 };
 
 export function guideMetadata(g: Guide): Metadata {
   const path = guidePath(g);
-  const languages: Record<string, string> = { [g.lang]: path };
-  if (g.alternate) languages[g.lang === 'es' ? 'en' : 'es'] = g.alternate;
+  const languages = guideLanguages(g);
   return {
     title: g.metaTitle,
     description: g.metaDescription,
@@ -88,7 +122,7 @@ export function guideMetadata(g: Guide): Metadata {
       url: path,
       title: g.metaTitle,
       description: g.metaDescription,
-      locale: g.lang === 'es' ? 'es_MX' : 'en_US',
+      locale: LANGS[g.lang].locale,
     },
   };
 }
@@ -119,6 +153,16 @@ function BuilderWays({ n }: { n: string }) {
   );
 }
 
+/** Blocks only in English (the live card, demo cards, footer) keep English and its direction. */
+function English({ lang, children }: { lang: Lang; children: React.ReactNode }) {
+  if (lang === 'en') return children;
+  return (
+    <div lang="en" dir="ltr" style={{ display: 'contents' }}>
+      {children}
+    </div>
+  );
+}
+
 export function GuideView({ g }: { g: Guide }) {
   const builder = g.audience === 'builder';
   const t = builder
@@ -131,6 +175,7 @@ export function GuideView({ g }: { g: Guide }) {
     (k) => (k !== 'tools' || g.tools) && (k !== 'demos' || demos.length),
   );
   const at = (k: string) => String(shown.indexOf(k) + 3).padStart(2, '0');
+  const others = translations(g).filter((x) => x !== g);
   return (
     <>
       <JsonLd data={howTo(g)} />
@@ -147,25 +192,29 @@ export function GuideView({ g }: { g: Guide }) {
         }}
       />
       <Nav />
-      <main className="frame wt" lang={g.lang}>
+      <main className="frame wt" lang={g.lang} dir={LANGS[g.lang].dir}>
         <section className="cell wt-head marks">
           <span className="mark-b" />
-          <Breadcrumbs trail={[{ name: g.title, href: path }]} />
+          <Breadcrumbs trail={[{ name: g.title, href: path }]} home={t.home} />
           <span className="label">{t.label}</span>
           <h1 className="display">{g.title}</h1>
           <p className="lede wt-answer">{g.answer}</p>
-          {!builder && <LiveCard />}
+          {!builder && (
+            <English lang={g.lang}>
+              <LiveCard />
+            </English>
+          )}
           <p className="wt-byline">
             {t.updated} <time dateTime={g.updated}>{formatDate(g.updated, g.lang)}</time> · Ken
             Wiltshire
-            {g.alternate && (
-              <>
+            {others.map((x) => (
+              <span key={x.lang}>
                 {' · '}
-                <a href={g.alternate} hrefLang={g.lang === 'es' ? 'en' : 'es'}>
-                  {t.other}
+                <a href={guidePath(x)} hrefLang={x.lang} lang={x.lang} dir={LANGS[x.lang].dir}>
+                  {LANGS[x.lang].name}
                 </a>
-              </>
-            )}
+              </span>
+            ))}
           </p>
           <div className="actions">
             {builder ? (
@@ -218,6 +267,12 @@ export function GuideView({ g }: { g: Guide }) {
               <Copy text={g.prompt} label={t.copy} />
             </figcaption>
           </figure>
+          {g.clip && (
+            <p className="wt-links">
+              {t.clip} <a href={g.clip}>{`${SITE_URL}${g.clip}`}</a>{' '}
+              <Copy text={`${SITE_URL}${g.clip}`} label={t.copyLink} />
+            </p>
+          )}
         </section>
 
         {g.tools && <ToolCalls tools={g.tools} lang={g.lang} n={at('tools')} />}
@@ -235,7 +290,9 @@ export function GuideView({ g }: { g: Guide }) {
                 {t.demosNote && <p className="compare-lede">{t.demosNote}</p>}
               </div>
             </div>
-            <DemoCards demos={demos} />
+            <English lang={g.lang}>
+              <DemoCards demos={demos} />
+            </English>
           </section>
         )}
 
@@ -255,7 +312,9 @@ export function GuideView({ g }: { g: Guide }) {
             ))}
           </div>
         </section>
-        <Footer />
+        <English lang={g.lang}>
+          <Footer />
+        </English>
       </main>
     </>
   );
