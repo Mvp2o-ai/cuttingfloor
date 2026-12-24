@@ -53,14 +53,6 @@ export const REVIEW_SCHEMA = z.toJSONSchema(SkillReview, {
   io: 'output',
 }) as Record<string, unknown>;
 
-/** The stages the brief names, in order, each the fraction of the review done once reached. */
-export const REVIEW_STAGES = [
-  'Checking against existing skills',
-  'Checking the account against the record',
-  'Weighing what it teaches',
-  'Writing the verdict',
-] as const;
-
 /** One review of a skill offered for a video, kept with the video's rounds. */
 export interface RoundEntry {
   round: number;
@@ -211,10 +203,4 @@ export async function reviewMaterial(input: {
       .join('\n');
   }
   return material;
-}
-
-/** How far along a review is, from the stage its run last reported. */
-export function stageProgress(note: string | undefined): number {
-  const i = REVIEW_STAGES.findIndex((s) => note?.startsWith(s));
-  return i < 0 ? 0.05 : 0.1 + (0.85 * i) / REVIEW_STAGES.length;
 }

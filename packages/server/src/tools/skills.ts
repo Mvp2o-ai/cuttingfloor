@@ -20,7 +20,6 @@ import {
   reviewMaterial,
   SKILL_CONTRIBUTIONS,
   SKILL_ROUNDS,
-  stageProgress,
 } from '../skill-review/review.ts';
 import type { ServerDeps, ToolDef, ToolHost } from '../tool-set.ts';
 
@@ -234,12 +233,11 @@ export function registerSkillTools(
         });
         started = true;
         signal.addEventListener('abort', () => void runs.cancel(run_id).catch(() => undefined));
-        progress(0.05, 'Waiting for the reviewer');
+        progress(0.1, 'Waiting for the reviewer');
         let run = await runs.get(run_id, 60);
         while (run.status === 'queued' || run.status === 'running') {
           signal.throwIfAborted();
-          const note = run.progress?.note;
-          if (note) progress(stageProgress(note), note);
+          if (run.status === 'running') progress(0.5, 'Reviewing the skill');
           else alive();
           run = await runs.get(run_id, 60);
         }
