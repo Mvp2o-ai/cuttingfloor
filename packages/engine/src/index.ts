@@ -35,6 +35,7 @@ export { excerptPicture, excerptSound, type Span } from './excerpt.ts';
 export {
   BIN,
   engineVersions,
+  fontsCovering,
   installedFonts,
   renderLoad,
   run,

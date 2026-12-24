@@ -478,11 +478,17 @@ export const EditArgs = {
       ),
   }),
   'filter.set': z.object({
-    filter_id: z.string(),
+    filter_id: z
+      .string()
+      .describe("The effect's id: what filter.add returned as clip_id, or timeline.get lists"),
     params: z.record(z.string(), z.unknown()).optional().describe('Merged into its params'),
     enabled: z.boolean().optional(),
   }),
-  'filter.remove': z.object({ filter_id: z.string() }),
+  'filter.remove': z.object({
+    filter_id: z
+      .string()
+      .describe("The effect's id: what filter.add returned as clip_id, or timeline.get lists"),
+  }),
   'adjustment.add': z.object({
     track_id: z.string().describe('A video track; the effects reach every track below it'),
     at_seconds: seconds.optional().describe('Default: after the last clip on the track'),
@@ -684,7 +690,7 @@ const NoPathSource = z.object({
     .string()
     .min(1)
     .describe(
-      "Not on this server: it can't read the user's or the chat's files. Stage a file with media.upload",
+      "Not on this server: it can't read the user's, the chat's or your workspace's files. Stage a file with media.upload",
     ),
 });
 
@@ -706,7 +712,7 @@ const RemoteSources = [
       .min(6)
       .max(Math.ceil((MEDIA_LIMITS.inlineBytes * 4) / 3) + 200)
       .describe(
-        `A small file written out as a data: URI (data:image/png;base64,…), up to ${MEDIA_LIMITS.inlineBytes / 1024 ** 2} MB: a logo, a still, a short sound. Bigger files go through media.upload`,
+        `A small file written out as a data: URI (data:image/png;base64,…), up to ${MEDIA_LIMITS.inlineBytes / 1024 ** 2} MB: a logo, a still, a short sound. Bigger files, or any file you can read and PUT as it is, go through media.upload`,
       ),
     sha256: z
       .string()
@@ -1703,6 +1709,12 @@ export const MediaListResult = z.object({
         received_bytes: z.number(),
         bytes: z.number().nullable().describe('The size given when the upload began, if any'),
         complete: z.boolean().describe('All sent: media.import {source: {upload_id}} takes it'),
+        arriving_at: z
+          .string()
+          .optional()
+          .describe(
+            'While not complete: when bytes last came in (a part sent in parts counts once whole)',
+          ),
         created_at: z.string(),
         expires_at: z.string(),
         expiry: z.string().describe('expires_at in words: how long is left to import it'),

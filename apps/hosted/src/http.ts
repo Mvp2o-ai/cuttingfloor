@@ -15,7 +15,7 @@ import {
   SavedCredentialStore,
   type SavedKeys,
 } from '@cuttingfloor/credentials';
-import { type AccountGetResult, CfError } from '@cuttingfloor/schema';
+import { type AccountGetResult, CfError, uploadFallback } from '@cuttingfloor/schema';
 import {
   answerSounds,
   attachment,
@@ -1178,12 +1178,19 @@ const UPLOAD_CORS = {
  * A signed upload URL: PUT sends the file (whole, or a part with Content-Range), HEAD and GET
  * say how much has arrived. The signature is the credential, so browsers may send it too.
  */
+/** What every refusal on an upload link carries: the upload page, the way in when this keeps failing. */
+function fallbackOf(runtime: Runtime): { hint?: string } {
+  const hint = uploadFallback(runtime.config.uploadPage);
+  return hint ? { hint } : {};
+}
+
 async function handleUpload(
   runtime: Runtime,
   req: IncomingMessage,
   res: ServerResponse,
   url: URL,
 ): Promise<void> {
+  const fallback = fallbackOf(runtime);
   if (req.method === 'OPTIONS') {
     res.writeHead(204, UPLOAD_CORS).end();
     return;
@@ -1235,7 +1242,10 @@ async function handleUpload(
   );
   if (!target) {
     req.resume();
-    reply(403, { error: 'invalid or expired upload link; call media.upload for a new one' });
+    reply(403, {
+      error: 'invalid or expired upload link; call media.upload for a new one',
+      ...fallback,
+    });
     return;
   }
   if (sub?.[2] === 'share') {
@@ -1273,7 +1283,7 @@ async function handleUpload(
   }
   if (req.method === 'HEAD' || req.method === 'GET') {
     const state = await runtime.uploads.state(target.owner, target.id);
-    if (!state) reply(404, { error: 'no such upload, or it was imported or expired' });
+    if (!state) reply(404, { error: 'no such upload, or it was imported or expired', ...fallback });
     else reply(200, { ...state }, state);
     return;
   }
@@ -1334,7 +1344,7 @@ async function handleUpload(
         : { received: error.received, complete: error.complete };
     reply(
       error.status,
-      { error: error.message, ...(state ? { received: state.received } : {}) },
+      { error: error.message, ...(state ? { received: state.received } : {}), ...fallback },
       state,
     );
   }
@@ -1382,6 +1392,7 @@ async function handleUploadParts(
     state?: { received: number; complete: boolean },
   ) => void,
 ): Promise<void> {
+  const fallback = fallbackOf(runtime);
   try {
     if (what === 'complete') {
       req.resume();
@@ -1443,7 +1454,7 @@ async function handleUploadParts(
         : { received: error.received, complete: error.complete };
     reply(
       error.status,
-      { error: error.message, ...(state ? { received: state.received } : {}) },
+      { error: error.message, ...(state ? { received: state.received } : {}), ...fallback },
       state,
     );
   }

@@ -41,6 +41,7 @@ import {
   mediaResolver,
   nestedIdsIn,
   previewFrames,
+  textsIn,
   timelineImage,
   timelineResolver,
   timelineWaveform,
@@ -137,7 +138,7 @@ const EDIT_DESCRIPTIONS: Record<EditTool, { title: string; description: string }
   'filter.add': {
     title: 'Add effect',
     description:
-      "Apply an effect to a clip, every clip on a track, or the whole timeline: picture effects (colour, LUT, blur, vignette, chroma key, glitch, denoise and more) on video, sound effects (EQ, compressor, noise_reduction, voice_denoise, pitch and more) on audio. Order matters: effects run in the order added (a track's before a clip's own). Picture numbers take keyframes, except glitch, denoise and chroma_key tolerance; sound params are constants. A wrong name or param is refused with the full list, ranges, units and defaults (also at video://catalog/effects); timeline.get shows every param applied. Returns its id as clip_id.",
+      "Apply an effect to a clip, every clip on a track, or the whole timeline: picture effects (colour, LUT, blur, vignette, chroma key, glitch, denoise and more) on video, sound effects (EQ, compressor, noise_reduction, voice_denoise, pitch and more) on audio. Order matters: effects run in the order added (a track's before a clip's own). Picture numbers take keyframes, except glitch, denoise and chroma_key tolerance; sound params are constants. voice_denoise and dereverb clean one media clip's own source, so they go on a clip, not a track or the timeline. A wrong name or param is refused with the full list, ranges, units and defaults (also at video://catalog/effects); timeline.get shows every param applied. Returns the effect's id as clip_id.",
   },
   'filter.set': {
     title: 'Set effect',
@@ -349,7 +350,7 @@ async function applyAndReply(
   const rt = deps.runtime;
   const owner = deps.owner();
   const base = await rt.timelines.get(owner, baseId);
-  await assertFonts(fontsIn(ops));
+  await assertFonts(fontsIn(ops), textsIn(ops).join(''));
   const media = await mediaResolver(rt, owner, mediaIdsIn(ops));
   const nestable = await timelineResolver(rt, owner, nestedIdsIn(ops));
   // Word-range clips and captions read the transcript media.analyze found, and speed changes

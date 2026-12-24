@@ -28,6 +28,7 @@ import {
   type MediaRef,
   mediaNotReady,
   type ToolError,
+  uploadFallback,
 } from '@cuttingfloor/schema';
 import { createBLAKE3 } from 'hash-wasm';
 import { BIN, run } from './exec.ts';
@@ -562,8 +563,7 @@ export class MediaLibrary {
 
   /** How a file on the user's phone or computer gets here, for hints. */
   #fromUser(): string {
-    const page = this.config.uploadPage ? ` or their upload page, ${this.config.uploadPage}` : '';
-    return `A file on the user's phone or computer must be staged first (media.upload${page})`;
+    return `A file on the user's device or in your own workspace must be staged first with media.upload: its url takes an HTTP PUT of the file's bytes from code that can read it, or the user sends it there. ${uploadFallback(this.config.uploadPage)}`.trim();
   }
 
   /**
@@ -683,7 +683,8 @@ export class MediaLibrary {
           .replace(/[^.\w]/g, '');
         const key = own(`source${ext || '.bin'}`);
         const dest = await scratch.reserve(key);
-        const direct = directDownloadUrl(record.source.url);
+        const given = record.source.url;
+        const direct = directDownloadUrl(given);
         const got = await download(direct, dest, {
           maxBytes: Math.min(this.config.maxDownloadBytes, options.maxBytes ?? Infinity),
           ...(options.maxBytes !== undefined &&
@@ -702,10 +703,21 @@ export class MediaLibrary {
         }).catch((error: unknown) => {
           // A video's page, or a share that needs signing in, sends a web page instead of the file.
           if (error instanceof CfError && error.detail?.web_page) {
-            throw new CfError(error.code, error.message, {
-              detail: error.detail,
-              hint: `The server imports only the file itself, never a page about it: a video site's page (YouTube, Vimeo, TikTok, Instagram) or a private share sends a web page. ${this.#fromUser()}; a public link that downloads the file directly also imports`,
-            });
+            // A Drive or Dropbox share the server turned into a download, answered by a page:
+            // the file isn't open to anyone with the link.
+            const share = direct !== given ? shareService(given) : null;
+            throw new CfError(
+              error.code,
+              share
+                ? `This ${share} file isn't shared with anyone who has the link, so the server can't download it: ${error.message}`
+                : error.message,
+              {
+                detail: error.detail,
+                hint: share
+                  ? `Shared as "Anyone with the link", the same link imports. ${this.#fromUser()}`
+                  : `The server imports only the file itself, never a page about it: a video site's page (YouTube, Vimeo, TikTok, Instagram) or a private share sends a web page. A public link that downloads the file directly imports. ${this.#fromUser()}`,
+              },
+            );
           }
           // A link that needs signing in, or one only the chat app can open, fails here.
           if (
@@ -1623,4 +1635,12 @@ export function upgradeAnalysis(name: string, value: unknown): unknown {
 /** The name a URL import starts with: the last part of its path. */
 function urlName(url: string): string {
   return decodeURIComponent(new URL(url).pathname.split('/').pop() || 'download');
+}
+
+/** The share service a link belongs to, for errors: Google Drive or Dropbox, else null. */
+function shareService(url: string): string | null {
+  const host = URL.parse(url)?.hostname.toLowerCase() ?? '';
+  if (host === 'drive.google.com') return 'Google Drive';
+  if (host === 'dropbox.com' || host === 'www.dropbox.com') return 'Dropbox';
+  return null;
 }

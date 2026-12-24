@@ -14,7 +14,7 @@ import {
   type Workspace,
 } from '@cuttingfloor/core';
 import { readableSize } from '@cuttingfloor/engine';
-import { CfError, KEEP_MS, span } from '@cuttingfloor/schema';
+import { CfError, KEEP_MS, span, uploadFallback } from '@cuttingfloor/schema';
 import { unzip, ZipRefused } from './unzip.ts';
 
 /** How long an upload URL works, and how long an unimported upload is kept. */
@@ -49,6 +49,8 @@ interface UploadMeta {
   parts?: BlobPart[];
   /** Counts writes of `parts`, so two parts landing at once both stay. */
   rev?: number;
+  /** When bytes last came in on a request sending them (ms): a part counts only once it has all landed. */
+  arriving_at?: number;
   /**
    * An upload brought part way from another data root (the storage migration writes it): the
    * store's upload in parts its whole parts went into, in order. Read once, as `mpu` and
@@ -98,6 +100,8 @@ function unpackedId(zipId: string, index: number): string {
 
 /** A request that stops saying it is still sending for this long has let go of its upload. */
 const LOCK_STALE_MS = 90_000;
+/** How often a request still sending bytes stamps the upload's record with it. */
+const ARRIVING_EVERY_MS = 5_000;
 const MIB = 1024 ** 2;
 
 /** The size of each numbered part of a file sent in parts: more for a bigger file. */
@@ -455,13 +459,14 @@ export class Uploads {
       }
       const blob = this.#blob(owner, meta);
       let size = start;
-      const counted = async function* (source: Readable) {
+      const counted = async function* (source: AsyncIterable<Buffer>) {
         for await (const chunk of source) {
-          size += (chunk as Buffer).length;
+          size += chunk.length;
           if (size > limit) throw new UploadRefused(413, tooBig);
           yield chunk;
         }
       };
+      body = Readable.from(this.#arriving(owner, id, body));
       try {
         const { blobs } = this.#ws;
         // A part continues the blob where it stands; a whole file replaces it. The filesystem
@@ -507,16 +512,37 @@ export class Uploads {
     const meta = await this.#meta(key, id);
     if (!meta) {
       throw new CfError('not_found', `Upload ${id} not found`, {
-        hint: `A staged file goes ${span(KEEP_MS.upload)} after staging, and each imports once.${this.#uploadPage ? ` ${this.#uploadPage} stages files too.` : ''}`,
+        hint: `A staged file goes ${span(KEEP_MS.upload)} after staging, and each imports once. ${uploadFallback(this.#uploadPage)}`.trim(),
       });
     }
     if (!meta.complete) {
       const received = await this.#size(key, meta);
+      const total = meta.bytes ?? null;
+      const ago =
+        meta.arriving_at === undefined
+          ? null
+          : Math.max(0, Math.round((Date.now() - meta.arriving_at) / 1000));
+      const parts = meta.part_bytes
+        ? `; it is sent in parts of ${readableSize(meta.part_bytes)}, each counted once it has all landed`
+        : '';
       throw new CfError(
         'media_not_ready',
-        `Upload ${id} has ${received} bytes and isn't complete`,
+        `Upload ${id} has ${received}${total === null ? '' : ` of ${total}`} bytes and isn't complete`,
         {
-          hint: 'The file is still arriving',
+          hint: `${
+            ago !== null
+              ? `Bytes last came in ${ago} s ago${parts}`
+              : received === 0 && total === null
+                ? 'Nothing has been sent to its url yet'
+                : `The file is still arriving${parts}`
+          }. ${uploadFallback(this.#uploadPage)}`.trim(),
+          detail: {
+            received_bytes: received,
+            bytes: total,
+            ...(meta.arriving_at === undefined
+              ? {}
+              : { arriving_at: new Date(meta.arriving_at).toISOString() }),
+          },
         },
       );
     }
@@ -581,6 +607,7 @@ export class Uploads {
       received_bytes: number;
       bytes: number | null;
       complete: boolean;
+      arriving_at?: string;
       created_at: string;
       expires_at: string;
       unpacked_from?: string;
@@ -601,6 +628,9 @@ export class Uploads {
         received_bytes: await this.#size(key, meta),
         bytes: meta.bytes,
         complete: meta.complete,
+        ...(!meta.complete && meta.arriving_at !== undefined
+          ? { arriving_at: new Date(meta.arriving_at).toISOString() }
+          : {}),
         created_at: meta.created_at,
         expires_at: new Date(expires).toISOString(),
         ...(meta.unpacked_from ? { unpacked_from: meta.unpacked_from } : {}),
@@ -825,6 +855,7 @@ export class Uploads {
       if (!request.range) after = undefined;
       let size = start;
       let refused: UploadRefused | undefined;
+      body = Readable.from(this.#arriving(owner, id, body));
       const counted = async function* (source: Readable) {
         for await (const chunk of source) {
           size += (chunk as Buffer).length;
@@ -1075,10 +1106,13 @@ export class Uploads {
     }
     let stored: BlobPart;
     try {
-      stored = await this.#ws.blobs.multipartPart(this.#blob(owner, meta), meta.mpu, part, body, {
-        bytes: expected,
-        anyOrder: true,
-      });
+      stored = await this.#ws.blobs.multipartPart(
+        this.#blob(owner, meta),
+        meta.mpu,
+        part,
+        Readable.from(this.#arriving(owner, id, body)),
+        { bytes: expected, anyOrder: true },
+      );
     } catch {
       throw new UploadRefused(400, `part ${part} stopped part way; send it again`);
     }
@@ -1157,6 +1191,31 @@ export class Uploads {
     await uploads.update(id, { set: { complete: true, mpu: '', parts: [], offset: meta.bytes } });
     await floorChanged(this.#ws, owner);
     return { upload_id: id, received: meta.bytes, complete: true };
+  }
+
+  /**
+   * A request's body passed on as it comes, stamping the upload's `arriving_at` when it starts
+   * and every few seconds while bytes flow, so import can tell a file on its way from one never
+   * sent. Each stamp sets that one field, after the one before.
+   */
+  async *#arriving(owner: string, id: string, body: AsyncIterable<Buffer>): AsyncGenerator<Buffer> {
+    const uploads = this.#records(owner);
+    let stamped = 0;
+    let writing: Promise<unknown> = Promise.resolve();
+    const stamp = () => {
+      stamped = Date.now();
+      writing = writing
+        .then(() => uploads.update(id, { set: { arriving_at: stamped } }))
+        .catch(() => undefined);
+    };
+    stamp();
+    for await (const chunk of body) {
+      if (Date.now() - stamped >= ARRIVING_EVERY_MS) stamp();
+      yield chunk;
+    }
+    // The body ends only once its stamps are written, so none lands over what the request
+    // records after (a filesystem record is written whole).
+    await writing;
   }
 
   async #sign(path: string, exp: number): Promise<string> {

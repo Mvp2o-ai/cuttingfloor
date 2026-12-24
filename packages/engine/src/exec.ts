@@ -392,3 +392,24 @@ export function installedFonts(): Promise<string[]> {
     .catch(() => []);
   return fonts;
 }
+
+/**
+ * Installed font families that have every character of `text` beyond plain ASCII (which every
+ * family has), from fontconfig's own coverage; [] when the text is all ASCII or nothing covers it.
+ */
+export async function fontsCovering(text: string): Promise<string[]> {
+  const points = [...new Set(Array.from(text, (c) => c.codePointAt(0) ?? 0))]
+    .filter((p) => p > 0x7e && !/\s/u.test(String.fromCodePoint(p)))
+    .slice(0, 256);
+  if (!points.length) return [];
+  return run(BIN.fcList, [`:charset=${points.map((p) => p.toString(16)).join(' ')}`, 'family'], {
+    timeoutMs: 30_000,
+  })
+    .then(({ stdout }) =>
+      [...new Set(stdout.split('\n').flatMap((l) => l.split(',')[0]?.trim() || []))]
+        // fontconfig's hidden last-resort family has a box for everything.
+        .filter((f) => !f.startsWith('.'))
+        .sort(),
+    )
+    .catch(() => []);
+}
