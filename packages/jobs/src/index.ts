@@ -391,7 +391,13 @@ export interface StartOptions {
 /** An owner's jobs holding a slot of theirs, and the ones waiting for one. */
 interface OwnerSlots {
   running: number;
-  queue: Array<{ take: () => void }>;
+  /** Jobs waiting for one of the owner's slots, first in line first, each able to say where it stands. */
+  queue: Array<{ take: () => void; tell: (ahead: number) => void }>;
+}
+
+/** Every job waiting from `from` on says its new place: one ahead of it left the line. */
+function tellPlaces(slots: OwnerSlots, from: number): void {
+  for (let i = from; i < slots.queue.length; i++) slots.queue[i]?.tell(i);
 }
 
 /** What this server knows of a job it runs, beyond its record. */
@@ -829,12 +835,13 @@ export class JobRunner {
           slots.running += 1;
           resolve(true);
         },
+        tell: (ahead: number) =>
+          void save({
+            statusMessage: `queued: waiting for one of your own jobs to finish (${limit} at once per account${ahead ? `; ${ahead} of yours ahead` : ''})`,
+          }).catch(() => undefined),
       };
       slots.queue.push(entry);
-      const ahead = slots.queue.length - 1;
-      void save({
-        statusMessage: `queued: waiting for one of your own jobs to finish (${limit} at once per account${ahead ? `; ${ahead} of yours ahead` : ''})`,
-      }).catch(() => undefined);
+      entry.tell(slots.queue.length - 1);
       controller.signal.addEventListener(
         'abort',
         () => {
@@ -842,6 +849,7 @@ export class JobRunner {
           if (at >= 0) {
             slots.queue.splice(at, 1);
             resolve(false);
+            tellPlaces(slots, at);
           }
         },
         { once: true },
@@ -852,8 +860,10 @@ export class JobRunner {
   #releaseOwnerSlot(owner: string, slots: OwnerSlots): void {
     slots.running -= 1;
     const next = slots.queue.shift();
-    if (next) next.take();
-    else if (slots.running <= 0) this.#owners.delete(owner);
+    if (next) {
+      next.take();
+      tellPlaces(slots, 0);
+    } else if (slots.running <= 0) this.#owners.delete(owner);
   }
 
   async #work(
