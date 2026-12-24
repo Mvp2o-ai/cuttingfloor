@@ -14,6 +14,7 @@ import { AgentBlock } from '../agents/block.tsx';
 import { DemoCards } from '../demos/cards.tsx';
 import { WayCard } from '../how-to-connect/card.tsx';
 import { LiveCard } from '../live-card.tsx';
+import { SITE_URL } from '../seo.ts';
 import { Breadcrumbs, Footer, formatDate, JsonLd, Nav, SIGN_UP } from '../shell.tsx';
 import { ToolCalls } from '../tool-calls.tsx';
 import { Copy } from '../walkthroughs/copy.tsx';
@@ -38,6 +39,8 @@ const TEXT: Record<
     promptHead: string;
     typed: string;
     copy: string;
+    clip: string;
+    copyLink: string;
     demos: string;
     demosHead: string;
     demosNote?: string;
@@ -57,6 +60,8 @@ const TEXT: Record<
     promptHead: 'What to type.',
     typed: 'Paste it into your agent, or say it your way',
     copy: 'Copy prompt',
+    clip: 'No video of your own handy? Send your agent this clip with the prompt:',
+    copyLink: 'Copy link',
     demos: 'Watch',
     demosHead: 'Real edits, real agents.',
     questions: 'Questions',
@@ -74,6 +79,8 @@ const TEXT: Record<
     promptHead: 'Qué escribir.',
     typed: 'Pégalo en tu agente, o dilo a tu manera',
     copy: 'Copiar',
+    clip: '¿No tienes un video a mano? Manda este clip a tu agente con el texto:',
+    copyLink: 'Copiar enlace',
     demos: 'Ejemplos',
     demosHead: 'Ediciones reales, agentes reales.',
     demosNote:
@@ -93,6 +100,8 @@ const TEXT: Record<
     promptHead: 'ما تكتبه.',
     typed: 'الصقه في مساعدك، أو قله بطريقتك',
     copy: 'نسخ',
+    clip: 'ليس معك فيديو الآن؟ أرسل هذا المقطع إلى مساعدك مع النص:',
+    copyLink: 'نسخ الرابط',
     demos: 'أمثلة',
     demosHead: 'مونتاج حقيقي، بمساعدين حقيقيين.',
     demosNote: 'الأمثلة بالإنجليزية، لكن الطريقة نفسها تنجح مع فيديو بالعربية.',
@@ -258,6 +267,12 @@ export function GuideView({ g }: { g: Guide }) {
               <Copy text={g.prompt} label={t.copy} />
             </figcaption>
           </figure>
+          {g.clip && (
+            <p className="wt-links">
+              {t.clip} <a href={g.clip}>{`${SITE_URL}${g.clip}`}</a>{' '}
+              <Copy text={`${SITE_URL}${g.clip}`} label={t.copyLink} />
+            </p>
+          )}
         </section>
 
         {g.tools && <ToolCalls tools={g.tools} lang={g.lang} n={at('tools')} />}

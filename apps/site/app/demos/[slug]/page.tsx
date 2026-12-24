@@ -233,7 +233,13 @@ function Clip({ v, id }: { v: DemoVideo; id?: string }) {
       playsInline
       preload="none"
     >
-      <track kind="captions" srcLang="en" label="English" src={v.captions} default />
+      <track
+        kind="captions"
+        srcLang={v.lang ?? 'en'}
+        label={new Intl.DisplayNames([v.lang ?? 'en'], { type: 'language' }).of(v.lang ?? 'en')}
+        src={v.captions}
+        default
+      />
     </video>
   );
 }

@@ -51,6 +51,7 @@ export const KAZI_LINKS = {
   'demo-talk': 'PsFVYwBiOA',
   'demo-jingle': 'PsFVYwBiOA',
   'demo-trip': 'PsFVYwBiOA',
+  'demo-thesis': 'PsFVYwBiOA',
   'demo-hum': 'PsFVYwBiOA',
   'demo-bark': 'PsFVYwBiOA',
   'demo-layers': 'PsFVYwBiOA',
