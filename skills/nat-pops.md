@@ -1,11 +1,11 @@
 ---
 name: nat-pops
 description: Nat pops (sound bites) in a music-driven edit with cuttingfloor - the best spoken lines and sounds from the footage break through the music, which ducks under each one and comes back up between them, while the filler talk is cut out. Use when a reel, sizzle, montage, recap or promo has music and the footage has a voice (a commentator, MC, coach, speech, interview, a crowd) or a moment with its own sound worth hearing, or when someone says "let the calls come through", "keep the best lines", "duck the music" or "mix the voice over the music".
-version: 2
+version: 3
 type: playbook
 source: system
 author: Ken Wiltshire
-related: scoring-to-picture:related, make-a-highlight-reel:related
+related: scoring-to-picture:related, make-a-highlight-reel:related, radio-cut:related
 ---
 
 # Nat pops
@@ -37,6 +37,7 @@ In a music-driven edit the music carries the piece and the footage's own sound i
 | The user wants music only | No pops; the footage's sound off |
 | A pop and the music's peak collide | The pop ends first and the peak lands on clear air |
 | A narrator talks over the same music | Duck the music under the narration as under a pop, so the narration and the pops measure level with each other and the music sits under both |
+| Interviews carry the story (an interview-led documentary) | The interview lines are bites, not pops: whole thoughts of 5 to 30 seconds, built with radio-cut; pops stay for the short sounds between them |
 
 ## Required behavior
 - Filler is cut, never left as murmur under the music.

@@ -225,6 +225,29 @@ describe('JobRunner', () => {
     expect(ended.sort()).toEqual([a, b, c].map((j) => `${j.id}:cancelled`).sort());
   });
 
+  it('tells each job waiting for its owner’s slot its new place as the line moves', async () => {
+    const { store } = await setup();
+    const runner = new JobRunner(store, 4);
+    const first = await store.create({ owner: 'o', tool: 't' });
+    const second = await store.create({ owner: 'o', tool: 't' });
+    const third = await store.create({ owner: 'o', tool: 't' });
+    const last = await store.create({ owner: 'o', tool: 't' });
+    for (const job of [first, second, third, last]) runner.start(job, forever, { ownerLimit: 1 });
+    const place = (n: number) =>
+      `queued: waiting for one of your own jobs to finish (1 at once per account${n ? `; ${n} of yours ahead` : ''})`;
+    expect(await messageOf(store, last.id, /of yours ahead/)).toBe(place(2));
+    // A job ahead of it is cancelled while it waits: one fewer ahead.
+    await runner.cancel(second.id, 'o');
+    expect(await messageOf(store, last.id, /1 of yours ahead/)).toBe(place(1));
+    // The running one ends and the next takes its slot: the last is next in line.
+    await runner.cancel(first.id, 'o');
+    for (let i = 0; i < 100 && !(await store.get(third.id, 'o'))?.startedAt; i++)
+      await new Promise((r) => setTimeout(r, 10));
+    expect(await messageOf(store, last.id, /per account\)$/)).toBe(place(0));
+    await runner.cancel(third.id, 'o');
+    await runner.cancel(last.id, 'o');
+  });
+
   it('keeps its heartbeat after a failed write, so a remote cancel still stops it', async () => {
     const ws = new Workspace(await mkdtemp(join(tmpdir(), 'cf-flaky-')));
     const store = new FileJobStore(ws);

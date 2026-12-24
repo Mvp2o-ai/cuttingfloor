@@ -1,11 +1,11 @@
 ---
 name: make-a-spotlight
 description: Make a spotlight with cuttingfloor - a narrated story of one person's life or career, told in order from where they came from to the moments that define them, over music, with lines from the footage of each era (a broadcast call, a line from a role, an interview, a song) breaking through the narration and the biggest moment seen again. Use for a tribute, homage, obituary, origin story or rise story about anyone (an athlete, an actor, a musician, a public figure): "make a video about AJ Dybantsa", "a tribute to Lee Majors", "how Brunson became a star", "Cooper Flagg's rookie season", or one game or one night seen through one person.
-version: 5
+version: 6
 type: playbook
 source: system
 author: Ken Wiltshire
-related: footage-research:prerequisite, shot-logging:prerequisite, b-roll-coverage:prerequisite, nat-pops:prerequisite, game-research:related, speed-ramping:related, scoring-to-picture:related, make-a-narrated-sports-recap:alternative, make-a-highlight-reel:alternative, how-to-qa-a-video-or-image-edit-before-delivery:related, make-a-showcase:alternative
+related: footage-research:prerequisite, shot-logging:prerequisite, b-roll-coverage:prerequisite, nat-pops:prerequisite, game-research:related, speed-ramping:related, scoring-to-picture:related, make-a-narrated-sports-recap:alternative, make-a-highlight-reel:alternative, how-to-qa-a-video-or-image-edit-before-delivery:related, make-a-showcase:alternative, radio-cut:related
 ---
 
 # Make a spotlight
@@ -49,6 +49,7 @@ One person is the story. A storyteller's voice carries it in order, from their r
 | No footage from a chapter can be found | Tell that chapter over the nearest footage of the person, or over photos moved slowly, and tell the user which chapter had none |
 | Posted vertical (Shorts, Reels, TikTok) | Build wide, then reframe each shot to 9:16 (pan-and-scan) |
 | The user gives their own music | Cut to it; the ending lands on its last hit |
+| The people who were there tell it (interviews carry the story, "Unsung" or "Behind the Music" style) | radio-cut: the story built from interview bites first, narration written last for the gaps, opposing accounts back to back; the cold open a tease of what is ahead |
 
 ## Required behavior
 - Every number spoken comes from the record; every quote is word for word with who said it.
