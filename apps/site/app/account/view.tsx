@@ -30,6 +30,8 @@ export type AccountProps = {
   progress: { first_call_at?: string; first_edit_at?: string; first_export_at?: string };
   /** Credits just bought, from checkout's return address. */
   bought?: string;
+  /** The payment is a bank debit or transfer that hasn't cleared: its credits land in a few days. */
+  clearing?: boolean;
   /** Whether packs can also be paid through Paddle: PayPal, UPI and local methods. */
   paddle?: boolean;
   files?: Files;
@@ -74,7 +76,16 @@ export function AccountView(p: AccountProps & { nav: ReactNode }) {
       {p.bought ? (
         <Card tone="key">
           <p className="app-notice" role="status">
-            <Check /> Payment received: {p.bought} credits added. Thank you.
+            {p.clearing ? (
+              <>
+                <Check /> Your bank payment is on its way: the {p.bought} credits land when it
+                clears, usually within a few days. Thank you.
+              </>
+            ) : (
+              <>
+                <Check /> Payment received: {p.bought} credits added. Thank you.
+              </>
+            )}
           </p>
         </Card>
       ) : null}
