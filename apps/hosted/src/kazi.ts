@@ -1,4 +1,4 @@
-import { type AgentRuns, type AgentTask, AgentUnreachable } from '@cuttingfloor/server';
+import { AgentRunnerFailed, type AgentRuns, type AgentTask } from '@cuttingfloor/server';
 import * as z from 'zod/v4';
 
 // Kazi, cuttingfloor's sister product, over its partner API: the one-time link that takes someone
@@ -22,6 +22,8 @@ export class KaziRefused extends Error {
 
 /** How long one check on a partner run waits for it to end (Kazi takes up to 120 s). */
 const RUN_WAIT_S = 60;
+/** Kazi's run failures that are its own (contract v1), not the task's. */
+const RUNNER_CODES = new Set(['time_limit', 'quiet_timeout']);
 /** Checks on a run that may fail in a row before the wait gives up. */
 const RUN_MISSES = 3;
 
@@ -101,7 +103,7 @@ export class Kazi {
         ref: task.ref,
       });
     } catch (error) {
-      throw new AgentUnreachable((error as Error).message);
+      throw new AgentRunnerFailed((error as Error).message);
     }
     const path = `/api/partner/runs/${encodeURIComponent(run.run_id)}`;
     const cancel = () => void this.#call('POST', `${path}/cancel`, {}).catch(() => undefined);
@@ -119,15 +121,25 @@ export class Kazi {
           );
           misses = 0;
         } catch (error) {
-          // The run goes on at Kazi while a check fails; a few in a row end the wait.
-          if (++misses > RUN_MISSES) throw error;
+          // The run goes on at Kazi while a check fails; a few in a row end the wait, and the run.
+          if (++misses >= RUN_MISSES) {
+            cancel();
+            throw new AgentRunnerFailed((error as Error).message);
+          }
           await new Promise((r) => setTimeout(r, 5000));
         }
       }
     } finally {
       signal.removeEventListener('abort', cancel);
     }
-    if (run.status !== 'done') throw new Error(run.error?.message ?? `the run was ${run.status}`);
+    if (run.status !== 'done') {
+      const reason = run.error?.message ?? `the run was ${run.status}`;
+      // Out of time, or no progress for too long: Kazi's side, which no task can cause in a run
+      // with no tools. A run that ended without a fitting answer is the task's.
+      throw RUNNER_CODES.has(run.error?.code ?? '')
+        ? new AgentRunnerFailed(reason)
+        : new Error(reason);
+    }
     return run.result;
   }
 

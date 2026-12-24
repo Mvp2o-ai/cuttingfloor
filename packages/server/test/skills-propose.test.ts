@@ -1,8 +1,8 @@
 import { SkillsProposeResult } from '@cuttingfloor/schema';
 import {
+  AgentRunnerFailed,
   type AgentRuns,
   type AgentTask,
-  AgentUnreachable,
   SKILL_CONTRIBUTIONS,
   SKILL_ROUNDS,
 } from '@cuttingfloor/server';
@@ -165,7 +165,7 @@ describe('skills.propose', () => {
     const runs = fakeRuns(['accepted']);
     env.runtime.agentRuns = {
       run: async () => {
-        throw new AgentUnreachable('connection refused');
+        throw new AgentRunnerFailed('connection refused');
       },
     };
     const client = await connect(env.runtime, owner);

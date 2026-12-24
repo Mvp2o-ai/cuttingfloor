@@ -1,6 +1,6 @@
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { AgentUnreachable } from '@cuttingfloor/server';
+import { AgentRunnerFailed } from '@cuttingfloor/server';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { Kazi } from '../src/kazi.ts';
 
@@ -14,6 +14,7 @@ const scripts: Record<string, Array<Record<string, unknown>>> = {
   ok: [{ status: 'running' }, { status: 'done', result: { verdict: 'accepted' } }],
   fails: [{ status: 'failed', error: { code: 'output_schema_unmet', message: 'no answer' } }],
   slow: Array.from({ length: 50 }, () => ({ status: 'running' })),
+  timeout: [{ status: 'failed', error: { code: 'quiet_timeout', message: 'no progress' } }],
 };
 let server: Server;
 let kazi: Kazi;
@@ -84,7 +85,16 @@ describe('agent runs on Kazi', () => {
   it('says a task that could not start never ran', async () => {
     await expect(
       kazi.agentRuns().run(task('down'), new AbortController().signal),
-    ).rejects.toBeInstanceOf(AgentUnreachable);
+    ).rejects.toBeInstanceOf(AgentRunnerFailed);
+  });
+
+  it("says a run Kazi timed out failed on Kazi's side, and one without an answer did not", async () => {
+    await expect(
+      kazi.agentRuns().run(task('timeout'), new AbortController().signal),
+    ).rejects.toBeInstanceOf(AgentRunnerFailed);
+    await expect(
+      kazi.agentRuns().run(task('fails'), new AbortController().signal),
+    ).rejects.not.toBeInstanceOf(AgentRunnerFailed);
   });
 
   it('cancels the run when the wait is aborted', async () => {

@@ -24,15 +24,18 @@ export interface AgentTask {
   ref: string;
 }
 
-/** The runner could not take the task at all, so no agent ever saw it. */
-export class AgentUnreachable extends Error {}
+/**
+ * The runner failed on its own account: it could not take the task, ran out of time, or lost it.
+ * Nothing in the task caused it, so the task may be sent again as if it had not been.
+ */
+export class AgentRunnerFailed extends Error {}
 
 /**
  * Agents run for this server: a task in, its answer out. The hosted service runs them on Kazi's
  * partner runs (apps/hosted kazi.ts); locally there are none, so skills.propose can't review.
  */
 export interface AgentRuns {
-  /** The answer (unchecked: the caller parses it), or a throw: AgentUnreachable when it never ran. */
+  /** The answer (unchecked: the caller parses it), or a throw: AgentRunnerFailed when the runner failed. */
   run(task: AgentTask, signal: AbortSignal): Promise<unknown>;
 }
 

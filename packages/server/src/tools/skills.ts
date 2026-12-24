@@ -13,7 +13,7 @@ import {
 import { findSkill, parseSkill, skills } from '@cuttingfloor/skills';
 import { guard, jobReply, ok } from '../result.ts';
 import {
-  AgentUnreachable,
+  AgentRunnerFailed,
   type Contribution,
   REVIEW_BRIEF,
   REVIEW_SCHEMA,
@@ -207,8 +207,8 @@ export function registerSkillTools(
         meta: { export_job: args.job_id },
         statusMessage: 'Sending the skill for review',
       });
-      // A round is given back only when its review never started (the reviewer unreachable):
-      // a run that started counts, however it ended, so nothing in a draft can win more rounds.
+      // A round is given back only when the runner failed on its own account (unreachable, out
+      // of time, lost): an answer that doesn't fit counts, so nothing in a draft wins more rounds.
       let unreached = false;
       const reviewed = async ({
         signal,
@@ -249,13 +249,13 @@ export function registerSkillTools(
             signal,
           );
         } catch (error) {
-          unreached = error instanceof AgentUnreachable;
+          unreached = error instanceof AgentRunnerFailed;
           throw new CfError(
             'service_unavailable',
             `The review did not finish: ${(error as Error).message}`,
             {
               hint: unreached
-                ? "The reviewer could not be reached, so this didn't count as one of the video's reviews; send it again"
+                ? "The reviewer failed on its side, so this didn't count as one of the video's reviews; send it again"
                 : "It counted as one of the video's reviews; send it again while it has reviews left",
             },
           );
