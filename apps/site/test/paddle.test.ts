@@ -41,7 +41,7 @@ describe('Paddle checkout', () => {
     expect(body.items).toHaveLength(1);
     expect(body.items[0]).toMatchObject({
       quantity: 1,
-      price: { unit_price: { amount: '1000', currency_code: 'USD' } },
+      price: { unit_price: { amount: '1000', currency_code: 'USD' }, tax_mode: 'external' },
     });
     // The key goes only in the authorization header.
     expect(String(s.asked[0]?.init.body)).not.toContain(P.apiKey);

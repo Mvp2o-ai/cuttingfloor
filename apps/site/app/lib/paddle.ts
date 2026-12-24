@@ -50,6 +50,9 @@ export async function createTransaction(
               amount: String(Math.round(input.pack.price * 100)),
               currency_code: 'USD',
             },
+            // Tax on top, never inside: the subtotal is always the pack's price, which is what
+            // the server checks before crediting (apps/hosted/src/paddle-credits.ts).
+            tax_mode: 'external',
             product: { name: 'cuttingfloor credits', tax_category: 'standard' },
           },
         },
