@@ -413,6 +413,25 @@ describe('Kazi as a first-party caller', () => {
     }
   });
 
+  it("works a product's service account as itself: no account, sign-up or free credits", async () => {
+    const before = users.size;
+    const svc = await connect(
+      await assertion({
+        sub: 'svc_cuttingfloor',
+        account_kind: 'service',
+        email: 'cuttingfloor@service.apifunnel.ai',
+      }),
+    );
+    const made = await call(svc, 'timeline.create', {
+      sequence: { width: 1080, height: 1920, fps: { num: 30, den: 1 } },
+    });
+    expect(made.isError).toBeFalsy();
+    // No WorkOS user was made or looked up for it, and its work is its own.
+    expect(users.size).toBe(before);
+    const id = String(made.structuredContent.timeline_id);
+    await expect(runtime.timelines.get('kazi-service-svc_cuttingfloor', id)).resolves.toBeTruthy();
+  });
+
   it('answers with a retryable refusal while accounts cannot be read', async () => {
     workosDown = true;
     try {

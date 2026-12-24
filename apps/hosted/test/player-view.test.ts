@@ -148,6 +148,8 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
     caps: Rec,
     sameOrigin = false,
     result: Rec = { content: [], structuredContent: got },
+    /** Waits for the video to load; false for a view with none (a skill's review). */
+    video = true,
   ): Promise<{ page: Page; view: Frame }> {
     const page = await browser.newPage();
     const errors: string[] = [];
@@ -186,13 +188,14 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
       if (f) resolve(f);
       else page.once('frameattached', () => resolve(find() as Frame));
     });
-    await view.waitForFunction(
-      () => {
-        const v = document.querySelector('video');
-        return v && v.readyState >= 1;
-      },
-      { timeout: 30_000 },
-    );
+    if (video)
+      await view.waitForFunction(
+        () => {
+          const v = document.querySelector('video');
+          return v && v.readyState >= 1;
+        },
+        { timeout: 30_000 },
+      );
     expect(errors).toEqual([]);
     return { page, view };
   }
@@ -298,6 +301,81 @@ describe.skipIf(!ffmpeg || !browserFound)('player view', () => {
     expect(typeof posted[0]?.idempotency_key).toBe('string');
     await page.close();
     shareServer.close();
+  });
+
+  it('asks the agent for a skill for a watermarked export, as the user', async () => {
+    const job = 'j_0000000000000000000000abcd';
+    const { page, view } = await open({ message: {} }, false, {
+      content: [],
+      structuredContent: {
+        ...got,
+        url: null,
+        watermarked: true,
+        release_credits: 1,
+        page_url: `https://kazi.test/v/cuttingfloor/${job}`,
+      },
+      _meta: { 'cuttingfloor/play_url': got.url },
+    });
+    if (process.env.CF_SHOTS) {
+      for (const w of [900, 420]) {
+        await page.setViewport({ width: w, height: 700 });
+        await page.evaluate((w) => {
+          (document.getElementById('v') as HTMLIFrameElement).style.width = `${w}px`;
+        }, w);
+        await new Promise((r) => setTimeout(r, 300));
+        await page.screenshot({ path: `${process.env.CF_SHOTS}/offer-${w}.png` });
+      }
+    }
+    await view.evaluate(() => {
+      const offer = [...document.querySelectorAll('.acts .act')].find(
+        (b) => b.textContent === 'Offer a skill',
+      ) as HTMLButtonElement;
+      offer.click();
+    });
+    await page.waitForFunction(
+      () => (window as unknown as { __msgs: unknown[] }).__msgs.length > 0,
+    );
+    const [msg] = await page.evaluate(
+      () => (window as unknown as { __msgs: Array<{ content: Array<{ text: string }> }> }).__msgs,
+    );
+    expect(msg?.content[0]?.text).toContain(job);
+    expect(msg?.content[0]?.text).toContain('skills.propose');
+    await page.close();
+  });
+
+  it("shows a skill's review: the verdict, why, what to change and the reviews left", async () => {
+    const { page, view } = await open(
+      {},
+      false,
+      {
+        content: [],
+        structuredContent: {
+          job_id: 'j_1',
+          status: 'completed',
+          status_uri: 'video://jobs/j_1',
+          hint: '',
+          result: {
+            verdict: 'fixable',
+            kind: 'technique',
+            amends: null,
+            reasons: ['The record shows the caption keyed by hand three times before tracking.'],
+            fixes: ['Name it by its craft term, caption-pinning, not after this video.'],
+            job_id: 'j_0000000000000000000000abcd',
+            round: 1,
+            rounds_left: 2,
+            unlocked: false,
+          },
+        },
+      },
+      false,
+    );
+    await view.waitForFunction(() => /Almost/.test(document.body.textContent ?? ''));
+    const text = await view.evaluate(() => document.body.textContent ?? '');
+    expect(text).toMatch(/What to change/);
+    expect(text).toMatch(/caption-pinning/);
+    expect(text).toMatch(/2 more reviews for this video/);
+    if (process.env.CF_SHOTS) await page.screenshot({ path: `${process.env.CF_SHOTS}/review.png` });
+    await page.close();
   });
 
   it('keeps the agent current from the first render: playhead, marked range, playing', async () => {

@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.115.0
+
+### Minor Changes
+
+- 776a002: A watermarked video can be unlocked without credits by offering a skill: "Offer a skill" in the player asks your agent to write up what it learned making the video, and skills.propose sends it to a reviewer. An accepted skill removes the watermark and joins the library credited to you; up to 3 reviews per video.
+
 ## 0.114.0
 
 ### Minor Changes

@@ -1,3 +1,4 @@
+import { AgentRunnerFailed, type AgentRuns, type AgentTask } from '@cuttingfloor/server';
 import * as z from 'zod/v4';
 
 // Kazi, cuttingfloor's sister product, over its partner API: the one-time link that takes someone
@@ -17,6 +18,23 @@ export class KaziRefused extends Error {
     super(message);
     this.status = status;
   }
+}
+
+/** How long one check on a partner run waits for it to end (Kazi takes up to 120 s). */
+const RUN_WAIT_S = 60;
+/** A run's time at Kazi: within the 12 minutes Kazi's liveness check allows any run today. */
+const RUN_MINUTES = 10;
+/** Kazi's run failures that are its own (contract v1.1), not the task's. */
+const RUNNER_CODES = new Set(['time_limit', 'quiet_timeout', 'infra_error']);
+/** Checks on a run that may fail in a row before the wait gives up. */
+const RUN_MISSES = 3;
+
+/** A partner run as Kazi answers (contract v1). */
+interface PartnerRun {
+  run_id: string;
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+  result?: unknown;
+  error?: { code: string; message: string } | null;
 }
 
 export class Kazi {
@@ -71,7 +89,69 @@ export class Kazi {
     return this.#call('POST', `/api/partner/videos/${encodeURIComponent(id)}/shares`, body);
   }
 
-  async #call<T>(method: string, path: string, body?: unknown): Promise<T> {
+  /**
+   * Runs an agent task on Kazi's partner runs (contract v1): this product's service account, a
+   * kit with no tools (it reads only the material), the answer held to the task's schema. Starts
+   * the run, waits for it with long polls, cancels it when `signal` aborts. A run that could not
+   * start throws AgentUnreachable; one that failed throws with Kazi's reason.
+   */
+  async runAgent(task: AgentTask, signal: AbortSignal): Promise<unknown> {
+    let run: PartnerRun;
+    try {
+      run = await this.#call<PartnerRun>('POST', '/api/partner/runs', {
+        instructions: task.prompt,
+        material: task.material,
+        output_schema: task.schema,
+        max_minutes: RUN_MINUTES,
+        ref: task.ref,
+      });
+    } catch (error) {
+      throw new AgentRunnerFailed((error as Error).message);
+    }
+    const path = `/api/partner/runs/${encodeURIComponent(run.run_id)}`;
+    const cancel = () => void this.#call('POST', `${path}/cancel`, {}).catch(() => undefined);
+    signal.addEventListener('abort', cancel, { once: true });
+    try {
+      let misses = 0;
+      while (run.status === 'queued' || run.status === 'running') {
+        signal.throwIfAborted();
+        try {
+          run = await this.#call<PartnerRun>(
+            'GET',
+            `${path}?wait=${RUN_WAIT_S}`,
+            undefined,
+            (RUN_WAIT_S + 15) * 1000,
+          );
+          misses = 0;
+        } catch (error) {
+          // The run goes on at Kazi while a check fails; a few in a row end the wait, and the run.
+          if (++misses >= RUN_MISSES) {
+            cancel();
+            throw new AgentRunnerFailed((error as Error).message);
+          }
+          await new Promise((r) => setTimeout(r, 5000));
+        }
+      }
+    } finally {
+      signal.removeEventListener('abort', cancel);
+    }
+    if (run.status !== 'done') {
+      const reason = run.error?.message ?? `the run was ${run.status}`;
+      // Out of time, no progress for too long, or Kazi's own trouble: no task can cause those in a
+      // run with no tools. A run that ended without a fitting answer is the task's.
+      throw RUNNER_CODES.has(run.error?.code ?? '')
+        ? new AgentRunnerFailed(reason)
+        : new Error(reason);
+    }
+    return run.result;
+  }
+
+  /** As AgentRuns, for skills.propose's reviews. */
+  agentRuns(): AgentRuns {
+    return { run: (task, signal) => this.runAgent(task, signal) };
+  }
+
+  async #call<T>(method: string, path: string, body?: unknown, timeoutMs = 10_000): Promise<T> {
     const res = await fetch(`${this.#url}${path}`, {
       method,
       headers: {
@@ -79,7 +159,7 @@ export class Kazi {
         ...(body ? { 'content-type': 'application/json' } : {}),
       },
       ...(body ? { body: JSON.stringify(body) } : {}),
-      signal: AbortSignal.timeout(10_000),
+      signal: AbortSignal.timeout(timeoutMs),
     });
     const out = (await res.json().catch(() => ({}))) as T & { error?: string };
     if (res.status === 400) throw new KaziRefused(out.error ?? 'bad request');

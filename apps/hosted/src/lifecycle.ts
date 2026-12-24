@@ -1181,6 +1181,8 @@ export class Lifecycle {
     await forgetRecipient(ws, owner, email);
     await runtime.uploads.forget(owner);
     await ws.blobs.forget(owner);
+    // The cancelled jobs' last call-log lines land first, so none makes the folder again.
+    await runtime.callsLogged();
     await ws.records.forget(owner);
     // Caches first, so a request in flight reads the ledger again rather than a stale account.
     this.#o.access.forget(owner);

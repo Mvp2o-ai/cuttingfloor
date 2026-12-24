@@ -381,6 +381,7 @@ __SHARE__
   function doing() {
     if (host.tool === 'media.get') return 'Getting the file';
     if (host.tool === 'media.import') return 'Importing';
+    if (host.tool === 'skills.propose') return 'Reviewing the skill';
     return 'Exporting';
   }
 
@@ -459,6 +460,18 @@ __SHARE__
       const share = el('button', { class: 'act', title: 'Send it with your documents: the people you add watch it and discuss it on its page' }, icon('link'), el('span', { class: 'lbl' }, window.cfShare.LABEL));
       share.addEventListener('click', () => window.cfShare.open(data, { openLink, btnClass: 'act', request, caps: host.caps }));
       acts.append(share);
+      // The other way to take the watermark off: the user's agent offers a skill learned making
+      // it (skills.propose), which a reviewer judges. The button asks the agent, as the user.
+      const exportJob = /\/(j_[0-9a-z]{26})(?:\/|$)/.exec(`${data.uri || ''} ${data.page_url || ''}`)?.[1];
+      if (exportJob && host.caps?.message) {
+        const offer = el('button', { class: 'act', title: 'Your agent writes a skill from what it learned making this video; if a reviewer accepts it, the watermark comes off' }, icon('check'), el('span', { class: 'lbl' }, 'Offer a skill'));
+        offer.addEventListener('click', () => {
+          offer.disabled = true;
+          request('ui/message', { role: 'user', content: [{ type: 'text', text: offerText(exportJob) }] })
+            .catch(() => { offer.disabled = false; });
+        });
+        acts.append(offer);
+      }
     } else if (shareUrl) {
       // The link is signed for a while (24 hours by default); say how long, from its own expiry.
       let lasts = 'for a while';
@@ -521,6 +534,39 @@ __SHARE__
     if (data.expires_at) chip('expires', untilText(data.expires_at), new Date(data.expires_at).toLocaleString());
     if (data.watermarked) chip('mark', 'Free preview', 'Watching and sharing are free. Downloading uses credits.');
     return { node: info, chip, chips };
+  }
+
+  // What "Offer a skill" says to the agent, as the user's message.
+  function offerText(jobId) {
+    return [
+      `Instead of paying to remove the watermark from this video (export job ${jobId}), I'd like to offer a skill for it.`,
+      'Look back at how we made it: where you went wrong, retried or redid work, and what got it right in the end.',
+      'If that taught you something the next agent could not work out from the cuttingfloor tools and their descriptions alone, write it as a skill and send it with skills.propose, with an honest account of your mistakes and a rating of how the session went.',
+      'A skill is one technique named by its craft term, true for any video of its kind (nothing about my subject, people or words), with steps that say what to do with the real tools. A tool description that misled you counts too: say what it should say. A missing step in an existing skill counts as well.',
+      'If nothing you learned would help another agent, tell me that instead.',
+    ].join(' ');
+  }
+
+  // A skill's review (skills.propose): the verdict, why, what to change, and the video once unlocked.
+  function reviewView(data) {
+    const head = { accepted: 'Skill accepted: the watermark is off', fixable: 'Almost: a few changes to make', rejected: 'Not accepted' }[data.verdict] || 'Reviewed';
+    const list = (title, items) => items?.length
+      ? el('div', { style: 'margin-top:10px' }, el('div', { style: 'font-weight:600;font-size:13px' }, title),
+        el('ul', { style: 'margin:6px 0 0;padding-left:18px;font-size:13px;line-height:1.45;color:var(--muted)' }, ...items.map((t) => el('li', {}, t))))
+      : null;
+    const left = data.rounds_left > 0
+      ? `${data.rounds_left} more ${data.rounds_left === 1 ? 'review' : 'reviews'} for this video.`
+      : 'No more reviews for this video: its watermark comes off with credits.';
+    const body = el('div', { style: 'padding:16px' },
+      el('div', { style: 'font-weight:700;font-size:15px' }, head),
+      el('div', { style: 'margin-top:4px;font-size:12px;color:var(--muted)' }, `Review ${data.round}. ${data.unlocked ? '' : left}`),
+      list('Why', data.reasons),
+      list('What to change', data.fixes));
+    if (data.unlocked) {
+      body.append(el('div', { style: 'margin-top:12px' },
+        el('button', { class: 'act primary', onclick: () => { wait('Getting the video…'); follow(data.job_id); } }, icon('film'), el('span', { class: 'lbl' }, 'Show the video'))));
+    }
+    return { node: el('div', { class: 'card' }, body) };
   }
 
   // A message over the picture for a moment (the stage's toast), e.g. what a release spent.
@@ -1053,6 +1099,7 @@ __SHARE__
 
   function render(data, fetched) {
     if (!data) return failed('Nothing to show.');
+    if (data.verdict && 'unlocked' in data) return show(reviewView(data));
     if (srcOf(data)) {
       const kind = kindOf(data);
       if (kind === 'video' || kind === 'audio') return show(mediaView(data, kind));

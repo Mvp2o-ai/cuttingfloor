@@ -242,6 +242,8 @@ const videoPages =
         },
       }
     : undefined;
+// Skills offered for a video are reviewed by an agent Kazi runs for us (its partner runs).
+if (kazi) runtime.agentRuns = kazi.agentRuns();
 // The download gate: pictures leave with the watermark until their owner removes it,
 // spent on the credit ledger. Only with plans and credits to go by (the hosted service).
 if (access && lifecycle) {
