@@ -101,7 +101,7 @@ export const SkillsProposeInput = z.object({
     .min(1)
     .max(SKILL_LIMITS.mistakesChars)
     .describe(
-      "What went wrong while making this video and what got it right in the end, step by step, as it happened: the evidence the skill rests on, checked against this account's record of the calls",
+      "What the first cut lacked or got wrong and what made it right, as it happened: what the user asked you to add or change, errors and redone work; the evidence the skill rests on, checked against this account's record of the calls",
     ),
   rating: z
     .number()
@@ -120,7 +120,7 @@ export const SkillReview = z.object({
     'accepted: it teaches what the next agent needs; fixable: worth having once the fixes are made (send it again); rejected: nothing a capable agent lacks',
   ),
   kind: SkillKind.nullable().describe(
-    'What the lesson is: tool_text (a tool or parameter description that misguides), amendment (a step missing from an existing skill), technique (a new method), style (a named look or sound); null when rejected',
+    'What the lesson is: tool_text (a tool or parameter description that misguides), amendment (a step missing from an existing skill), technique (a new method), style (taste: what a good video of one kind includes and how it feels, or a named look or sound); null when rejected',
   ),
   amends: SkillSlug.nullable().describe('The existing skill an amendment adds to; null otherwise'),
   reasons: z.array(z.string()).describe('Why, one point each'),
