@@ -12,13 +12,13 @@ export const metadata = { title: 'Account — cuttingfloor', robots: { index: fa
 export default async function AccountPage({
   searchParams,
 }: {
-  searchParams: Promise<{ bought?: string; session?: string }>;
+  searchParams: Promise<{ bought?: string; session?: string; clearing?: string }>;
 }) {
   const { user } = await withAuth({ ensureSignedIn: true });
-  const { bought, session } = await searchParams;
+  const { bought, session, clearing: paddleClearing } = await searchParams;
   // Back from checkout: credited now, before the balance is read (the server takes only the
-  // signed-in user's own payment, once).
-  // A bank payment still clearing is credited later, by Stripe's event; the page says so.
+  // signed-in user's own payment, once). A bank payment still clearing is credited later, by
+  // the provider's event; the page says so (Paddle's return has already checked, `clearing=1`).
   const ours = session && /^cs_[A-Za-z0-9_]{1,250}$/.test(session) ? session : undefined;
   const clearing = ours
     ? (
@@ -27,7 +27,7 @@ export default async function AccountPage({
           checkoutClearing(user.id, ours),
         ])
       )[1]
-    : false;
+    : paddleClearing === '1';
   const [status, found, files, keys, adminKeys, providerKeys] = await Promise.all([
     accountStatus(user.id, Boolean(bought)),
     workos(`/user_management/users/${encodeURIComponent(user.id)}`).catch(() => ({})),

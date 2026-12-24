@@ -4,8 +4,9 @@ import type { NewEntry } from './ledger.ts';
 
 // What a cuttingfloor payment through Paddle Billing (merchant of record: PayPal, UPI, Pix and
 // other local methods at its checkout) adds to the ledger: the pack a transaction bought (entry id
-// `paddle:<transaction id>`) and each approved refund of it (`paddle-refund:<adjustment id>`), a
-// refund taking back its share of the pack. The site creates the transaction for one pack at its
+// `paddle:<transaction id>`), each approved refund of it (`paddle-refund:<adjustment id>`), a
+// refund taking back its share of the pack, and each chargeback and its reversal
+// (`paddle-chargeback:` and `paddle-chargeback-reverse:<adjustment id>`). The site creates the transaction for one pack at its
 // USD price with custom_data {user, pack} (apps/site/app/lib/paddle.ts). A transaction counts
 // only when Paddle says it was paid, for exactly that pack's price in USD before tax, for that
 // account. The webhook and the site's return both write these same entries, read again from
@@ -95,24 +96,35 @@ export function transactionEntry(t: PaddleTransaction, pack: Pack): NewEntry {
   };
 }
 
+/** What each adjustment action does to the pack: an id prefix, a kind, and the sign. */
+const MOVES: Record<string, { prefix: string; kind: 'refund' | 'dispute'; sign: 1 | -1 }> = {
+  refund: { prefix: 'paddle-refund', kind: 'refund', sign: -1 },
+  // The buyer's bank took the money back; the reverse is Paddle winning it back. A warning
+  // (`chargeback_warning`) moves no money, so it takes nothing.
+  chargeback: { prefix: 'paddle-chargeback', kind: 'dispute', sign: -1 },
+  chargeback_reverse: { prefix: 'paddle-chargeback-reverse', kind: 'dispute', sign: 1 },
+};
+
 /**
- * The refund entry an approved refund of a transaction makes: its share of what was paid, taken
- * back from the pack. Undefined for any other adjustment (a credit, a chargeback, not approved).
+ * The entry an approved adjustment of a transaction makes: a refund or chargeback takes back its
+ * share of what was paid, a reversed chargeback gives it back. Undefined for any other
+ * adjustment (a credit, a warning, one not approved). The caller caps a take-back by what the
+ * transaction has already lost, so a pack is never taken back more than once.
  */
-export function refundEntry(
+export function adjustmentEntry(
   a: PaddleAdjustment,
   t: PaddleTransaction,
   pack: Pack,
 ): NewEntry | undefined {
+  const move = MOVES[a.action];
   const paid = Number(t.details?.totals?.grand_total);
-  const back = Number(a.totals?.total);
-  if (a.action !== 'refund' || a.status !== 'approved' || a.transaction_id !== t.id)
-    return undefined;
-  if (!(paid > 0) || !(back > 0)) return undefined;
+  const amount = Number(a.totals?.total);
+  if (!move || a.status !== 'approved' || a.transaction_id !== t.id) return undefined;
+  if (!(paid > 0) || !(amount > 0)) return undefined;
   return {
-    id: `paddle-refund:${a.id}`,
-    kind: 'refund',
-    credits: -Math.round(pack.credits * Math.min(1, back / paid) * 1000) / 1000,
+    id: `${move.prefix}:${a.id}`,
+    kind: move.kind,
+    credits: (move.sign * Math.round(pack.credits * Math.min(1, amount / paid) * 1000)) / 1000,
     pack: pack.id,
     paddle_transaction: t.id,
     ...(a.created_at ? { at: new Date(a.created_at).toISOString() } : {}),

@@ -1,8 +1,9 @@
 import type { NewEntry } from './ledger.ts';
 
 // What a cuttingfloor payment in Stripe adds to the ledger: the pack it bought (entry id the
-// payment intent) and each refund of it (entry id the refund), a refund taking back its share of
-// the pack. The Stripe account is shared with Kazi, so only payments whose metadata says
+// payment intent), each refund of it (entry id the refund), a refund taking back its share of
+// the pack, and each dispute that withdrew its money (`dispute:<id>`, and `dispute-won:<id>` when
+// the money came back). The Stripe account is shared with Kazi, so only payments whose metadata says
 // `app: cuttingfloor` count, and each names its account (`workos_user_id`). The webhook, the
 // account page's return from checkout, automatic top-up and the opening backfill all write these
 // same entries, so whichever comes first counts and the rest change nothing.
@@ -23,6 +24,14 @@ interface StripeRefund {
   amount: number;
   status: string;
   created: number;
+}
+
+interface StripeDispute {
+  id: string;
+  amount: number;
+  created: number;
+  /** The money it moved: negative when funds were withdrawn, positive when reinstated. */
+  balance_transactions?: { amount: number; created: number }[];
 }
 
 export async function stripeGet<T = Record<string, unknown>>(
@@ -48,7 +57,17 @@ export function ourPayment(
   return { owner, credits };
 }
 
-/** The entries a cuttingfloor payment makes: its pack, and its refunds so far. */
+const share = (credits: number, part: number, whole: number) =>
+  Math.round(credits * Math.min(1, part / whole) * 1000) / 1000;
+
+/**
+ * The entries a cuttingfloor payment makes: its pack, its refunds, and its disputes so far.
+ * Disputes follow the money, not their status: funds withdrawn (a chargeback, or a bank debit
+ * returned after it succeeded, which Stripe reports as a dispute) take back the pack's share
+ * (`dispute:<id>`), funds reinstated (a won dispute) give exactly that back (`dispute-won:<id>`),
+ * and an inquiry that moved no money takes nothing. A payment never loses more than its pack:
+ * each take-back is capped by what its refunds and earlier disputes already took.
+ */
 export async function paymentEntries(key: string, pi: StripePaymentIntent): Promise<NewEntry[]> {
   const ours = ourPayment(pi);
   if (!ours) return [];
@@ -68,14 +87,47 @@ export async function paymentEntries(key: string, pi: StripePaymentIntent): Prom
     key,
     `/v1/refunds?payment_intent=${encodeURIComponent(pi.id)}&limit=100`,
   );
+  let lost = 0;
   for (const refund of refunds.data ?? []) {
     if (refund.status === 'failed' || refund.status === 'canceled' || !paid) continue;
+    const back = share(ours.credits, refund.amount, paid);
+    lost += back;
     out.push({
       id: refund.id,
       kind: 'refund',
-      credits: -Math.round(ours.credits * Math.min(1, refund.amount / paid) * 1000) / 1000,
+      credits: -back,
       ...base,
       at: new Date(refund.created * 1000).toISOString(),
+    });
+  }
+  const disputes = await stripeGet<{ data?: StripeDispute[] }>(
+    key,
+    `/v1/disputes?payment_intent=${encodeURIComponent(pi.id)}&limit=100`,
+  );
+  for (const d of [...(disputes.data ?? [])].sort((a, b) => a.created - b.created)) {
+    const moved = d.balance_transactions ?? [];
+    const withdrawn = moved.find((b) => b.amount < 0);
+    if (!withdrawn || !paid) continue;
+    const take =
+      Math.round(Math.min(share(ours.credits, d.amount, paid), ours.credits - lost) * 1000) / 1000;
+    if (!(take > 0)) continue;
+    lost += take;
+    out.push({
+      id: `dispute:${d.id}`,
+      kind: 'dispute',
+      credits: -take,
+      ...base,
+      at: new Date(withdrawn.created * 1000).toISOString(),
+    });
+    const reinstated = moved.find((b) => b.amount > 0);
+    if (!reinstated) continue;
+    lost -= take;
+    out.push({
+      id: `dispute-won:${d.id}`,
+      kind: 'dispute',
+      credits: take,
+      ...base,
+      at: new Date(reinstated.created * 1000).toISOString(),
     });
   }
   return out;

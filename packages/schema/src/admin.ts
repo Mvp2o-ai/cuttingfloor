@@ -355,12 +355,12 @@ export const AdminLedgerEntry = z.object({
   id: z
     .string()
     .describe(
-      "The entry's id, unique within the account: grant:activation, opening:…, a payment intent (pi_…), a refund (re_…), <job>-release for a spend, adjust:<id> for an admin's adjustment",
+      "The entry's id, unique within the account: grant:activation, opening:…, a payment intent (pi_…), a refund (re_…), dispute:<id> and dispute-won:<id> (Stripe) or paddle-chargeback:<id> and paddle-chargeback-reverse:<id>, <job>-release for a spend, adjust:<id> for an admin's adjustment",
     ),
   kind: z
-    .enum(['grant', 'opening', 'purchase', 'refund', 'spend', 'adjust'])
+    .enum(['grant', 'opening', 'purchase', 'refund', 'dispute', 'spend', 'adjust'])
     .describe(
-      'grant: given (the activation grant); opening: carried over at the split from Kazi; purchase and refund: a pack; spend: a watermark removed; adjust: an admin',
+      'grant: given (the activation grant); opening: carried over at the split from Kazi; purchase and refund: a pack; dispute: a dispute or chargeback taking a pack back (negative), or its reversal when won (positive); spend: a watermark removed; adjust: an admin',
     ),
   credits: z.number().describe('Signed: what the entry added to the balance'),
   at: time,

@@ -1,6 +1,11 @@
 import { packOf } from '@cuttingfloor/plans';
 import { describe, expect, it } from 'vitest';
-import { createTransaction, type PaddleEnv, paddleEnv } from '../app/lib/paddle.ts';
+import {
+  createTransaction,
+  type PaddleEnv,
+  paddleEnv,
+  transactionClearing,
+} from '../app/lib/paddle.ts';
 
 // Buying a pack through Paddle: the transaction the site makes, and the checkout it opens.
 // Paddle is answered at the fetch boundary.
@@ -62,6 +67,21 @@ describe('Paddle checkout', () => {
         paddle(Response.json({ data: { id: 'txn_1', checkout: { url: null } } })).call,
       ),
     ).rejects.toThrow('no checkout url');
+  });
+
+  it('says a payment is still clearing only for the account’s own unpaid pack', async () => {
+    const answer = (status: string, user = 'user_1', pack = 'cf_credits_10') =>
+      paddle(Response.json({ data: { id: 'txn_01abc', status, custom_data: { user, pack } } }))
+        .call;
+    const ask = (call: typeof fetch) =>
+      transactionClearing(P, { userId: 'user_1', txn: 'txn_01abc', packs: packOf }, call);
+    expect(await ask(answer('billed'))).toBe(PACK.credits);
+    expect(await ask(answer('ready'))).toBe(PACK.credits);
+    expect(await ask(answer('paid'))).toBe(0);
+    expect(await ask(answer('completed'))).toBe(0);
+    expect(await ask(answer('billed', 'user_2'))).toBe(0);
+    expect(await ask(answer('billed', 'user_1', 'nope'))).toBe(0);
+    expect(await ask(paddle(new Response('', { status: 404 })).call)).toBe(0);
   });
 
   it('uses the live API unless told sandbox', async () => {

@@ -221,6 +221,46 @@ describe('Paddle packs', () => {
     ]);
   });
 
+  it('takes back a chargeback no further than the pack, ignores a warning, and gives back a reversal', async () => {
+    const adjust = (id: string, action: string) =>
+      adjustments.set(id, {
+        id,
+        action,
+        status: 'approved',
+        transaction_id: 'txn_06web',
+        created_at: '2026-12-26T12:00:00Z',
+        totals: { total: '500' },
+      });
+    // A warning moves no money.
+    adjust('adj_02warn', 'chargeback_warning');
+    expect(await (await webhook('adjustment.created', 'adj_02warn')).json()).toEqual({
+      ignored: true,
+    });
+    expect(await balance(OTHER)).toBe(12.5);
+    // The whole payment charged back after half was refunded: only the half left is taken.
+    adjust('adj_03back', 'chargeback');
+    expect(await (await webhook('adjustment.created', 'adj_03back')).json()).toMatchObject({
+      credited: -12.5,
+      balance: 0,
+    });
+    await webhook('adjustment.updated', 'adj_03back');
+    expect(await balance(OTHER)).toBe(0);
+    // Won back: exactly what the chargeback took comes back, not the whole pack.
+    adjust('adj_04rev', 'chargeback_reverse');
+    expect(await (await webhook('adjustment.created', 'adj_04rev')).json()).toMatchObject({
+      credited: 12.5,
+      balance: 12.5,
+    });
+    await webhook('adjustment.updated', 'adj_04rev');
+    expect(await balance(OTHER)).toBe(12.5);
+    expect((await ledger.entries(OTHER)).map((e) => [e.id, e.kind, e.credits]).sort()).toEqual([
+      ['paddle-chargeback-reverse:adj_04rev', 'dispute', 12.5],
+      ['paddle-chargeback:adj_03back', 'dispute', -12.5],
+      ['paddle-refund:adj_01half', 'refund', -12.5],
+      ['paddle:txn_06web', 'purchase', 25],
+    ]);
+  });
+
   it('ignores events it does not act on, and never shows a key', async () => {
     const res = await webhook('subscription.created', 'sub_01');
     const text = await res.text();

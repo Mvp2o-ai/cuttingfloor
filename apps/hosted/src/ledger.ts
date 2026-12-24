@@ -8,17 +8,26 @@ import type { ClientSession, Db, Collection as MongoCollection } from 'mongodb';
 // (`grant:activation`), the balance carried over from Kazi's ledger at the split
 // (`opening:<Kazi account id>`) or from before any ledger (`opening:carry`), a pack bought
 // (`pi_…`, the payment intent, or `paddle:<transaction id>`), a refund (`re_…`, or
-// `paddle-refund:<adjustment id>`), a spend (`<job id>-release`) or an
+// `paddle-refund:<adjustment id>`), a dispute or chargeback taking a pack back and its reversal
+// when won (`dispute:<dispute id>` and `dispute-won:<dispute id>`, or `paddle-chargeback:` and
+// `paddle-chargeback-reverse:<adjustment id>`), a spend (`<job id>-release`) or an
 // adjustment by hand. Writing an entry that is there already changes nothing and answers what the
 // account holds. An account's balance and totals are kept beside its entries, written in the same
 // transaction, and can always be worked out again from the entries alone (`totals`). A spend never
-// takes the balance below zero; a refund of credits already spent can.
+// takes the balance below zero; a refund or dispute of credits already spent can.
 //
 // MongoDB keeps it on a hosted server (`credit_accounts`, `credit_entries`, in the record
 // database), with transactions. The filesystem store keeps it for tests and a single server: the
 // entries are the record and the totals are summed from them, one write at a time per account.
 
-export type EntryKind = 'grant' | 'opening' | 'purchase' | 'refund' | 'spend' | 'adjust';
+export type EntryKind =
+  | 'grant'
+  | 'opening'
+  | 'purchase'
+  | 'refund'
+  | 'dispute'
+  | 'spend'
+  | 'adjust';
 
 /** An account's credits, as the ledger keeps them. */
 export interface CreditAccount {
@@ -29,7 +38,7 @@ export interface CreditAccount {
   granted_total: number;
   /** Credits carried over, signed: from Kazi's ledger at the split, or from before any ledger. */
   opening_total: number;
-  /** Credits bought in packs, less refunds. */
+  /** Credits bought in packs, less refunds and disputes. */
   bought_total: number;
   /** Credits spent here. */
   used_total: number;
@@ -56,7 +65,7 @@ export interface CreditEntry {
   balance: number;
   /** What spent it (`export.release`). */
   tool?: string;
-  /** The pack a purchase or refund was for. */
+  /** The pack a purchase, refund or dispute was for. */
   pack?: string;
   payment_intent?: string;
   /** The Paddle transaction a purchase or refund was for. */
@@ -168,7 +177,15 @@ function moves(kind: EntryKind, credits: number): Record<string, number> {
 
 /** Kept to six places, so sums of quarter credits and refund shares stay exact enough to compare. */
 const round = (n: number) => Math.round(n * 1e6) / 1e6;
-const KINDS = new Set<EntryKind>(['grant', 'opening', 'purchase', 'refund', 'spend', 'adjust']);
+const KINDS = new Set<EntryKind>([
+  'grant',
+  'opening',
+  'purchase',
+  'refund',
+  'dispute',
+  'spend',
+  'adjust',
+]);
 
 function check(owner: string, entry: Pick<NewEntry, 'id' | 'kind' | 'credits'>): void {
   if (!/^user_[0-9A-Z]{26}$/.test(owner)) throw new Error(`not an account: ${owner}`);

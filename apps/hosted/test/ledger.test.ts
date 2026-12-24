@@ -102,6 +102,13 @@ function stripeState() {
         created: 1_762_000_100,
       },
     ],
+    disputes: [] as {
+      id: string;
+      payment_intent: string;
+      amount: number;
+      created: number;
+      balance_transactions: { amount: number; created: number }[];
+    }[],
     charges: [] as Record<string, string>[],
     cardFails: false,
     // What the customer has saved, newest first, as Stripe lists every type.
@@ -149,6 +156,12 @@ function stripeApi(url: URL, init?: RequestInit): Response {
     return json({
       data: stripe.refunds.filter(
         (r) => r.payment_intent === url.searchParams.get('payment_intent'),
+      ),
+    });
+  if (path === '/v1/disputes')
+    return json({
+      data: stripe.disputes.filter(
+        (d) => d.payment_intent === url.searchParams.get('payment_intent'),
       ),
     });
   if (path === '/v1/payment_methods') return json({ data: stripe.methods });
@@ -555,6 +568,90 @@ for (const [name, makeLedger, up] of stores) {
       };
       await webhook(event);
       expect(await balance(NEW)).toBe(58);
+    });
+
+    it('takes back a disputed pack by the money withdrawn, never more than the pack, and gives it back when won', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      stripe.payments.push({
+        id: 'pi_disp',
+        status: 'succeeded',
+        created: now,
+        amount_received: 1000,
+        customer: 'cus_new',
+        metadata: {
+          app: 'cuttingfloor',
+          credits: '55',
+          pack: 'cf_credits_10',
+          workos_user_id: NEW,
+        },
+      });
+      const start = (await balance(NEW)) ?? 0;
+      const dispute = (id: string, pi = 'pi_disp') => ({
+        id,
+        type: 'charge.dispute.updated',
+        data: { object: { object: 'dispute', id: 'dp_x', payment_intent: pi } },
+      });
+      await webhook({
+        id: 'evt_d0',
+        type: 'payment_intent.succeeded',
+        data: { object: { object: 'payment_intent', id: 'pi_disp' } },
+      });
+      expect(await balance(NEW)).toBe(start + 55);
+      // An inquiry moved no money: nothing is taken.
+      stripe.disputes.push({
+        id: 'dp_inquiry',
+        payment_intent: 'pi_disp',
+        amount: 1000,
+        created: now,
+        balance_transactions: [],
+      });
+      await webhook(dispute('evt_d1'));
+      expect(await balance(NEW)).toBe(start + 55);
+      // Half refunded, then the whole charge disputed and withdrawn: the pack is taken back once,
+      // never one and a half times.
+      stripe.refunds.push({
+        id: 're_disp',
+        payment_intent: 'pi_disp',
+        amount: 500,
+        status: 'succeeded',
+        created: now + 1,
+      });
+      stripe.disputes.push({
+        id: 'dp_lost',
+        payment_intent: 'pi_disp',
+        amount: 1000,
+        created: now + 2,
+        balance_transactions: [{ amount: -1000, created: now + 2 }],
+      });
+      await webhook(dispute('evt_d2'));
+      await webhook(dispute('evt_d2'));
+      expect(await balance(NEW)).toBe(start);
+      // Won: the money came back, and so do exactly the credits the dispute took.
+      stripe.disputes[stripe.disputes.length - 1]?.balance_transactions.push({
+        amount: 1000,
+        created: now + 3,
+      });
+      await webhook(dispute('evt_d3'));
+      await webhook(dispute('evt_d3'));
+      expect(await balance(NEW)).toBe(start + 27.5);
+      const mine = (await ledger.entries(NEW)).filter((e) => e.payment_intent === 'pi_disp');
+      expect(mine.map((e) => [e.id, e.kind, e.credits]).sort()).toEqual([
+        ['dispute-won:dp_lost', 'dispute', 27.5],
+        ['dispute:dp_lost', 'dispute', -27.5],
+        ['pi_disp', 'purchase', 55],
+        ['re_disp', 'refund', -27.5],
+      ]);
+      // A dispute on Kazi's payment, on the shared account, is not ours.
+      stripe.disputes.push({
+        id: 'dp_kazi',
+        payment_intent: 'pi_kazi',
+        amount: 500,
+        created: now,
+        balance_transactions: [{ amount: -500, created: now }],
+      });
+      expect(await (await webhook(dispute('evt_d4', 'pi_kazi'))).json()).toEqual({
+        ignored: true,
+      });
     });
 
     it('leaves a given plan out of the ledger', async () => {
