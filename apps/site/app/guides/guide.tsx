@@ -28,6 +28,7 @@ const TEXT: Record<
   Lang,
   {
     label: string;
+    home: string;
     updated: string;
     start: string;
     watch: string;
@@ -46,6 +47,7 @@ const TEXT: Record<
 > = {
   en: {
     label: 'Guide',
+    home: 'Home',
     updated: 'Updated',
     start: 'Start free',
     watch: 'Watch it edit',
@@ -62,6 +64,7 @@ const TEXT: Record<
   },
   es: {
     label: 'Guía',
+    home: 'Inicio',
     updated: 'Actualizado el',
     start: 'Empieza gratis',
     watch: 'Míralo editar',
@@ -77,6 +80,24 @@ const TEXT: Record<
       'El primer ejemplo es en español; los demás están en inglés y funcionan igual con un video en español.',
     questions: 'Preguntas',
     asked: 'Preguntas frecuentes.',
+  },
+  ar: {
+    label: 'دليل',
+    home: 'الرئيسية',
+    updated: 'آخر تحديث',
+    start: 'ابدأ مجاناً',
+    watch: 'شاهد التحرير',
+    steps: 'الطريقة',
+    stepsHead: 'خطوات قليلة، كلها بالكلام.',
+    prompt: 'ماذا تقول',
+    promptHead: 'ما تكتبه.',
+    typed: 'الصقه في مساعدك، أو قله بطريقتك',
+    copy: 'نسخ',
+    demos: 'أمثلة',
+    demosHead: 'تعديلات حقيقية، بمساعدين حقيقيين.',
+    demosNote: 'الأمثلة بالإنجليزية، وتعمل بالطريقة نفسها مع فيديو بالعربية.',
+    questions: 'أسئلة',
+    asked: 'أسئلة شائعة.',
   },
 };
 
@@ -123,6 +144,16 @@ function BuilderWays({ n }: { n: string }) {
   );
 }
 
+/** Blocks only in English (the live card, demo cards, footer) keep English and its direction. */
+function English({ lang, children }: { lang: Lang; children: React.ReactNode }) {
+  if (lang === 'en') return children;
+  return (
+    <div lang="en" dir="ltr" style={{ display: 'contents' }}>
+      {children}
+    </div>
+  );
+}
+
 export function GuideView({ g }: { g: Guide }) {
   const builder = g.audience === 'builder';
   const t = builder
@@ -155,11 +186,15 @@ export function GuideView({ g }: { g: Guide }) {
       <main className="frame wt" lang={g.lang} dir={LANGS[g.lang].dir}>
         <section className="cell wt-head marks">
           <span className="mark-b" />
-          <Breadcrumbs trail={[{ name: g.title, href: path }]} />
+          <Breadcrumbs trail={[{ name: g.title, href: path }]} home={t.home} />
           <span className="label">{t.label}</span>
           <h1 className="display">{g.title}</h1>
           <p className="lede wt-answer">{g.answer}</p>
-          {!builder && <LiveCard />}
+          {!builder && (
+            <English lang={g.lang}>
+              <LiveCard />
+            </English>
+          )}
           <p className="wt-byline">
             {t.updated} <time dateTime={g.updated}>{formatDate(g.updated, g.lang)}</time> · Ken
             Wiltshire
@@ -240,7 +275,9 @@ export function GuideView({ g }: { g: Guide }) {
                 {t.demosNote && <p className="compare-lede">{t.demosNote}</p>}
               </div>
             </div>
-            <DemoCards demos={demos} />
+            <English lang={g.lang}>
+              <DemoCards demos={demos} />
+            </English>
           </section>
         )}
 
@@ -260,7 +297,9 @@ export function GuideView({ g }: { g: Guide }) {
             ))}
           </div>
         </section>
-        <Footer />
+        <English lang={g.lang}>
+          <Footer />
+        </English>
       </main>
     </>
   );

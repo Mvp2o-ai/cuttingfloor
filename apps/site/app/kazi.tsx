@@ -81,6 +81,10 @@ const TEXT = {
     link: 'Pruébalo en vivo en Kazi, gratis',
     how: 'Kazi es nuestro propio agente de IA, en el teléfono o la computadora. Abre con un clip de muestra y lo edita con cuttingfloor mientras miras.',
   },
+  ar: {
+    link: 'جرّبه مباشرة في Kazi، مجاناً',
+    how: 'Kazi هو مساعدنا الذكي، على هاتفك أو حاسوبك. يفتح بمقطع تجريبي ويعدّله على cuttingfloor أمامك.',
+  },
 };
 
 /** A link to try cuttingfloor in Kazi now, from `place`. */

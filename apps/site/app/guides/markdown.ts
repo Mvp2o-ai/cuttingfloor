@@ -11,6 +11,7 @@ import { doc, list, pageLink } from '../lib/markdown.ts';
 const HEAD: Record<Lang, { steps: string; say: string; agents: string; demos: string }> = {
   en: { steps: 'How', say: 'What to type', agents: 'Do it from your agent', demos: 'Watch' },
   es: { steps: 'Cómo', say: 'Qué escribir', agents: 'Hazlo desde tu agente', demos: 'Ejemplos' },
+  ar: { steps: 'الطريقة', say: 'ما تكتبه', agents: 'استخدمه من مساعدك', demos: 'أمثلة' },
 };
 
 export const guideMarkdown = (lang: Lang) => (slug: string) => {

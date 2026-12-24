@@ -49,6 +49,7 @@ export const SECTIONS = [
   'guides',
   'fixes',
   'es',
+  'ar',
   'compare',
 ] as const;
 export type Section = (typeof SECTIONS)[number];

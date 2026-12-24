@@ -25,6 +25,12 @@ export const TOOL_CALLS_TEXT = {
     note: 'Las herramientas de cuttingfloor que usa este trabajo, en orden. Tu agente las elige; tú solo pides.',
     all: 'Todas las herramientas',
   },
+  ar: {
+    label: 'استدعاءات MCP',
+    heading: 'ما يستدعيه مساعدك.',
+    note: 'أدوات cuttingfloor التي يستخدمها هذا العمل، بالترتيب. مساعدك يختارها، وأنت تطلب فقط.',
+    all: 'كل الأدوات',
+  },
 } as const;
 
 /** The section as Markdown, for a page's twin. */

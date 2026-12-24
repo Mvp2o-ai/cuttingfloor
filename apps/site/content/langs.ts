@@ -6,6 +6,8 @@
 export const LANGS = {
   en: { name: 'English', dir: 'ltr', locale: 'en_US', date: 'en-GB' },
   es: { name: 'Español', dir: 'ltr', locale: 'es_MX', date: 'es-MX' },
+  // Western digits, as the page's prices and numbers are, and as the Maghreb writes them.
+  ar: { name: 'العربية', dir: 'rtl', locale: 'ar_AR', date: 'ar-u-nu-latn' },
 } as const;
 
 export type Lang = keyof typeof LANGS;

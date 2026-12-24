@@ -33,6 +33,16 @@ const TEXT = {
     subject: 'Configurar cuttingfloor',
     body: 'Conecta cuttingfloor a Kazi, ChatGPT o Claude:',
   },
+  ar: {
+    lead: (app?: string) =>
+      `على هاتفك؟ ${app ? `يضيف ${app}` : 'معظم التطبيقات تضيف'} cuttingfloor من الحاسوب.`,
+    kazi: 'جرّبه الآن في Kazi، مجاناً',
+    kaziHow: 'Kazi يعمل على هاتفك، ويفتح بمقطع تجريبي يعدّله على cuttingfloor أمامك.',
+    later: 'أو اضبطه لاحقاً:',
+    button: 'أرسل لي خطوات الإعداد',
+    subject: 'إعداد cuttingfloor',
+    body: 'اربط cuttingfloor بـ Kazi أو ChatGPT أو Claude:',
+  },
 };
 
 export function SendToSelf({ lang = 'en', app }: { lang?: Lang; app?: string }) {

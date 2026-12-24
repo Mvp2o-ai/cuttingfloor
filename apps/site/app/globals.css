@@ -28,6 +28,19 @@ html {
   scroll-padding-top: 88px;
 }
 
+/* Pages in Arabic keep the Latin faces for Latin words (Kazi, ChatGPT) and set Arabic script in
+   Noto Sans Arabic. Arabic letters join, so nothing in Arabic is ever letter-spaced. */
+html {
+  --font-latin: var(--font-display);
+  --font-pixel-latin: var(--font-pixel);
+}
+
+:lang(ar) {
+  --font-display: var(--font-latin), var(--font-arabic);
+  --font-pixel: var(--font-pixel-latin), var(--font-arabic);
+  letter-spacing: 0 !important;
+}
+
 body {
   margin: 0;
   background: var(--bg);

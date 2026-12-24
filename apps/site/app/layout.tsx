@@ -1,6 +1,6 @@
 import { Analytics } from '@vercel/analytics/next';
 import type { Metadata } from 'next';
-import { Archivo, JetBrains_Mono, Ubuntu, VT323 } from 'next/font/google';
+import { Archivo, JetBrains_Mono, Noto_Sans_Arabic, Ubuntu, VT323 } from 'next/font/google';
 import { Clicks } from './clicks.tsx';
 import { FromScript } from './from.tsx';
 import { DESCRIPTION, SITE_URL, TITLE } from './seo.ts';
@@ -12,6 +12,8 @@ const pixel = VT323({ subsets: ['latin'], weight: '400', variable: '--font-pixel
 const mono = JetBrains_Mono({ subsets: ['latin'], variable: '--font-mono' });
 // Kazi's wordmark is set in Ubuntu, as on Kazi's own site.
 const kazi = Ubuntu({ subsets: ['latin'], weight: '700', variable: '--font-kazi' });
+// Arabic script for pages in Arabic (globals.css, :lang(ar)); fetched only where a page uses it.
+const arabic = Noto_Sans_Arabic({ subsets: ['arabic'], variable: '--font-arabic', preload: false });
 
 export const metadata: Metadata = {
   metadataBase: new URL(SITE_URL),
@@ -33,7 +35,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html
       lang="en"
-      className={`${display.variable} ${pixel.variable} ${mono.variable} ${kazi.variable}`}
+      className={`${display.variable} ${pixel.variable} ${mono.variable} ${kazi.variable} ${arabic.variable}`}
       // FromScript sets data-from before React hydrates.
       suppressHydrationWarning
     >
