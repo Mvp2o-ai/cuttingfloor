@@ -432,6 +432,7 @@ describe.each((['filesystem', 'MongoDB'] as const).filter((store) => store === '
       expect((await ok<{ uploads: unknown[] }>(client, 'media.list', {})).uploads).toHaveLength(1);
       expect((await ws.records.owners()).sort()).toContain(OWNER);
       await ws.blobs.deletePrefix(ws.blobs.keys.owner(OWNER));
+      await env.runtime.callsLogged();
       await ws.records.forget(OWNER);
       expect(await ws.records.owners()).not.toContain(OWNER);
       expect(await floorCursor(ws, OWNER)).toBe('0');

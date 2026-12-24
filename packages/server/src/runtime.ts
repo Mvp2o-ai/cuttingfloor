@@ -647,6 +647,11 @@ export class Runtime {
       .catch((error: Error) => void process.stderr.write(`calls: ${error.message}\n`));
   }
 
+  /** Once every call-log line asked for so far is written (or failed): before an owner's records go. */
+  callsLogged(): Promise<void> {
+    return this.#calls;
+  }
+
   stop(): void {
     this.drain.stop();
     if (this.#sweeper) clearInterval(this.#sweeper);
