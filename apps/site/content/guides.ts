@@ -813,11 +813,11 @@ export const GUIDES: Guide[] = [
       },
       {
         q: 'Can it make a voiceover from my script instead?',
-        a: 'Yes. Paste the script and your agent makes the voiceover in a natural American or British English voice, with a time for every word, so shots and captions line up with it.',
+        a: 'Yes. Paste the script and your agent makes the voiceover in a natural voice in English, Spanish, French, Hindi, Italian, Portuguese or Mandarin, with a time for every word, so shots and captions line up with it.',
       },
       {
         q: 'Can I record in another language?',
-        a: 'Yes. Your own recording can be in any language your agent transcribes, Spanish included, and the captions come out in it. Voiceovers made from a script are in English.',
+        a: 'Yes. Your own recording can be in any language your agent transcribes, Spanish included, and the captions come out in it. Voiceovers made from a script can be in Spanish too.',
       },
       {
         q: 'Can it cut my pauses and restarts?',

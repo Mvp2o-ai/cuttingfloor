@@ -666,10 +666,58 @@ describe('MLT compiler', () => {
     // Karaoke: sung colour is the highlight, waiting colour the text colour; 0.2 s lead, then
     // each word's turn lasts until the next starts.
     expect(ass).toMatch(/Style: Text,Inter,21\.6,&H0000E0FF,&H00FFFFFF,/);
+    // Each line's direction from its text (right to left for Arabic), not always left to right.
+    expect(ass).toMatch(/^Style: Text,.*,-1$/m);
+    expect(ass).toMatch(/^Style: Box,.*,-1$/m);
     expect(ass).toContain('{\\k20}{\\k60}a {\\k40}');
     // User text can't open override blocks or escapes.
     expect(ass).toContain('\uFF5Bb\uFF5D\\\u2060n');
     expect(ass).toMatch(/Dialogue: 0,0:00:00\.00,0:00:02\.00,Box,/);
+  });
+
+  it('writes timed words of a script without spaces tight, each its own word for spans', () => {
+    const words = [
+      { text: '大家好，', start_seconds: 0.1, end_seconds: 1.1 },
+      { text: '今天', start_seconds: 1.3, end_seconds: 1.6 },
+      { text: '我们', start_seconds: 1.6, end_seconds: 1.9 },
+      { text: 'vlog', start_seconds: 1.9, end_seconds: 2.4 },
+    ];
+    const titled = runEdits(
+      newTimeline('t', seq, { video: 1, audio: 0 }),
+      'tl_z',
+      [
+        {
+          tool: 'caption.add',
+          args: {
+            track_id: 't1',
+            segments: [
+              {
+                start_seconds: 0,
+                end_seconds: 3,
+                text: '大家好，今天我们 vlog',
+                words,
+                spans: [{ first_word: 2, last_word: 2, color: '#FFE000' }],
+              },
+            ],
+            style: { box: { color: '#00000080', padding: 0.2 }, shadow: null },
+          },
+        },
+      ],
+      () => media,
+      { tool: 'x', args: null },
+    ).doc;
+    const files = new Map<string, string>();
+    compileMlt(titled, { width: 640, height: 360, sources: new Map(), files });
+    const ass = [...files].find(([name]) => name.endsWith('_text.ass'))?.[1] ?? '';
+    const shown = (style: string) =>
+      (ass.split('\n').find((l) => l.startsWith('Dialogue:') && l.includes(`,${style},`)) ?? '')
+        .replace(/^(?:[^,]*,){9}/, '')
+        .replace(/\{[^}]*\}/g, '');
+    // No space between Chinese words; a space before the Latin word, as written.
+    expect(shown('Text')).toBe('大家好，今天我们 vlog');
+    expect(shown('Box')).toBe('大家好，今天我们 vlog');
+    // Word 2 is 我们: each timed word keeps its own number.
+    expect(ass).toMatch(/\{\\1c&H00E0FF&\}我们/);
   });
 
   it('folds gain, fades and pan into each audio clip, and the master onto the mix', () => {

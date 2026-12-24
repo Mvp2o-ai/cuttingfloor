@@ -5,6 +5,7 @@ import {
   type TextStyle,
 } from '@cuttingfloor/schema';
 import type { Measure } from './fontmetrics.ts';
+import { joinsWithoutSpace, joinWords, UNSPACED } from './words.ts';
 
 // Titles and captions as ASS scripts for libass (MLT's avfilter.ass with alpha on, over a
 // transparent layer). Sizes and positions are fractions of the frame, turned into pixels at
@@ -83,10 +84,6 @@ interface WordLook {
   size?: number;
 }
 
-/** Scripts written without spaces between words (Thai, Lao, Khmer, Myanmar, Chinese, Japanese). */
-const UNSPACED =
-  /[\p{Script=Thai}\p{Script=Lao}\p{Script=Khmer}\p{Script=Myanmar}\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}]/u;
-
 /** Whether text has words in a script written without spaces, whose lines break here. */
 export function unspaced(text: string): boolean {
   return UNSPACED.test(text);
@@ -105,6 +102,8 @@ interface Token {
   end: number;
   /** A word of an unspaced script after another in the same written word: nothing between them. */
   glued?: boolean;
+  /** A timed word written right after the one before, both unspaced: no space, its own word. */
+  tight?: boolean;
 }
 
 /**
@@ -129,7 +128,7 @@ function splitUnspaced(tokens: Token[]): Token[] {
         text: piece,
         start: t.start + ((t.end - t.start) * at) / total,
         end: t.start + ((t.end - t.start) * (at + len)) / total,
-        ...(k ? { glued: true } : {}),
+        ...(k ? { glued: true } : t.tight ? { tight: true } : {}),
       });
       at += len;
     }
@@ -200,13 +199,15 @@ export function buildAss(clip: TextClip, o: AssOptions): string {
   const font = (imported ?? style.font ?? 'Inter').replace(/,/g, ' ');
   const mediaId = imported ? style.font_media_id : undefined;
   const common = `${bold},${italic},${underline},0,100,100,${spacing},0`;
+  // Encoding -1: libass takes each line's direction from its text. With 1 every line runs left to
+  // right, and Arabic or Urdu words in highlight blocks of their own came out in the wrong order.
   const styles = [
-    `Style: Text,${font},${size},${primary},${secondary},${assColour(style.outline?.color ?? '#000000')},${assColour(style.shadow?.color ?? '#00000000')},${common},1,${outline},${shadow},${align},${margin},${margin},0,1`,
+    `Style: Text,${font},${size},${primary},${secondary},${assColour(style.outline?.color ?? '#000000')},${assColour(style.shadow?.color ?? '#00000000')},${common},1,${outline},${shadow},${align},${margin},${margin},0,-1`,
   ];
   if (style.box) {
     // BorderStyle 3 draws a box in the outline colour, padded by the outline width.
     styles.push(
-      `Style: Box,${font},${size},&HFF000000,&HFF000000,${assColour(style.box.color)},&HFF000000,${common},3,${style.box.padding * size},0,${align},${margin},${margin},0,1`,
+      `Style: Box,${font},${size},&HFF000000,&HFF000000,${assColour(style.box.color)},&HFF000000,${common},3,${style.box.padding * size},0,${align},${margin},${margin},0,-1`,
     );
   }
   const pos = `\\pos(${Math.round((style.x ?? 0.5) * o.width)},${Math.round((style.y ?? 0.5) * o.height)})`;
@@ -216,10 +217,11 @@ export function buildAss(clip: TextClip, o: AssOptions): string {
   // Words with times, as clip frames, when the caption has them.
   const words =
     clip.type === 'caption' && clip.words?.length
-      ? clip.words.map((w) => ({
+      ? clip.words.map((w, i, all) => ({
           text: w.text,
           start: (w.t - clip.in) / o.tpf,
           end: (w.end - clip.in) / o.tpf,
+          ...(i && joinsWithoutSpace((all[i - 1] as typeof w).text, w.text) ? { tight: true } : {}),
         }))
       : undefined;
   const tokens: Token[] = splitUnspaced(
@@ -239,7 +241,8 @@ export function buildAss(clip: TextClip, o: AssOptions): string {
     if (!t.glued) word++;
     wordOf.set(i, Math.max(0, word));
   }
-  const glued = (i: number) => Boolean(tokens[i]?.glued);
+  // Nothing written before it: a piece of a split word, or a word written tight to the last.
+  const glued = (i: number) => Boolean(tokens[i]?.glued || tokens[i]?.tight);
 
   // Spans: each word's look over the clip style, a later span winning.
   const spans = clip.spans ?? [];
@@ -289,7 +292,8 @@ export function buildAss(clip: TextClip, o: AssOptions): string {
   const all = [...wordOf.keys()];
   const plainFace = { font, bold: Boolean(style.bold), italic: Boolean(style.italic), mediaId };
   const breaking =
-    Boolean(style.max_lines) || (tokens.some((t) => t.glued) && Boolean(o.measure?.(plainFace)));
+    Boolean(style.max_lines) ||
+    (tokens.some((t) => t.glued || t.tight) && Boolean(o.measure?.(plainFace)));
   if (breaking && all.length) {
     const measureOf = (i: number) => {
       const l = lookOf(i);
@@ -451,7 +455,7 @@ export function buildAss(clip: TextClip, o: AssOptions): string {
               `${k ? (page.breaks.has(i) ? '\\N' : glued(i) ? '' : ' ') : ''}${assText(tokens[i]?.text ?? '')}`,
           )
           .join('')
-      : assText(words ? words.map((w) => w.text).join(' ') : clip.text);
+      : assText(words ? joinWords(words.map((w) => w.text)) : clip.text);
     if (style.box) events.push(`Dialogue: 0,${begin},${until},Box,,0,0,0,,{${pos}${q}}${plain}`);
     if (shadow && blur && style.shadow) {
       // libass blurs the letters too when there is no outline, and casts no shadow from

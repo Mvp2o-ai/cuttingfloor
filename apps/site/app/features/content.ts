@@ -126,7 +126,7 @@ export const GROUPS: Group[] = [
         tools: ['media.analyze'],
       },
       {
-        say: 'Voiceover from English text in a natural voice (Kokoro), with every word timed, so captions and cuts land on it.',
+        say: 'Voiceover from text in a natural voice (Kokoro) in English, Spanish, French, Hindi, Italian, Portuguese or Mandarin, with every word timed, so captions and cuts land on it.',
         tools: ['create.voiceover'],
       },
       {

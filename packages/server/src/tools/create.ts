@@ -19,6 +19,7 @@ import {
   stabilize,
   UPSCALE_MODEL,
   upscale,
+  voiceLanguage,
   voiceWords,
 } from '@cuttingfloor/engine';
 import type { JobLane } from '@cuttingfloor/jobs';
@@ -385,7 +386,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
     {
       title: 'Create a voiceover',
       description:
-        'English text spoken by a natural voice (Kokoro, on this server) as WAV media. words (default) times each word into the media transcript (media.get include transcript). Long-running: a task, or {job_id, media_id} for job.get.',
+        "Text spoken by a natural voice (Kokoro, on this server) as WAV media, in the voice's language: English, Spanish, French, Hindi, Italian, Brazilian Portuguese or Mandarin Chinese. words (default) times each word into the media transcript (media.get include transcript): English times aligned to the sound, other languages' whisper's own. Long-running: a task, or {job_id, media_id} for job.get.",
       inputSchema: CreateVoiceoverInput,
       outputSchema: withJob(MediaMade),
       annotations: annotations('Create a voiceover'),
@@ -420,6 +421,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
                 await rt.media.local(record.file as string),
                 args.text,
                 {
+                  language: voiceLanguage(args.voice),
                   modelsDir: rt.modelsDir,
                   signal,
                   onProgress: (f, m) => progress(f, `timing words: ${m}`),

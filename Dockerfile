@@ -634,10 +634,10 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --prefer-offline 
 ENV CUTTINGFLOOR_REQUIRE_ENGINES=1
 RUN pnpm exec vitest run packages/engine/test/music
 
-# Test-only: the tiny whisper model, the Kokoro voice model and a laughter recording, from our own
+# Test-only: the tiny and small whisper models, the Kokoro voice model and a laughter recording, from our own
 # image (tools/testmodels), pinned by digest. Fetching them from Hugging Face, GitHub releases and
 # Wikimedia on every build failed the build whenever a 350 MB download dropped.
-FROM ghcr.io/mvp2o-ai/cuttingfloor:testmodels-v1@sha256:e27d273a4c28b4246e6bf5d399da135a04c18a039348e496236976647e6c5e97 AS testmodels
+FROM ghcr.io/mvp2o-ai/cuttingfloor:testmodels-v2@sha256:939f502747dc51ab9de88c5a6a5788a2ba41cbfc4c7f5edee0a211507ebaeb77 AS testmodels
 
 # Test-only: espeak-ng speaks the transcript fixtures.
 FROM build AS testenv

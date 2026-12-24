@@ -9,6 +9,7 @@ import {
   detectSounds,
   fingerprint,
   fingerprintBlob,
+  joinWords,
   lengthFrames,
   type MediaRecord,
   makingJob,
@@ -209,7 +210,7 @@ function paged(info: MediaGetResult, w: Window): Partial<MediaGetResult> {
   const pages: NonNullable<MediaGetResult['pages']> = {};
   if (info.transcript) {
     const { kept, page } = cut(info.transcript.words, (x) => [x.start_seconds, x.end_seconds], w);
-    out.transcript = { ...info.transcript, text: kept.map((x) => x.text).join(' '), words: kept };
+    out.transcript = { ...info.transcript, text: joinWords(kept.map((x) => x.text)), words: kept };
     pages.transcript = page('transcript.words');
   }
   if (info.beats) {

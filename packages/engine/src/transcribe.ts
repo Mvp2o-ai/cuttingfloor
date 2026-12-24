@@ -7,6 +7,7 @@ import { CfError } from '@cuttingfloor/schema';
 import { BIN, heavyThreads, run } from './exec.ts';
 import { download } from './fetch.ts';
 import { ALIGN_LANGUAGES, alignTranscriptWords, SPEECH_MODELS } from './speech.ts';
+import { decodePieces, groupPieces, joinWords } from './words.ts';
 
 // Local transcription with whisper.cpp (CPU). The image ships the models (tools/models); anywhere
 // else they download on first use into the models folder, from a pinned revision, and are checked
@@ -178,9 +179,10 @@ export async function transcribe(
         'speech.wav',
         '-l',
         options.language ?? 'auto',
+        // One token a segment: words are grouped here, so a Chinese or Thai sentence (no
+        // spaces, which whisper's own split-on-word needs) still comes back word by word.
         '-ml',
         '1',
-        '-sow',
         '-ojf',
         '-of',
         'out',
@@ -201,7 +203,8 @@ export async function transcribe(
         ...(options.signal ? { signal: options.signal } : {}),
       },
     );
-    const json = JSON.parse(await readFile(join(dir, 'out.json'), 'utf8')) as {
+    // Byte for byte: a token's text can end inside a letter, which decodePieces puts back together.
+    const json = JSON.parse(await readFile(join(dir, 'out.json'), 'latin1')) as {
       result?: { language?: string };
       transcription?: Array<{
         offsets: { from: number; to: number };
@@ -209,16 +212,24 @@ export async function transcribe(
         tokens?: Array<{ p?: number; text?: string }>;
       }>;
     };
+    const pieces = decodePieces(
+      (json.transcription ?? []).map((seg) => ({
+        text: seg.text,
+        start_seconds: seg.offsets.from / 1000,
+        end_seconds: seg.offsets.to / 1000,
+        probs: (seg.tokens ?? []).filter((t) => !t.text?.startsWith('[')).map((t) => t.p ?? 0),
+      })),
+    );
     const words: TranscriptWord[] = [];
-    for (const seg of json.transcription ?? []) {
-      const text = seg.text.trim();
+    for (const w of groupPieces(pieces)) {
+      const text = w.text.trim();
       if (!text || /^\[.*\]$/.test(text)) continue;
-      const probs = (seg.tokens ?? []).filter((t) => !t.text?.startsWith('[')).map((t) => t.p ?? 0);
+      const probs = w.pieces.flatMap((p) => p.probs);
       const confidence = probs.length ? probs.reduce((a, b) => a + b, 0) / probs.length : 0;
       words.push({
         text,
-        start_seconds: seg.offsets.from / 1000,
-        end_seconds: seg.offsets.to / 1000,
+        start_seconds: w.start_seconds,
+        end_seconds: w.end_seconds,
         confidence: Math.round(confidence * 1000) / 1000,
       });
     }
@@ -249,7 +260,7 @@ export async function transcribe(
     return {
       model: options.model,
       language,
-      text: words.map((w) => w.text).join(' '),
+      text: joinWords(words.map((w) => w.text)),
       aligned_by: align ? SPEECH_MODELS.align.name : null,
       ...(ranged ? { start_seconds: from, end_seconds: options.until ?? null } : {}),
       words: ranged
