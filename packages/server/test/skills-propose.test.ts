@@ -115,7 +115,7 @@ describe('skills.propose', () => {
       'tool_text',
       'existing_skills',
     ]);
-    expect(request?.ref).toBe(`${job_id}-r1`);
+    expect(request?.ref).toBe(handle.job_id);
     expect(request?.schema).toHaveProperty('properties.verdict');
     // The record holds the session's calls and the exported timeline's edits.
     const record = request?.material.find((m) => m.name === 'record')?.text ?? '';
@@ -174,6 +174,12 @@ describe('skills.propose', () => {
     await settled(client, handle.job_id);
     const counts = await env.runtime.ws.records.collection(SKILL_ROUNDS, { owner }).get(job_id);
     expect(counts?.rounds).toBe(0);
+    // Tried again, it is a fresh review, not the failed one again.
+    env.runtime.agentRuns = runs;
+    const again = await ok<{ job_id: string }>(client, 'skills.propose', propose(job_id));
+    await settled(client, again.job_id);
+    expect(runs.sent[0]?.ref).toBe(again.job_id);
+    expect(again.job_id).not.toBe(handle.job_id);
   });
 
   it('answers service_unavailable where nothing reviews skills', async () => {

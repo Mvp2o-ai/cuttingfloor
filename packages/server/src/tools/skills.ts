@@ -244,7 +244,8 @@ export function registerSkillTools(
               prompt: REVIEW_BRIEF,
               material,
               schema: REVIEW_SCHEMA,
-              ref: `${args.job_id}-r${round}`,
+              // One ref per offer: a round given back and tried again is a fresh review.
+              ref: job.id,
             },
             signal,
           );
