@@ -40,6 +40,46 @@ export type DemoWord = {
   cut?: number;
 };
 
+/** One block of an answer in a chat: a paragraph (its lead in bold), a table, or a quote. */
+export type DemoAnswer =
+  | { text: string; lead?: string }
+  | { table: string[][] }
+  | { quote: string };
+
+/**
+ * The free share for discussion after the edit, told as one person sending it and one recipient
+ * asking Kazi about it. Recreated from a real share between test accounts: the questions and
+ * Kazi's answers are real, shortened only by cutting.
+ */
+export type DemoShare = {
+  heading: string;
+  lede: string;
+  /** Under the steps: where the answers came from. */
+  note: string;
+  /** Five, in order: share, people, documents, send, a recipient asks Kazi. */
+  steps: { title: string; line: string }[];
+  sender: string;
+  /** The video's name on its Kazi page. */
+  name: string;
+  /** A frame of the finished video as the editor shows it, and as its Kazi page shows it. */
+  frame: string;
+  pageFrame: string;
+  /** Who it goes to, by how the sender knows them; the addresses are made up. */
+  groups: { role: string; people: { name: string; email: string }[] }[];
+  documents: { name: string; size: string }[];
+  message: string;
+  /** The recipient who asks Kazi (one of the people above). */
+  viewer: { name: string; email: string };
+  qa: {
+    question: string;
+    /** What Kazi read or watched to answer, as its activity line says. */
+    read: string;
+    answer: DemoAnswer[];
+    /** The document open beside the chat: a short excerpt, its key line marked. */
+    open: { file: string; heading: string; body: DemoAnswer[] };
+  }[];
+};
+
 export type Demo = {
   id: string;
   /** Its watch page is /demos/<slug>: the job, in the words people search it with. */
@@ -67,6 +107,8 @@ export type Demo = {
   extra?: (DemoVideo & { caption: string })[];
   transcript: DemoWord[];
   turns: DemoTurn[];
+  /** The share for discussion afterwards, shown as its own act. */
+  share?: DemoShare;
 };
 
 // One dancer's routine filmed six ways in a parking garage at night (generated footage, edited for
@@ -560,6 +602,190 @@ const THESIS: Demo = {
       },
     },
   ],
+  share: {
+    heading: 'Share it. Let Kazi answer the questions.',
+    lede: 'She sends her defense to her supervisor, her committee and her classmates, with the thesis behind it. Each of them can ask Kazi about it. Kazi reads her documents and watches her video. Sharing is free.',
+    note: "Kazi's answers are real, from a test share of this thesis, shortened. The thesis and its data are illustrative.",
+    steps: [
+      { title: 'Share for discussion', line: 'Under her video, in the chat where she made it.' },
+      {
+        title: 'Add the people',
+        line: 'Her supervisor, her committee and her classmates: as many as she likes.',
+      },
+      {
+        title: 'Add the documents',
+        line: 'The thesis, the survey data, the interview guide and the slides.',
+      },
+      { title: 'Send', line: 'Each of them gets an email with a link to watch and discuss.' },
+      {
+        title: 'A classmate asks Kazi',
+        line: 'Sana signs in free, opens the video, and asks Kazi about it. Kazi answers from the documents and the video.',
+      },
+    ],
+    sender: 'Ayesha Rahman',
+    name: 'Heat and the Street',
+    frame: '/demo/thesis-share/frame.jpg',
+    pageFrame: '/demo/thesis-share/page-frame.jpg',
+    groups: [
+      {
+        role: 'Supervisor',
+        people: [{ name: 'Dr. Farhan Qureshi', email: 'f.qureshi@example.edu' }],
+      },
+      {
+        role: 'Committee',
+        people: [
+          { name: 'Dr. Nadia Hussain', email: 'n.hussain@example.edu' },
+          { name: 'Dr. Imran Sheikh', email: 'i.sheikh@example.edu' },
+          { name: 'Prof. Mehreen Ali', email: 'm.ali@example.edu' },
+        ],
+      },
+      {
+        role: 'Classmates',
+        people: [
+          { name: 'Sana Malik', email: 'sana.malik@example.edu' },
+          { name: 'Bilal Ahmed', email: 'bilal.ahmed@example.edu' },
+          { name: 'Zara Khan', email: 'zara.khan@example.edu' },
+          { name: 'Omar Farooq', email: 'omar.farooq@example.edu' },
+        ],
+      },
+    ],
+    documents: [
+      { name: 'heat-and-the-street-thesis.pdf', size: '178 KB' },
+      { name: 'survey-data.csv', size: '35 KB' },
+      { name: 'interview-guide.pdf', size: '56 KB' },
+      { name: 'defense-slides.pdf', size: '1.4 MB' },
+    ],
+    message:
+      'Here is my defense talk as a video, with the thesis, the survey data, the interview guide and the slides. Ask Kazi anything before Thursday, and tell me what is unclear.',
+    viewer: { name: 'Sana Malik', email: 'sana.malik@example.edu' },
+    qa: [
+      {
+        question:
+          'How exactly did she measure the income loss on hot days, and is it self-reported?',
+        read: 'Read heat-and-the-street-thesis.pdf, survey-data.csv, defense-slides.pdf',
+        answer: [
+          {
+            text: "I've confirmed the 31% / 28% / 35% / 41% figures reproduce exactly as the mean of each worker's own cool-day-to-hot-day income drop.",
+          },
+          {
+            text: 'In the in-person survey of 412 workers across six Karachi markets (April–June 2025), workers reported their typical daily earnings across temperature bands. Averaging these individual drops gives the headline figures in Section 5.2 (Table 2).',
+          },
+          {
+            lead: 'Yes, the income figures are self-reported,',
+            text: 'but with important methodological safeguards: the daily diary calculations agreed with the cross-sectional recall survey within one percentage point on income loss (Section 4.5).',
+          },
+          {
+            text: 'If a committee member raises the critique that recall bias might inflate the reported income losses, her strongest defense points are: prospective diary alignment, mechanistic coherence, objective temperature controls.',
+          },
+        ],
+        open: {
+          file: 'heat-and-the-street-thesis.pdf',
+          heading: '4. Study area and methods',
+          body: [
+            {
+              lead: '4.2 Survey (April to June 2025).',
+              text: '412 workers were surveyed in person, in Urdu: 280 street vendors, 77 rickshaw drivers and 55 construction workers.',
+            },
+            {
+              lead: '4.3 Daily diaries (May to July 2025).',
+              text: '60 of the surveyed workers (20 from each occupation) kept a daily diary for 90 days, recording hours worked, income and the time they stopped work.',
+            },
+            {
+              quote:
+                "4.5 Analysis. The diary results were used to check the survey's self-reported figures; the two agreed within one percentage point on income loss.",
+            },
+          ],
+        },
+      },
+      {
+        question:
+          'From the survey data: which of the six markets loses the most income on hot days? And how do the women vendors compare with the men?',
+        read: 'Analyzed survey-data.csv (412 rows)',
+        answer: [
+          {
+            lead: 'Clifton leads, but the spread is tiny and it’s a composition effect.',
+            text: '',
+          },
+          {
+            table: [
+              ['Market', 'n', 'Mean loss'],
+              ['Clifton', '77', '32.6%'],
+              ['Lyari', '71', '31.3%'],
+              ['Gulshan', '61', '30.8%'],
+              ['Saddar', '60', '30.6%'],
+              ['Korangi', '81', '30.3%'],
+              ['Orangi', '62', '29.8%'],
+            ],
+          },
+          {
+            text: 'Clifton has the highest share of construction workers (16.9% of its sample), and construction is the highest-loss occupation at 41%.',
+          },
+          {
+            lead: 'Women vs men vendors: essentially identical on income loss.',
+            text: 'Women 28.6%, men 27.6%: not statistically distinguishable (p = 0.33). A real difference does show up on heat illness: 27% of women vendors reported heat illness last summer against 15% of men.',
+          },
+        ],
+        open: {
+          file: 'survey-data.csv',
+          heading: 'survey-data.csv · 412 rows',
+          body: [
+            {
+              table: [
+                ['id', 'market', 'occupation', 'gender', '<35°C', '>40°C'],
+                ['R001', 'Gulshan', 'vendor', 'male', '2390', '2050'],
+                ['R002', 'Clifton', 'vendor', 'male', '2260', '1590'],
+                ['R003', 'Lyari', 'vendor', 'female', '2510', '1820'],
+                ['R004', 'Clifton', 'vendor', 'male', '2140', '1580'],
+                ['R005', 'Korangi', 'vendor', 'female', '2620', '1910'],
+                ['R006', 'Orangi', 'vendor', 'male', '2380', '1730'],
+                ['R007', 'Saddar', 'vendor', 'male', '2750', '1990'],
+                ['R008', 'Clifton', 'vendor', 'female', '2300', '1630'],
+              ],
+            },
+          ],
+        },
+      },
+      {
+        question:
+          'In the video, when does she talk about shade and water, and what exactly does she say?',
+        read: 'Watched the video',
+        answer: [
+          {
+            lead: '02:21 to 02:30',
+            text: '(Slide 11: “Shade and water halve the loss”). On-screen English subtitle:',
+          },
+          {
+            quote:
+              '“Third finding, and this one gives hope. Where there was shade and drinking water, the loss was cut in half.”',
+          },
+          {
+            lead: '02:56 to 03:02',
+            text: '(Slide 14: Policy recommendations): “shaded spaces in markets, free drinking-water points…”',
+          },
+          {
+            text: 'Her slides omit the “only one of the two (35%)” bar entirely, showing only the 31% vs. 15% contrast. If a committee member reads Table 3 closely, they may ask why having one intervention alone fails to provide intermediate protection.',
+          },
+        ],
+        open: {
+          file: 'heat-and-the-street-thesis.pdf',
+          heading: '5.3 Shade and water halve the loss',
+          body: [
+            {
+              table: [
+                ['At the place of work', 'Workers', 'Income lost'],
+                ['Neither shade nor a water point', '212', '31%'],
+                ['Only one of the two', '155', '35%'],
+                ['Both shade and a water point', '45', '15%'],
+              ],
+            },
+            {
+              text: 'Workers with both shade and a drinking-water point lost half as much as those with neither. Having only one of the two did not help.',
+            },
+          ],
+        },
+      },
+    ],
+  },
 };
 
 // A creator's raw tips video, four takes (generated footage, edited for real by cuttingfloor).

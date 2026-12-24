@@ -1,4 +1,13 @@
-import { DEMOS, type DemoVideo, demo, finished, length, lengths } from '../../content/demos.ts';
+import {
+  DEMOS,
+  type DemoAnswer,
+  type DemoShare,
+  type DemoVideo,
+  demo,
+  finished,
+  length,
+  lengths,
+} from '../../content/demos.ts';
 import { FIXES, fixPath } from '../../content/fixes.ts';
 import { guide, guidePath } from '../../content/guides.ts';
 import { skill } from '../../content/skills.ts';
@@ -70,6 +79,7 @@ export function demoMarkdown(slug: string): string | undefined {
       d.extra?.length
         ? `### Other versions\n\n${list(d.extra.map((x) => `${x.caption}: ${video(x)}`))}`
         : '',
+      d.share ? shareMarkdown(d.share) : '',
       s ? `The skill it followed: ${pageLink(s.title, `/skills/${s.slug}`)}` : '',
       g ? `The guide: ${pageLink(g.title, guidePath(g))}` : '',
       f ? `The question it answers: ${pageLink(f.problem, fixPath(f))}` : '',
@@ -80,4 +90,27 @@ export function demoMarkdown(slug: string): string | undefined {
       .filter(Boolean)
       .join('\n\n'),
   });
+}
+
+/** The share act: the steps, then each question a recipient asked and Kazi's real answer. */
+function shareMarkdown(x: DemoShare): string {
+  const block = (b: DemoAnswer) =>
+    'table' in b
+      ? b.table
+          .map(
+            (r, i) =>
+              `| ${r.join(' | ')} |${i === 0 ? `\n|${r.map(() => ' --- |').join('')}` : ''}`,
+          )
+          .join('\n')
+      : 'quote' in b
+        ? `> ${b.quote}`
+        : [b.lead && `**${b.lead}**`, b.text].filter(Boolean).join(' ');
+  return [
+    `## Share it\n\n${x.lede}`,
+    x.steps.map((st, i) => `${i + 1}. **${st.title}.** ${st.line}`).join('\n'),
+    ...x.qa.map(
+      (q) => `### ${q.question}\n\nKazi: ${q.read}.\n\n${q.answer.map(block).join('\n\n')}`,
+    ),
+    x.note,
+  ].join('\n\n');
 }
