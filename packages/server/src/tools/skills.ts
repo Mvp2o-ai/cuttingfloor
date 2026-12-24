@@ -13,6 +13,7 @@ import {
 import { findSkill, parseSkill, skills } from '@cuttingfloor/skills';
 import { guard, jobReply, ok } from '../result.ts';
 import {
+  AgentUnreachable,
   type Contribution,
   REVIEW_BRIEF,
   REVIEW_SCHEMA,
@@ -121,8 +122,8 @@ export function registerSkillTools(
 
   if (!deps) return;
   const rt = deps.runtime;
-  /** How long one check on the review waits for it to end, so the progress moves in between. */
-  const REVIEW_POLL_S = 10;
+  /** How often the bar moves while the reviewer reads. */
+  const REVIEW_TICK_MS = 5000;
   /** The pace the review's bar eases at while the reviewer reads (its expected length). */
   const REVIEW_EASE_MS = 45_000;
   const rounds = SKILL_LIMITS.proposeRounds;
@@ -208,15 +209,13 @@ export function registerSkillTools(
       });
       // A round is given back only when its review never started (the reviewer unreachable):
       // a run that started counts, however it ended, so nothing in a draft can win more rounds.
-      let started = false;
+      let unreached = false;
       const reviewed = async ({
         signal,
         progress,
-        alive,
       }: {
         signal: AbortSignal;
         progress: (fraction: number, message: string) => void;
-        alive: () => void;
       }) => {
         // The stages are this server's own steps, told through the job (a task, job.get, the
         // player): nothing depends on the reviewer's runtime to report them.
@@ -231,49 +230,52 @@ export function registerSkillTools(
           tools: toolList(),
           previous,
         });
-        const { run_id } = await runs.start({
-          instructions: REVIEW_BRIEF,
-          material,
-          output_schema: REVIEW_SCHEMA,
-          label: `skill review ${slug}`,
-          ref: `${args.job_id}-r${round}`,
-        });
-        started = true;
-        signal.addEventListener('abort', () => void runs.cancel(run_id).catch(() => undefined));
         progress(0.25, 'Sent to the reviewer with the record and the closest skills');
-        let run = await runs.get(run_id, REVIEW_POLL_S);
-        let reading: number | undefined;
-        while (run.status === 'queued' || run.status === 'running') {
-          signal.throwIfAborted();
-          if (run.status === 'queued') {
-            progress(0.3, 'Waiting for a reviewer to be free');
-          } else {
-            // How long a review takes isn't known ahead: the bar eases toward the end as time passes.
-            reading ??= Date.now();
-            const f = 1 - Math.exp(-(Date.now() - reading) / REVIEW_EASE_MS);
-            progress(0.35 + 0.55 * f, 'The reviewer is reading the skill against the record');
-          }
-          alive();
-          run = await runs.get(run_id, REVIEW_POLL_S);
-        }
-        progress(0.95, 'Recording the verdict');
-        const parsed = SkillReview.safeParse(run.result);
-        if (run.status !== 'done' || !parsed.success) {
+        // How long a review takes isn't known ahead: the bar eases toward the end as time passes.
+        const sent = Date.now();
+        const ticker = setInterval(() => {
+          const f = 1 - Math.exp(-(Date.now() - sent) / REVIEW_EASE_MS);
+          progress(0.3 + 0.6 * f, 'The reviewer is reading the skill against the record');
+        }, REVIEW_TICK_MS);
+        let answer: unknown;
+        try {
+          answer = await runs.run(
+            {
+              prompt: REVIEW_BRIEF,
+              material,
+              schema: REVIEW_SCHEMA,
+              ref: `${args.job_id}-r${round}`,
+            },
+            signal,
+          );
+        } catch (error) {
+          unreached = error instanceof AgentUnreachable;
           throw new CfError(
             'service_unavailable',
-            `The review did not finish: ${run.error?.message ?? run.status}`,
+            `The review did not finish: ${(error as Error).message}`,
             {
-              hint: "It counted as one of the video's reviews; send it again while it has reviews left",
+              hint: unreached
+                ? "The reviewer could not be reached, so this didn't count as one of the video's reviews; send it again"
+                : "It counted as one of the video's reviews; send it again while it has reviews left",
             },
           );
+        } finally {
+          clearInterval(ticker);
+        }
+        progress(0.95, 'Recording the verdict');
+        const parsed = SkillReview.safeParse(answer);
+        if (!parsed.success) {
+          throw new CfError('service_unavailable', 'The reviewer gave no verdict', {
+            hint: "It counted as one of the video's reviews; send it again while it has reviews left",
+          });
         }
         return parsed.data;
       };
       rt.jobs.start(
         job,
-        async ({ signal, progress, alive }) => {
-          const review = await reviewed({ signal, progress, alive }).catch(async (error) => {
-            if (!started) await counts.update(args.job_id, { inc: { rounds: -1 } });
+        async ({ signal, progress }) => {
+          const review = await reviewed({ signal, progress }).catch(async (error) => {
+            if (unreached) await counts.update(args.job_id, { inc: { rounds: -1 } });
             throw error;
           });
           const entry: RoundEntry = {

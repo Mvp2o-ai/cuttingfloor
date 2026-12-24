@@ -70,9 +70,9 @@ export {
 } from './score-live.ts';
 export { createServer } from './server.ts';
 export {
-  type AgentRun,
-  type AgentRunRequest,
   type AgentRuns,
+  type AgentTask,
+  AgentUnreachable,
   type Contribution,
   SKILL_CONTRIBUTIONS,
   SKILL_ROUNDS,

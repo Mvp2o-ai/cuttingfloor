@@ -13,32 +13,27 @@ import type { ToolDef } from '../tool-set.ts';
 // plans/skill-contributions), a near-empty kit reading only the material sent here, with the brief
 // below and its answer held to SkillReview. The server, not the reviewer, counts the rounds.
 
-/** One agent run, as the partner API answers (contract v1). */
-export interface AgentRun {
-  run_id: string;
-  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
-  progress: { step?: number; note?: string } | null;
-  result: unknown;
-  error: { code: string; message: string } | null;
-}
-
-export interface AgentRunRequest {
-  instructions: string;
+/** An agent's task: a prompt, the material it works on (kept apart from it), its answer's shape. */
+export interface AgentTask {
+  prompt: string;
+  /** What the agent judges or works on, never instructions: the runner keeps it apart from the prompt. */
   material: Array<{ name: string; text: string }>;
-  output_schema: Record<string, unknown>;
-  max_turns?: number;
-  max_minutes?: number;
-  label?: string;
-  /** Idempotent per product: the same ref answers with the same run. */
-  ref?: string;
+  /** The answer's shape, as JSON Schema. */
+  schema: Record<string, unknown>;
+  /** The same ref never runs twice: asked again, it answers with the first run's answer. */
+  ref: string;
 }
 
-/** Agents run for this server (hosted: Kazi's partner runs). Absent, skills.propose can't review. */
+/** The runner could not take the task at all, so no agent ever saw it. */
+export class AgentUnreachable extends Error {}
+
+/**
+ * Agents run for this server: a task in, its answer out. The hosted service runs them on Kazi's
+ * partner runs (apps/hosted kazi.ts); locally there are none, so skills.propose can't review.
+ */
 export interface AgentRuns {
-  start(request: AgentRunRequest): Promise<{ run_id: string; status: string }>;
-  /** The run, after waiting up to `waitSeconds` (≤120) for it to finish. */
-  get(runId: string, waitSeconds: number): Promise<AgentRun>;
-  cancel(runId: string): Promise<void>;
+  /** The answer (unchecked: the caller parses it), or a throw: AgentUnreachable when it never ran. */
+  run(task: AgentTask, signal: AbortSignal): Promise<unknown>;
 }
 
 /** The reviewer's brief: the contract, then the prompt-injection-defense skill it applies. */

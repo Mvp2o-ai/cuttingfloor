@@ -1,4 +1,4 @@
-import type { AgentRun, AgentRunRequest, AgentRuns } from '@cuttingfloor/server';
+import { type AgentRuns, type AgentTask, AgentUnreachable } from '@cuttingfloor/server';
 import * as z from 'zod/v4';
 
 // Kazi, cuttingfloor's sister product, over its partner API: the one-time link that takes someone
@@ -18,6 +18,19 @@ export class KaziRefused extends Error {
     super(message);
     this.status = status;
   }
+}
+
+/** How long one check on a partner run waits for it to end (Kazi takes up to 120 s). */
+const RUN_WAIT_S = 60;
+/** Checks on a run that may fail in a row before the wait gives up. */
+const RUN_MISSES = 3;
+
+/** A partner run as Kazi answers (contract v1). */
+interface PartnerRun {
+  run_id: string;
+  status: 'queued' | 'running' | 'done' | 'failed' | 'cancelled';
+  result?: unknown;
+  error?: { code: string; message: string } | null;
 }
 
 export class Kazi {
@@ -73,35 +86,54 @@ export class Kazi {
   }
 
   /**
-   * An agent run for this product (partner runs, contract v1): its own service account, a kit
-   * with only the `servers` named (none: it reads only the material), the answer held to
-   * `output_schema`. The same `ref` answers with the same run.
+   * Runs an agent task on Kazi's partner runs (contract v1): this product's service account, a
+   * kit with no tools (it reads only the material), the answer held to the task's schema. Starts
+   * the run, waits for it with long polls, cancels it when `signal` aborts. A run that could not
+   * start throws AgentUnreachable; one that failed throws with Kazi's reason.
    */
-  startRun(body: AgentRunRequest): Promise<{ run_id: string; status: string }> {
-    return this.#call('POST', '/api/partner/runs', body);
-  }
-
-  /** A run, once done or after waiting up to `waitSeconds` (≤120) for it. */
-  getRun(runId: string, waitSeconds: number): Promise<AgentRun> {
-    return this.#call(
-      'GET',
-      `/api/partner/runs/${encodeURIComponent(runId)}?wait=${waitSeconds}`,
-      undefined,
-      (waitSeconds + 15) * 1000,
-    );
-  }
-
-  async cancelRun(runId: string): Promise<void> {
-    await this.#call('POST', `/api/partner/runs/${encodeURIComponent(runId)}/cancel`, {});
+  async runAgent(task: AgentTask, signal: AbortSignal): Promise<unknown> {
+    let run: PartnerRun;
+    try {
+      run = await this.#call<PartnerRun>('POST', '/api/partner/runs', {
+        instructions: task.prompt,
+        material: task.material,
+        output_schema: task.schema,
+        ref: task.ref,
+      });
+    } catch (error) {
+      throw new AgentUnreachable((error as Error).message);
+    }
+    const path = `/api/partner/runs/${encodeURIComponent(run.run_id)}`;
+    const cancel = () => void this.#call('POST', `${path}/cancel`, {}).catch(() => undefined);
+    signal.addEventListener('abort', cancel, { once: true });
+    try {
+      let misses = 0;
+      while (run.status === 'queued' || run.status === 'running') {
+        signal.throwIfAborted();
+        try {
+          run = await this.#call<PartnerRun>(
+            'GET',
+            `${path}?wait=${RUN_WAIT_S}`,
+            undefined,
+            (RUN_WAIT_S + 15) * 1000,
+          );
+          misses = 0;
+        } catch (error) {
+          // The run goes on at Kazi while a check fails; a few in a row end the wait.
+          if (++misses > RUN_MISSES) throw error;
+          await new Promise((r) => setTimeout(r, 5000));
+        }
+      }
+    } finally {
+      signal.removeEventListener('abort', cancel);
+    }
+    if (run.status !== 'done') throw new Error(run.error?.message ?? `the run was ${run.status}`);
+    return run.result;
   }
 
   /** As AgentRuns, for skills.propose's reviews. */
   agentRuns(): AgentRuns {
-    return {
-      start: (request) => this.startRun(request),
-      get: (runId, wait) => this.getRun(runId, wait),
-      cancel: (runId) => this.cancelRun(runId),
-    };
+    return { run: (task, signal) => this.runAgent(task, signal) };
   }
 
   async #call<T>(method: string, path: string, body?: unknown, timeoutMs = 10_000): Promise<T> {

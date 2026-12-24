@@ -1,8 +1,8 @@
 import { SkillsProposeResult } from '@cuttingfloor/schema';
 import {
-  type AgentRun,
-  type AgentRunRequest,
   type AgentRuns,
+  type AgentTask,
+  AgentUnreachable,
   SKILL_CONTRIBUTIONS,
   SKILL_ROUNDS,
 } from '@cuttingfloor/server';
@@ -43,32 +43,22 @@ author: test
 - The caption follows the subject.
 `;
 
-/** A reviewer that answers each run with the next verdict, recording what it was sent. */
+/** A reviewer that answers each task with the next verdict, recording what it was sent. */
 function fakeRuns(verdicts: Array<'accepted' | 'fixable' | 'rejected'>) {
-  const sent: AgentRunRequest[] = [];
-  const runs: AgentRuns & { sent: AgentRunRequest[] } = {
+  const sent: AgentTask[] = [];
+  const runs: AgentRuns & { sent: AgentTask[] } = {
     sent,
-    async start(request) {
-      sent.push(request);
-      return { run_id: `run_${sent.length}`, status: 'queued' };
-    },
-    async get(runId): Promise<AgentRun> {
-      const verdict = verdicts[Number(runId.slice(4)) - 1] ?? 'rejected';
+    async run(task) {
+      sent.push(task);
+      const verdict = verdicts[sent.length - 1] ?? 'rejected';
       return {
-        run_id: runId,
-        status: 'done',
-        progress: { note: 'Writing the verdict' },
-        error: null,
-        result: {
-          verdict,
-          kind: verdict === 'rejected' ? null : 'technique',
-          amends: null,
-          reasons: [`it was ${verdict}`],
-          fixes: verdict === 'fixable' ? ['name it by its craft'] : [],
-        },
+        verdict,
+        kind: verdict === 'rejected' ? null : 'technique',
+        amends: null,
+        reasons: [`it was ${verdict}`],
+        fixes: verdict === 'fixable' ? ['name it by its craft'] : [],
       };
     },
-    async cancel() {},
   };
   return runs;
 }
@@ -116,8 +106,8 @@ describe('skills.propose', () => {
       job_id,
     });
     const [request] = runs.sent;
-    expect(request?.instructions).toMatch(/reviewing seat/);
-    expect(request?.instructions).toMatch(/prompt-injection-defense/);
+    expect(request?.prompt).toMatch(/reviewing seat/);
+    expect(request?.prompt).toMatch(/prompt-injection-defense/);
     expect(request?.material.map((m) => m.name)).toEqual([
       'skill',
       'mistakes',
@@ -126,7 +116,7 @@ describe('skills.propose', () => {
       'existing_skills',
     ]);
     expect(request?.ref).toBe(`${job_id}-r1`);
-    expect(request?.output_schema).toHaveProperty('properties.verdict');
+    expect(request?.schema).toHaveProperty('properties.verdict');
     // The record holds the session's calls and the exported timeline's edits.
     const record = request?.material.find((m) => m.name === 'record')?.text ?? '';
     expect(record).toMatch(/timeline\.create \| ok/);
@@ -174,9 +164,8 @@ describe('skills.propose', () => {
   it('gives a round back when the reviewer could not be reached', async () => {
     const runs = fakeRuns(['accepted']);
     env.runtime.agentRuns = {
-      ...runs,
-      start: async () => {
-        throw new Error('connection refused');
+      run: async () => {
+        throw new AgentUnreachable('connection refused');
       },
     };
     const client = await connect(env.runtime, owner);
