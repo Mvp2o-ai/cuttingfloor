@@ -2153,7 +2153,12 @@ export const CreateStillInput = z.object({
   ...createCommon,
 });
 
-/** Kokoro's English voices, in speaker-id order: a = American, b = British; f/m = female/male. */
+/**
+ * Kokoro's voices offered, by language (the first letter): a American English, b British English,
+ * e Spanish, f French, h Hindi, i Italian, p Brazilian Portuguese, z Mandarin Chinese; then f/m
+ * for female/male. Its Japanese voices are left out: the model reads Japanese through espeak-ng,
+ * which misreads kanji.
+ */
 export const VOICES = [
   'af_alloy',
   'af_aoede',
@@ -2183,15 +2188,36 @@ export const VOICES = [
   'bm_fable',
   'bm_george',
   'bm_lewis',
+  'ef_dora',
+  'em_alex',
+  'em_santa',
+  'ff_siwis',
+  'hf_alpha',
+  'hf_beta',
+  'hm_omega',
+  'hm_psi',
+  'if_sara',
+  'im_nicola',
+  'pf_dora',
+  'pm_alex',
+  'pm_santa',
+  'zf_xiaobei',
+  'zf_xiaoni',
+  'zf_xiaoxiao',
+  'zf_xiaoyi',
+  'zm_yunjian',
+  'zm_yunxi',
+  'zm_yunxia',
+  'zm_yunyang',
 ] as const;
 
 export const CreateVoiceoverInput = z.object({
-  text: z.string().trim().min(1).max(5000).describe('What to say, in English'),
+  text: z.string().trim().min(1).max(5000).describe("What to say, in the voice's language"),
   voice: z
     .enum(VOICES)
     .default('af_heart')
     .describe(
-      'a/b: American/British; f/m: female/male; the rest is a name, not a description of the voice',
+      'First letter, the language it speaks: a American English, b British English, e Spanish, f French, h Hindi, i Italian, p Brazilian Portuguese, z Mandarin Chinese (English words in it too); second: f/m female/male; the rest is a name, not a description of the voice',
     ),
   speed: z.number().min(0.5).max(2).default(1),
   words: z.boolean().default(true).describe('Time each word'),

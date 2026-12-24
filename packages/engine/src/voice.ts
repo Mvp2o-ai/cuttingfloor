@@ -6,6 +6,7 @@ import { BIN, heavyThreads, run } from './exec.ts';
 import { download } from './fetch.ts';
 import { alignTranscriptWords, SPEECH_MODELS } from './speech.ts';
 import { sha256File, type Transcript, type TranscriptWord, transcribe } from './transcribe.ts';
+import { joinWords, splitWords } from './words.ts';
 
 // Local voiceover: Kokoro-82M v1.0 (Apache-2.0) through sherpa-onnx's offline TTS (CPU). The
 // image ships the model (tools/models); anywhere else it downloads once into the models folder,
@@ -21,6 +22,78 @@ export const KOKORO = {
 } as const;
 
 export type Voice = (typeof VOICES)[number];
+
+/** The model's speakers in speaker-id order (its own metadata, id2speaker). */
+const SPEAKERS = [
+  ...[
+    'alloy',
+    'aoede',
+    'bella',
+    'heart',
+    'jessica',
+    'kore',
+    'nicole',
+    'nova',
+    'river',
+    'sarah',
+    'sky',
+  ].map((n) => `af_${n}`),
+  ...['adam', 'echo', 'eric', 'fenrir', 'liam', 'michael', 'onyx', 'puck', 'santa'].map(
+    (n) => `am_${n}`,
+  ),
+  ...['alice', 'emma', 'isabella', 'lily'].map((n) => `bf_${n}`),
+  ...['daniel', 'fable', 'george', 'lewis'].map((n) => `bm_${n}`),
+  'ef_dora',
+  'em_alex',
+  'ff_siwis',
+  'hf_alpha',
+  'hf_beta',
+  'hm_omega',
+  'hm_psi',
+  'if_sara',
+  'im_nicola',
+  ...['alpha', 'gongitsune', 'nezumi', 'tebukuro'].map((n) => `jf_${n}`),
+  'jm_kumo',
+  'pf_dora',
+  'pm_alex',
+  'pm_santa',
+  ...['xiaobei', 'xiaoni', 'xiaoxiao', 'xiaoyi'].map((n) => `zf_${n}`),
+  ...['yunjian', 'yunxi', 'yunxia', 'yunyang'].map((n) => `zm_${n}`),
+  'em_santa',
+];
+
+/**
+ * Each voice's language, by its first letter: whisper's code (to time its words) and how
+ * sherpa-onnx reads the text: English and Chinese from lexicons (Chinese with English words in
+ * it, and its rules for dates, numbers and phone numbers), the rest through espeak-ng.
+ */
+const LANGUAGES: Record<string, { whisper: string; read: (model: string) => string[] }> = {
+  a: { whisper: 'en', read: (m) => [`--kokoro-lexicon=${join(m, 'lexicon-us-en.txt')}`] },
+  b: { whisper: 'en', read: (m) => [`--kokoro-lexicon=${join(m, 'lexicon-gb-en.txt')}`] },
+  e: { whisper: 'es', read: () => ['--kokoro-lang=es'] },
+  f: { whisper: 'fr', read: () => ['--kokoro-lang=fr'] },
+  h: { whisper: 'hi', read: () => ['--kokoro-lang=hi'] },
+  i: { whisper: 'it', read: () => ['--kokoro-lang=it'] },
+  p: { whisper: 'pt', read: () => ['--kokoro-lang=pt-br'] },
+  z: {
+    whisper: 'zh',
+    read: (m) => [
+      `--kokoro-lexicon=${join(m, 'lexicon-zh.txt')},${join(m, 'lexicon-us-en.txt')}`,
+      `--tts-rule-fsts=${['date-zh.fst', 'phone-zh.fst', 'number-zh.fst'].map((f) => join(m, f)).join(',')}`,
+    ],
+  },
+};
+
+function languageOf(voice: Voice): (typeof LANGUAGES)[string] {
+  const language = LANGUAGES[voice[0] as string];
+  if (!language) throw new CfError('bad_request', `No voice ${voice}`);
+  return language;
+}
+
+/** whisper's code for the language a voice speaks. */
+export function voiceLanguage(voice: Voice): string {
+  return languageOf(voice).whisper;
+}
 
 const unpacking = new Map<string, Promise<string>>();
 
@@ -84,8 +157,11 @@ export async function speak(
     onProgress?: (fraction: number, message: string) => void;
   },
 ): Promise<void> {
-  const sid = VOICES.indexOf(options.voice);
-  if (sid < 0) throw new CfError('bad_request', `No voice ${options.voice}`);
+  const sid = SPEAKERS.indexOf(options.voice);
+  if (sid < 0 || !VOICES.includes(options.voice)) {
+    throw new CfError('bad_request', `No voice ${options.voice}`);
+  }
+  const language = languageOf(options.voice);
   const model = await ensureVoiceModel(options.modelsDir, {
     ...(options.signal ? { signal: options.signal } : {}),
     onProgress: (f) => options.onProgress?.(0.5 * f, 'downloading the voice model'),
@@ -101,7 +177,7 @@ export async function speak(
       `--kokoro-voices=${join(model, 'voices.bin')}`,
       `--kokoro-tokens=${join(model, 'tokens.txt')}`,
       `--kokoro-data-dir=${join(model, 'espeak-ng-data')}`,
-      `--kokoro-lexicon=${join(model, options.voice.startsWith('b') ? 'lexicon-gb-en.txt' : 'lexicon-us-en.txt')}`,
+      ...language.read(model),
       `--sid=${sid}`,
       `--speed=${options.speed}`,
       `--output-filename=${dest}`,
@@ -123,7 +199,7 @@ const norm = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
  * transcript missed share the time between their neighbours.
  */
 export function alignWords(text: string, heard: TranscriptWord[]): TranscriptWord[] {
-  const words = text.split(/\s+/).filter((w) => norm(w));
+  const words = splitWords(text).filter((w) => norm(w));
   const n = words.length;
   const m = heard.length;
   if (!n) return [];
@@ -199,36 +275,42 @@ export function alignWords(text: string, heard: TranscriptWord[]): TranscriptWor
 }
 
 /**
- * Word timings for spoken `text` in `file`: whisper places the words roughly, then forced
- * alignment moves each one's edges to where its letters sound (the text is known exactly).
+ * Word timings for spoken `text` in `file`: whisper places the words roughly, then, in English,
+ * forced alignment moves each one's edges to where its letters sound (the text is known exactly).
  */
 export async function voiceWords(
   file: string,
   text: string,
   options: {
+    /** whisper's code for the language spoken. */
+    language: string;
     modelsDir: string;
     signal?: AbortSignal;
     onProgress?: (fraction: number, message: string) => void;
   },
 ): Promise<Transcript> {
-  // The text is known, so the smallest model is enough to place it.
+  // The text is known, so in English the smallest model is enough to place it; tiny hears other
+  // languages too poorly to match (Hindi came back as English words), so they take small.
+  const english = options.language === 'en';
+  const model = english ? 'tiny' : 'small';
   const heard = await transcribe(file, {
-    model: 'tiny',
+    model,
     modelsDir: options.modelsDir,
-    language: 'en',
+    language: options.language,
     align: false,
     ...(options.signal ? { signal: options.signal } : {}),
     ...(options.onProgress ? { onProgress: options.onProgress } : {}),
   });
   const rough = alignWords(text, heard.words);
-  const words = rough.length
+  const aligned = english && rough.length > 0;
+  const words = aligned
     ? await alignTranscriptWords(file, rough, options.signal ? { signal: options.signal } : {})
-    : rough;
+    : rough.map((w) => ({ ...w, timing_confidence: null }));
   return {
-    model: 'tiny',
-    language: 'en',
-    text: words.map((w) => w.text).join(' '),
-    aligned_by: rough.length ? SPEECH_MODELS.align.name : null,
+    model,
+    language: options.language,
+    text: joinWords(words.map((w) => w.text)),
+    aligned_by: aligned ? SPEECH_MODELS.align.name : null,
     words,
   };
 }

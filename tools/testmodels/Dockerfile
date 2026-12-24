@@ -1,4 +1,5 @@
-# The engine tests' fixtures, as an image of our own: the tiny whisper model, the Kokoro voice
+# The engine tests' fixtures, as an image of our own: the tiny and small whisper models (small
+# times the words of voiceovers in languages other than English), the Kokoro voice
 # model and a laughter-and-applause recording. They used to be fetched from Hugging Face, GitHub
 # releases and Wikimedia on every image build, and a dropped 350 MB download failed the build.
 # Now they are fetched once, here, checksummed, and published as
@@ -13,6 +14,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
  && mkdir -p /opt/models \
  && curl -fsSL --retry 5 -o /opt/models/ggml-tiny.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin \
  && echo "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21  /opt/models/ggml-tiny.bin" | sha256sum -c - \
+ && curl -fsSL --retry 5 -o /opt/models/ggml-small.bin https://huggingface.co/ggerganov/whisper.cpp/resolve/5359861c739e955e79d9a303bcbc70fb988958b1/ggml-small.bin \
+ && echo "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b  /opt/models/ggml-small.bin" | sha256sum -c - \
  && curl -fsSL --retry 5 -o /tmp/kokoro.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2 \
  && echo "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4  /tmp/kokoro.tar.bz2" | sha256sum -c - \
  && tar -xjf /tmp/kokoro.tar.bz2 -C /opt/models --no-same-owner && rm /tmp/kokoro.tar.bz2 \
@@ -25,4 +28,4 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
 FROM scratch
 COPY --from=fetch /opt/models /opt/models
 LABEL org.opencontainers.image.source=https://github.com/mvp2o-ai/cuttingfloor \
-      org.opencontainers.image.description="cuttingfloor engine test fixtures (whisper tiny, Kokoro, a CC BY 3.0 laughter recording)"
+      org.opencontainers.image.description="cuttingfloor engine test fixtures (whisper tiny and small, Kokoro, a CC BY 3.0 laughter recording)"

@@ -77,7 +77,7 @@ export const LINES: Record<string, Line> = {
   'audio.set_master': { group: 'audio', say: 'Set the gain and peak limiter on the whole mix.' },
   'create.voiceover': {
     group: 'audio',
-    say: 'Turn English text into a natural voiceover, every word timed.',
+    say: 'Turn text into a natural voiceover in English, Spanish, French, Hindi, Italian, Portuguese or Mandarin, every word timed.',
   },
   'create.stems': {
     group: 'audio',

@@ -1,5 +1,5 @@
 import { execFile } from 'node:child_process';
-import { createHash } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
 import { createServer as createPlainServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -2755,6 +2755,65 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
         return regionStats(await frame(t, 30), '200:60:540:330');
       }
     }, 180_000);
+
+    it('lays timed words out in their own direction: Arabic right to left, Latin left to right', async () => {
+      // Timed words get a highlight block each; highlighted in the text colour, a caption looks
+      // the same as its text without times, whose order libass never changes. Words reordered
+      // by their blocks would differ from it.
+      const cases = [
+        { name: 'arabic with a number', text: 'الفصل الأول: مقدمة البحث في عام 2026' },
+        { name: 'arabic with a latin word', text: 'هذا أول فيديو vlog على القناة' },
+        { name: 'latin', text: 'The first chapter: an introduction' },
+        {
+          name: 'urdu broken into lines',
+          text: 'یہ تحقیق پاکستان کے دیہی علاقوں کے بارے میں ہے اور اس کے نتائج اہم ہیں',
+          style: { max_width: 0.35, max_lines: 6 },
+        },
+      ];
+      const raw = async (png: Buffer) => {
+        const file = join(env.dir, `rtl-${randomUUID()}.png`);
+        await writeFile(file, png);
+        const { stdout } = await exec(
+          'ffmpeg',
+          ['-v', 'error', '-i', file, '-f', 'rawvideo', '-pix_fmt', 'gray', '-'],
+          { encoding: 'buffer', maxBuffer: 64 * 1024 * 1024 },
+        );
+        return stdout as Buffer;
+      };
+      for (const c of cases) {
+        const words = c.text.split(' ').map((text, i) => ({
+          text,
+          start_seconds: i * 0.1,
+          end_seconds: i * 0.1 + 0.08,
+        }));
+        const style = { size: 0.06, color: '#FFFFFF', shadow: null, ...c.style };
+        const segment = { start_seconds: 0, end_seconds: 2, text: c.text };
+        const plain = await onGreen([
+          { tool: 'caption.add', args: { track_id: 't2', segments: [segment], style } },
+        ]);
+        const timed = await onGreen([
+          {
+            tool: 'caption.add',
+            args: {
+              track_id: 't2',
+              segments: [{ ...segment, words }],
+              style: { ...style, highlight: { mode: 'word', color: '#FFFFFF' } },
+            },
+          },
+        ]);
+        const a = await raw(await frame(plain, 40));
+        const b = await raw(await frame(timed, 40));
+        expect(b.length, c.name).toBe(a.length);
+        // Text is drawn: some pixels are white.
+        expect(
+          a.some((v) => v > 240),
+          c.name,
+        ).toBe(true);
+        let off = 0;
+        for (let i = 0; i < a.length; i++) if (Math.abs((a[i] ?? 0) - (b[i] ?? 0)) > 64) off++;
+        expect(off / a.length, c.name).toBeLessThan(0.001);
+      }
+    }, 300_000);
   });
 
   describe('audio', () => {
@@ -3552,6 +3611,60 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       ]);
       expect(Number(/mean_volume: (-?[\d.]+) dB/.exec(stderr)?.[1])).toBeGreaterThan(-35);
     }, 300_000);
+
+    it('speaks every language it offers, each word timed to the text as written', async () => {
+      const lines = {
+        ef_dora: 'Hola a todos, hoy vamos a recorrer el mercado de la ciudad.',
+        ff_siwis: "Bonjour à tous, aujourd'hui nous visitons le marché de la ville.",
+        hf_alpha: 'नमस्ते दोस्तों, आज हम शहर के बाज़ार में घूमेंगे।',
+        im_nicola: 'Ciao a tutti, oggi visitiamo il mercato della città.',
+        pf_dora: 'Olá pessoal, hoje vamos conhecer o mercado da cidade.',
+        zf_xiaoxiao: '大家好，今天我们去逛城市的市场。',
+      };
+      for (const [voice, text] of Object.entries(lines)) {
+        const made = await create('create.voiceover', { text, voice });
+        expect(made).toMatchObject({ kind: 'audio', has_audio: true, status: 'ready' });
+        const seconds = made.duration_seconds as number;
+        const info = await ok<{
+          transcript: {
+            language: string;
+            text: string;
+            words: Array<{ text: string; start_seconds: number; end_seconds: number }>;
+          };
+        }>(client, 'media.get', { media_id: made.media_id, include: ['transcript'] });
+        const { words } = info.transcript;
+        expect(info.transcript.language, voice).toBe(
+          { e: 'es', f: 'fr', h: 'hi', i: 'it', p: 'pt', z: 'zh' }[voice[0] as string],
+        );
+        // The text as written, in words; Chinese in more than one.
+        expect(info.transcript.text, voice).toBe(text);
+        expect(words.length, voice).toBeGreaterThan(5);
+        // Spoken in its language: heard back, most of its words are in what whisper hears.
+        const started = await ok<{ job_id: string }>(client, 'media.analyze', {
+          media_id: made.media_id,
+          kind: 'transcript',
+          model: 'small',
+          language: info.transcript.language,
+        });
+        const heard = (
+          (await waitJob(started.job_id, 600_000)) as { result: { transcript: { text: string } } }
+        ).result.transcript.text;
+        // Whole letters, though whisper splits some between its tokens (Devanagari).
+        expect(heard, voice).not.toContain('\uFFFD');
+        const norm = (t: string) => t.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+        const matched = words.filter((w) => norm(heard).includes(norm(w.text)));
+        expect(matched.length / words.length, `${voice}: ${heard}`).toBeGreaterThan(0.6);
+        // Times in order, inside the sound, and spread over it rather than piled at one end.
+        for (let i = 1; i < words.length; i++) {
+          expect(words[i]?.start_seconds, voice).toBeGreaterThanOrEqual(
+            words[i - 1]?.start_seconds ?? 0,
+          );
+        }
+        expect(words.at(-1)?.end_seconds, voice).toBeLessThanOrEqual(seconds + 0.25);
+        expect(words.at(-1)?.start_seconds, voice).toBeGreaterThan(seconds / 2);
+        expect(words[0]?.end_seconds, voice).toBeLessThan(seconds / 2);
+      }
+    }, 900_000);
 
     it('steadies shaky video into new media that keeps its length and sound', async () => {
       const m = env.mediaDir;

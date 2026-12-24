@@ -706,7 +706,7 @@ export const FIXES: Fix[] = [
     id: 'make-a-product-promo-with-voiceover-and-music',
     problem: 'How do I make a product promo with a voiceover and music?',
     answer:
-      'Send your product clips or photos, the script and your music, or ask for music made to fit. Your agent makes the voiceover from the script in an American or British English voice, or uses your own recording in any language, times the shots to the words, adds captions, lowers the music under the voice and ends on a card.',
+      'Send your product clips or photos, the script and your music, or ask for music made to fit. Your agent makes the voiceover from the script in a natural voice in English, Spanish, French, Hindi, Italian, Portuguese or Mandarin, or uses your own recording in any language, times the shots to the words, adds captions, lowers the music under the voice and ends on a card.',
     prompt:
       'Make a 30-second promo from these product shots with this music. Voiceover reading my script, captions, and end on my logo.',
     watch: { label: 'Edit a product review Short', href: '/demos/edit-a-product-review-short' },

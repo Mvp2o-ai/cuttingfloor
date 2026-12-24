@@ -280,5 +280,14 @@ export {
   KOKORO,
   speak,
   type Voice,
+  voiceLanguage,
   voiceWords,
 } from './voice.ts';
+export {
+  decodePieces,
+  groupPieces,
+  joinsWithoutSpace,
+  joinWords,
+  splitWords,
+  UNSPACED,
+} from './words.ts';
