@@ -3,6 +3,7 @@ import { POSTS } from '../../../../content/blog.ts';
 import { DEMOS } from '../../../../content/demos.ts';
 import { FIXES } from '../../../../content/fixes.ts';
 import { GUIDES } from '../../../../content/guides.ts';
+import { type Lang, OTHER_LANGS } from '../../../../content/langs.ts';
 import { SKILLS } from '../../../../content/skills.ts';
 import { VERSUS } from '../../../../content/versus.ts';
 import { WALKTHROUGHS } from '../../../../content/walkthroughs.ts';
@@ -35,11 +36,20 @@ const BUILD: Record<Section, { slugs: () => string[]; md: (slug: string) => stri
       md: guideMarkdown('en'),
     },
     fixes: { slugs: () => FIXES.map((f) => f.id), md: fixMarkdown },
-    es: {
-      slugs: () => GUIDES.filter((g) => g.lang === 'es').map((g) => g.slug),
-      md: guideMarkdown('es'),
-    },
     compare: { slugs: () => VERSUS.map((v) => v.slug), md: versusMarkdown },
+    // Each language's guides, /<lang>/<slug>.md.
+    ...(Object.fromEntries(
+      OTHER_LANGS.map((lang) => [
+        lang,
+        {
+          slugs: () => GUIDES.filter((g) => g.lang === lang).map((g) => g.slug),
+          md: guideMarkdown(lang),
+        },
+      ]),
+    ) as Record<
+      Exclude<Lang, 'en'>,
+      { slugs: () => string[]; md: (slug: string) => string | undefined }
+    >),
   };
 
 export function generateStaticParams() {

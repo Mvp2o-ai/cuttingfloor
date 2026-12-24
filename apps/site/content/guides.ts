@@ -1,15 +1,16 @@
 import { FREE_CREDITS } from '@cuttingfloor/plans';
 import { KEPT } from '../app/pricing.ts';
 import { API_URL } from './clients.ts';
+import { LANGS, type Lang } from './langs.ts';
 import { GENERATORS_LINE, type ToolCall } from './tool-calls.ts';
 
-// One page per job, in the words people search it with: /guides/<slug> in English, /es/<slug> in
-// Spanish. Each says what to do from your own agent (Kazi, Claude or ChatGPT side by side), shows
+export type { Lang };
+
+// One page per job, in the words people search it with: /guides/<slug> in English, /<lang>/<slug>
+// in another language (langs.ts). Each says what to do from your own agent (Kazi, Claude or ChatGPT side by side), shows
 // real demos of the job, and answers what people ask. Every claim here holds for the server as it
 // is: transcripts with word times in any language whisper knows, captions that highlight words,
 // SRT and VTT out.
-
-export type Lang = 'en' | 'es';
 
 export type Guide = {
   slug: string;
@@ -21,8 +22,8 @@ export type Guide = {
   /** The answer under the H1, 40 to 60 words. */
   answer: string;
   updated: string;
-  /** The same page in the other language, as its path. */
-  alternate?: string;
+  /** A translation names the English guide it translates, by slug; English guides leave it out. */
+  of?: string;
   /** What to do, in order. */
   steps: { title: string; body: string }[];
   /** A prompt to copy, word for word. */
@@ -50,7 +51,6 @@ export const GUIDES: Guide[] = [
     answer:
       'Connect cuttingfloor to the agent you use (Kazi, Claude or ChatGPT) and ask for captions. It transcribes your video with the time of every word, places the captions where each line is said, can highlight each word as you say it, and exports the video with captions burned in, or the captions alone as SRT or VTT.',
     updated: '2026-11-04',
-    alternate: '/es/poner-subtitulos-a-un-video',
     steps: [
       {
         title: 'Connect your agent once',
@@ -113,7 +113,7 @@ export const GUIDES: Guide[] = [
     answer:
       'Conecta cuttingfloor al agente que ya usas (Kazi, Claude o ChatGPT) y pídele subtítulos. Transcribe tu video con el momento exacto de cada palabra, coloca cada línea donde se dice, puede resaltar cada palabra al pronunciarla y exporta el video con los subtítulos incluidos, o solo los subtítulos en SRT o VTT.',
     updated: '2026-11-04',
-    alternate: '/guides/add-captions-to-a-video',
+    of: 'add-captions-to-a-video',
     steps: [
       {
         title: 'Conecta tu agente una vez',
@@ -478,7 +478,6 @@ export const GUIDES: Guide[] = [
     answer:
       'Connect cuttingfloor to the AI you already use (Kazi, ChatGPT or Claude), send your video and say the mood. Your agent builds the music from instruments and notes, layer by layer, fitted to the picture: the beat on your cuts, a hit on the big moment, the last note on the last frame. Then change any part in words.',
     updated: '2026-11-27',
-    alternate: '/es/musica-de-fondo-para-videos',
     steps: [
       {
         title: 'Connect your agent once',
@@ -844,7 +843,6 @@ export const GUIDES: Guide[] = [
     answer:
       'Connect cuttingfloor to the AI you already use (Kazi, ChatGPT or Claude), send your video and say what music you want: a song you have, or music made for the video. Your agent lays it under the picture, turns it down while you talk, cuts to your song’s beat or builds the beat on your cuts, fades it out and hands you the MP4.',
     updated: '2026-11-27',
-    alternate: '/es/poner-musica-a-un-video',
     steps: [
       {
         title: 'Connect your agent once',
@@ -1262,7 +1260,7 @@ export const GUIDES: Guide[] = [
     answer:
       'Pídele música de fondo a tu agente (Kazi, Claude o ChatGPT, con cuttingfloor conectado). La arma con instrumentos y notas, capa por capa, a la medida de tu video: el ritmo en tus cortes, un golpe en el momento clave y la última nota en el último cuadro. ¿Ya tienes una canción? La ajusta a tu video.',
     updated: '2026-11-27',
-    alternate: '/guides/make-background-music-for-a-video',
+    of: 'make-background-music-for-a-video',
     steps: [
       {
         title: 'Conecta tu agente una vez',
@@ -1322,7 +1320,7 @@ export const GUIDES: Guide[] = [
     answer:
       'Conecta cuttingfloor al agente que ya usas (Kazi, Claude o ChatGPT), envía tu video y di qué música quieres: tu propia canción o música hecha para el video. Tu agente la coloca, la baja cuando hablas, corta al ritmo de tu canción o arma el ritmo sobre tus cortes, la desvanece al final y te entrega el MP4.',
     updated: '2026-11-27',
-    alternate: '/guides/add-music-to-a-video',
+    of: 'add-music-to-a-video',
     steps: [
       {
         title: 'Conecta tu agente una vez',
@@ -1376,9 +1374,29 @@ export const GUIDES: Guide[] = [
   },
 ];
 
-/** A guide's address: /guides/<slug> in English, /es/<slug> in Spanish. */
+/** A guide's address: /guides/<slug> in English, /<lang>/<slug> in any other language. */
 export const guidePath = (g: Pick<Guide, 'slug' | 'lang'>) =>
-  g.lang === 'es' ? `/es/${g.slug}` : `/guides/${g.slug}`;
+  g.lang === 'en' ? `/guides/${g.slug}` : `/${g.lang}/${g.slug}`;
+
+/** The guide and its translations, English first, then in the order of LANGS. */
+export function translations(g: Guide): Guide[] {
+  const root = g.of ?? g.slug;
+  const order = Object.keys(LANGS);
+  return GUIDES.filter((x) => x === g || (x.lang === 'en' ? x.slug === root : x.of === root)).sort(
+    (a, b) => order.indexOf(a.lang) - order.indexOf(b.lang),
+  );
+}
+
+/** The hreflang map for a guide's page and sitemap entry: each language's path, English as x-default. */
+export function guideLanguages(g: Guide): Record<string, string> {
+  const all = translations(g);
+  const languages: Record<string, string> = Object.fromEntries(
+    all.map((x) => [x.lang, guidePath(x)]),
+  );
+  const en = all.find((x) => x.lang === 'en');
+  if (all.length > 1 && en) languages['x-default'] = guidePath(en);
+  return languages;
+}
 
 export function guide(lang: Lang, slug: string): Guide | undefined {
   return GUIDES.find((g) => g.lang === lang && g.slug === slug);

@@ -1,5 +1,6 @@
 import type { MetadataRoute } from 'next';
 import { DEMOS, finished } from '../content/demos.ts';
+import { GUIDES, guideLanguages, guidePath } from '../content/guides.ts';
 import { ROUTES } from './routes.ts';
 import { SITE_URL } from './seo.ts';
 
@@ -20,12 +21,25 @@ function videos(path: string) {
   ];
 }
 
+// A page in more than one language names each of them, so search engines show the visitor's own.
+function alternates(path: string) {
+  const g = GUIDES.find((x) => guidePath(x) === path);
+  const languages = g && guideLanguages(g);
+  if (!languages || Object.keys(languages).length < 2) return undefined;
+  return {
+    languages: Object.fromEntries(
+      Object.entries(languages).map(([l, p]) => [l, new URL(p, SITE_URL).toString()]),
+    ),
+  };
+}
+
 export default function sitemap(): MetadataRoute.Sitemap {
   return [
     ...ROUTES.map((r) => ({
       url: new URL(r.path, SITE_URL).toString(),
       lastModified: r.updated,
       videos: videos(r.path),
+      alternates: alternates(r.path),
     })),
     { url: `${SITE_URL}/llms.txt`, changeFrequency: 'weekly', priority: 0.5 },
   ];

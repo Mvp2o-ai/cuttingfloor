@@ -1,7 +1,14 @@
 import type { Metadata } from 'next';
 import { API_URL } from '../../content/clients.ts';
 import { DEMOS } from '../../content/demos.ts';
-import { type Guide, guidePath, type Lang } from '../../content/guides.ts';
+import {
+  type Guide,
+  guideLanguages,
+  guidePath,
+  type Lang,
+  translations,
+} from '../../content/guides.ts';
+import { LANGS } from '../../content/langs.ts';
 import { BUILDER_WAYS } from '../../content/ways.ts';
 import { AgentBlock } from '../agents/block.tsx';
 import { DemoCards } from '../demos/cards.tsx';
@@ -11,8 +18,9 @@ import { Breadcrumbs, Footer, formatDate, JsonLd, Nav, SIGN_UP } from '../shell.
 import { ToolCalls } from '../tool-calls.tsx';
 import { Copy } from '../walkthroughs/copy.tsx';
 
-// One template for every guide, English (/guides/<slug>) or Spanish (/es/<slug>). Nothing here
-// knows which guide it is showing; the words around the data come in the guide's language. An
+// One template for every guide, English (/guides/<slug>) or another language (/<lang>/<slug>).
+// Nothing here knows which guide it is showing; the words around the data come in the guide's
+// language, and the page runs in its direction (right to left for Arabic and Urdu). An
 // engineers' guide (audience 'builder') shows the ways to call the API where others show the
 // agents, and asks for a key rather than offering the live demo.
 
@@ -34,7 +42,6 @@ const TEXT: Record<
     demosNote?: string;
     questions: string;
     asked: string;
-    other: string;
   }
 > = {
   en: {
@@ -52,7 +59,6 @@ const TEXT: Record<
     demosHead: 'Real edits, real agents.',
     questions: 'Questions',
     asked: 'Asked.',
-    other: 'En español',
   },
   es: {
     label: 'Guía',
@@ -71,14 +77,12 @@ const TEXT: Record<
       'El primer ejemplo es en español; los demás están en inglés y funcionan igual con un video en español.',
     questions: 'Preguntas',
     asked: 'Preguntas frecuentes.',
-    other: 'In English',
   },
 };
 
 export function guideMetadata(g: Guide): Metadata {
   const path = guidePath(g);
-  const languages: Record<string, string> = { [g.lang]: path };
-  if (g.alternate) languages[g.lang === 'es' ? 'en' : 'es'] = g.alternate;
+  const languages = guideLanguages(g);
   return {
     title: g.metaTitle,
     description: g.metaDescription,
@@ -88,7 +92,7 @@ export function guideMetadata(g: Guide): Metadata {
       url: path,
       title: g.metaTitle,
       description: g.metaDescription,
-      locale: g.lang === 'es' ? 'es_MX' : 'en_US',
+      locale: LANGS[g.lang].locale,
     },
   };
 }
@@ -131,6 +135,7 @@ export function GuideView({ g }: { g: Guide }) {
     (k) => (k !== 'tools' || g.tools) && (k !== 'demos' || demos.length),
   );
   const at = (k: string) => String(shown.indexOf(k) + 3).padStart(2, '0');
+  const others = translations(g).filter((x) => x !== g);
   return (
     <>
       <JsonLd data={howTo(g)} />
@@ -147,7 +152,7 @@ export function GuideView({ g }: { g: Guide }) {
         }}
       />
       <Nav />
-      <main className="frame wt" lang={g.lang}>
+      <main className="frame wt" lang={g.lang} dir={LANGS[g.lang].dir}>
         <section className="cell wt-head marks">
           <span className="mark-b" />
           <Breadcrumbs trail={[{ name: g.title, href: path }]} />
@@ -158,14 +163,14 @@ export function GuideView({ g }: { g: Guide }) {
           <p className="wt-byline">
             {t.updated} <time dateTime={g.updated}>{formatDate(g.updated, g.lang)}</time> · Ken
             Wiltshire
-            {g.alternate && (
-              <>
+            {others.map((x) => (
+              <span key={x.lang}>
                 {' · '}
-                <a href={g.alternate} hrefLang={g.lang === 'es' ? 'en' : 'es'}>
-                  {t.other}
+                <a href={guidePath(x)} hrefLang={x.lang} lang={x.lang} dir={LANGS[x.lang].dir}>
+                  {LANGS[x.lang].name}
                 </a>
-              </>
-            )}
+              </span>
+            ))}
           </p>
           <div className="actions">
             {builder ? (

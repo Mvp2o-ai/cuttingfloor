@@ -1,5 +1,6 @@
 import { LEGAL_NAME, SUPPORT_EMAIL } from '@cuttingfloor/plans';
 import cli from '../../cli/package.json' with { type: 'json' };
+import { LANGS, type Lang } from '../content/langs.ts';
 import { NOT_ANDROID, onlyAndroid, playUrl } from './android.tsx';
 import { NOT_FROM_AGENT, onlyFrom } from './from.tsx';
 import { kaziUrl } from './kazi.tsx';
@@ -252,8 +253,8 @@ export function JsonLd({ data }: { data: unknown }) {
 }
 
 /** "18 October 2026" (or "18 de octubre de 2026"), for the visible Updated line. */
-export function formatDate(iso: string, lang: 'en' | 'es' = 'en'): string {
-  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(lang === 'es' ? 'es-MX' : 'en-GB', {
+export function formatDate(iso: string, lang: Lang = 'en'): string {
+  return new Date(`${iso}T12:00:00Z`).toLocaleDateString(LANGS[lang].date, {
     day: 'numeric',
     month: 'long',
     year: 'numeric',

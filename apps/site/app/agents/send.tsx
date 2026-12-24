@@ -1,5 +1,6 @@
 'use client';
 
+import type { Lang } from '../../content/langs.ts';
 import { kaziUrl } from '../kazi.tsx';
 
 // Not seo.ts: it pulls the pricing and tool tables into the browser bundle.
@@ -34,7 +35,7 @@ const TEXT = {
   },
 };
 
-export function SendToSelf({ lang = 'en', app }: { lang?: 'en' | 'es'; app?: string }) {
+export function SendToSelf({ lang = 'en', app }: { lang?: Lang; app?: string }) {
   const t = TEXT[lang];
   const url = `${SITE_URL}/connect`;
   const mail = `mailto:?subject=${encodeURIComponent(t.subject)}&body=${encodeURIComponent(`${t.body} ${url}`)}`;

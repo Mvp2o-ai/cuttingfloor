@@ -1,11 +1,12 @@
 import { AGENTS } from '../../content/agents.ts';
 import { DEMOS } from '../../content/demos.ts';
-import { guide, guidePath, type Lang } from '../../content/guides.ts';
+import { guide, guidePath, type Lang, translations } from '../../content/guides.ts';
+import { LANGS } from '../../content/langs.ts';
 import { toolCallsMarkdown } from '../../content/tool-calls.ts';
 import { BUILDER_WAYS } from '../../content/ways.ts';
 import { doc, list, pageLink } from '../lib/markdown.ts';
 
-// Each guide as Markdown, in its own language: /guides/<slug>.md and /es/<slug>.md.
+// Each guide as Markdown, in its own language: /guides/<slug>.md and /<lang>/<slug>.md.
 
 const HEAD: Record<Lang, { steps: string; say: string; agents: string; demos: string }> = {
   en: { steps: 'How', say: 'What to type', agents: 'Do it from your agent', demos: 'Watch' },
@@ -33,7 +34,11 @@ export const guideMarkdown = (lang: Lang) => (slug: string) => {
         ? `## ${h.demos}\n\n${list(demos.map((d) => `${pageLink(d.title, `/demos/${d.slug}`)} (${d.agent})`))}`
         : '',
       ...g.faqs.map((f) => `## ${f.q}\n\n${f.a}`),
-      g.alternate ? pageLink(lang === 'es' ? 'In English' : 'En español', g.alternate) : '',
+      list(
+        translations(g)
+          .filter((x) => x !== g)
+          .map((x) => pageLink(LANGS[x.lang].name, guidePath(x))),
+      ),
     ]
       .filter(Boolean)
       .join('\n\n'),

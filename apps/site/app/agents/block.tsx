@@ -16,15 +16,28 @@ import { SendToSelf } from './send.tsx';
 
 const ORDER = ['kazi', 'chatgpt', 'claude'] as const;
 
-const ES_HOW: Record<string, string> = {
-  kazi: 'cuttingfloor ya viene integrado en Kazi: no hay nada que conectar. Abre Kazi (app.apifunnel.ai) y pide la edición. La dirección del servidor es solo para otras apps, como ChatGPT y Claude.',
-  claude:
-    'En Customize → Connectors, haz clic en + y luego en Add custom connector. Pega la dirección e inicia sesión.',
-  chatgpt:
-    'En chatgpt.com/plugins, haz clic en + y luego en Add custom MCP server. Pega la dirección y elige OAuth.',
+// Each app's setup line in the other languages, by agent slug.
+const HOW: Record<Exclude<Lang, 'en'>, Record<string, string>> = {
+  es: {
+    kazi: 'cuttingfloor ya viene integrado en Kazi: no hay nada que conectar. Abre Kazi (app.apifunnel.ai) y pide la edición. La dirección del servidor es solo para otras apps, como ChatGPT y Claude.',
+    claude:
+      'En Customize → Connectors, haz clic en + y luego en Add custom connector. Pega la dirección e inicia sesión.',
+    chatgpt:
+      'En chatgpt.com/plugins, haz clic en + y luego en Add custom MCP server. Pega la dirección y elige OAuth.',
+  },
 };
 
-const TEXT = {
+const TEXT: Record<
+  Lang,
+  {
+    label: string;
+    heading: string;
+    page: (name: string) => string;
+    video: string;
+    more: string;
+    connect: string;
+  }
+> = {
   en: {
     label: 'Do it from your agent',
     heading: 'Kazi, ChatGPT or Claude.',
@@ -71,7 +84,7 @@ export function AgentBlock({ lang = 'en', n }: { lang?: Lang; n?: string }) {
                 </span>
               </h3>
               <p>
-                {lang === 'es' ? ES_HOW[a.slug] : c?.home?.how}{' '}
+                {lang === 'en' ? c?.home?.how : HOW[lang][a.slug]}{' '}
                 <a href={`/agents/${a.slug}`} data-track={`Agent block: ${a.name}`}>
                   {t.page(a.name)}
                 </a>

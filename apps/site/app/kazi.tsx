@@ -1,3 +1,4 @@
+import type { Lang } from '../content/langs.ts';
 import { NOT_FROM_AGENT } from './from.tsx';
 
 // Kazi's share links: one per page, so Kazi knows where a visitor came from. Each opens a guest
@@ -89,7 +90,7 @@ export function TryKazi({
   label,
 }: {
   place: KaziPlace;
-  lang?: 'en' | 'es';
+  lang?: Lang;
   label?: string;
 }) {
   const t = TEXT[lang];
