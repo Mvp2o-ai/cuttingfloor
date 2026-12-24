@@ -44,6 +44,7 @@ export default async function AccountPage({
         first_export_at: metadata.first_export_at,
       }}
       bought={bought && /^\d+$/.test(bought) ? bought : undefined}
+      paddle={Boolean(process.env.PADDLE_API_KEY && process.env.PADDLE_CLIENT_TOKEN)}
       files={files}
       keys={keys}
       adminKeys={adminKeys}

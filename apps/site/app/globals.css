@@ -4827,6 +4827,11 @@ html[data-from="claude"] .dm-add-apps [data-app="claude"] h3 {
   width: 100%;
   padding: 13px 16px;
 }
+.acct-pack-more {
+  margin-top: 8px;
+  width: 100%;
+  padding: 11px 16px;
+}
 .acct-trust {
   list-style: none;
   margin: 24px 0 0;
@@ -6261,6 +6266,10 @@ figure.allow-access {
 }
 .app .acct-pack-buy {
   margin-top: auto;
+  width: 100%;
+}
+.app .acct-pack-more {
+  margin-top: 6px;
   width: 100%;
 }
 .app .acct-trust {

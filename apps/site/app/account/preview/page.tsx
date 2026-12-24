@@ -117,6 +117,7 @@ export default async function Preview({
         storage: { used_bytes: 0, max_bytes: 5e9 },
       }}
       expiryEmails
+      paddle
       server="https://api.cuttingfloor.ai"
       {...s}
     />
