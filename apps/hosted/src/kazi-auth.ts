@@ -25,6 +25,11 @@ export interface KaziCaller {
    * when Kazi doesn't meter them, so a release is never refused for credits.
    */
   credits?: number;
+  /**
+   * A product's service account (`account_kind: "service"`, partner runs): no person, so no
+   * account here, no sign-up, no free credits, out of every count.
+   */
+  service?: true;
 }
 
 export class KaziAuth {
@@ -84,6 +89,7 @@ export class KaziAuth {
         ...(typeof payload.credits === 'number' && Number.isFinite(payload.credits)
           ? { credits: Math.max(0, payload.credits) }
           : {}),
+        ...(payload.account_kind === 'service' ? { service: true as const } : {}),
       };
     } catch {
       return undefined;

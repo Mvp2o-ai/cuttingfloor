@@ -522,6 +522,13 @@ export function createHttpServer(options: HttpOptions): Server {
         );
       return undefined;
     }
+    // A service account works as itself, as a maintenance key does: no account here, so no
+    // sign-up, mail, free credits or plan, and nothing counts it as a person.
+    if (caller.service) {
+      if (!/^[A-Za-z0-9_-]{1,100}$/.test(caller.sub))
+        return { owner: 'anonymous', via: 'kazi-unverified' };
+      return { owner: `kazi-service-${caller.sub}`, via: 'kazi-service' };
+    }
     if (!caller.email) return { owner: 'anonymous', via: 'kazi-unverified' };
     let owner: string;
     try {
