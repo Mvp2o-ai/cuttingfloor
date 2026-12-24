@@ -475,6 +475,12 @@ describe('MLT compiler', () => {
     expect(xml).toContain('<property name="level">12=-100;');
   });
 
+  it("has ICU's word breaks for scripts written without spaces (a full-ICU Node)", () => {
+    const words = new Intl.Segmenter(undefined, { granularity: 'word' });
+    expect([...words.segment('ถนนโค้ง')].length).toBeGreaterThan(1);
+    expect([...words.segment('今日は友達と')].length).toBeGreaterThan(1);
+  });
+
   it('breaks lines of a script written without spaces between its words, never before ๆ', () => {
     const text = 'วันนี้เราจะไปเที่ยวน้ำตกกันที่เชียงใหม่ จริง ๆ';
     const titled = runEdits(

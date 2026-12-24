@@ -149,6 +149,20 @@ export function loadFace(face: Face): Promise<Measure> {
 }
 
 const files = new Map<string, Promise<Measure>>();
+/** The file fontconfig falls back to for a face and a character ('' for none), asked once. */
+const fallbacks = new Map<string, Promise<string>>();
+
+function fallbackFile(pattern: string): Promise<string> {
+  let got = fallbacks.get(pattern);
+  if (!got) {
+    got = run(BIN.fcMatch, ['-f', '%{file}', pattern], { timeoutMs: 30_000 }).then(
+      (r) => r.stdout.trim(),
+      () => '',
+    );
+    fallbacks.set(pattern, got);
+  }
+  return got;
+}
 
 /** The widths of a font file, read once. */
 function fileMeasure(file: string): Promise<Measure> {
@@ -179,11 +193,8 @@ export async function withFallback(face: Face, primary: Measure, text: string): 
   const by = new Map<number, Measure>();
   for (const cp of missing) {
     if (by.has(cp)) continue;
-    const file = (
-      await run(BIN.fcMatch, ['-f', '%{file}', `${family}:${style}:charset=${cp.toString(16)}`], {
-        timeoutMs: 30_000,
-      }).catch(() => ({ stdout: '' }))
-    ).stdout.trim();
+    // Asked once per face and character for the life of the server, a miss too.
+    const file = await fallbackFile(`${family}:${style}:charset=${cp.toString(16)}`);
     const m = file ? await fileMeasure(file).catch(() => undefined) : undefined;
     if (!m?.has?.(cp)) continue;
     // One fallback font usually draws a whole script: it takes every missing letter it has.
