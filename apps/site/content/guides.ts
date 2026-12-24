@@ -1,5 +1,5 @@
 import { FREE_CREDITS } from '@cuttingfloor/plans';
-import { KEPT } from '../app/pricing.ts';
+import { CLEAN_PRICE, KEPT } from '../app/pricing.ts';
 import { API_URL } from './clients.ts';
 import { LANGS, type Lang } from './langs.ts';
 import { GENERATORS_LINE, type ToolCall } from './tool-calls.ts';
@@ -28,6 +28,11 @@ export type Guide = {
   steps: { title: string; body: string }[];
   /** A prompt to copy, word for word. */
   prompt: string;
+  /**
+   * A clip of ours to try the prompt on, as its path on this site: the file itself, which an agent
+   * imports from its link.
+   */
+  clip?: string;
   /** Demos that show the job, by slug. */
   demos: string[];
   faqs: { q: string; a: string }[];
@@ -1369,6 +1374,141 @@ export const GUIDES: Guide[] = [
       {
         q: '¿Funciona con videos en español?',
         a: 'Sí. Tu agente transcribe lo que dices en español, así que puede bajar la música donde hablas y ponerte subtítulos en español.',
+      },
+    ],
+  },
+  // A thesis or defense talk made into a narrated video: slides timed to the speaker's own
+  // recording (in any language), chapter cards, subtitles and quiet music. From a job people
+  // bring; the demo is a fictional thesis. The built-in voice speaks English only, so the pages
+  // say to bring your own narration in another language.
+  {
+    slug: 'turn-your-thesis-into-a-video',
+    lang: 'en',
+    title: 'How to turn your thesis into a video with AI',
+    metaTitle: 'Turn your thesis or defense slides into a narrated video with AI | cuttingfloor',
+    metaDescription:
+      'Give Kazi, ChatGPT or Claude your slides and a recording of you presenting, in any language. It puts each slide on screen as you talk about it, adds chapter cards, subtitles and quiet music, and exports a video for your committee.',
+    answer:
+      'Connect cuttingfloor to the AI you already use (Kazi, ChatGPT or Claude) and send your slides and a recording of yourself presenting them, in any language. It puts each slide on screen while you talk about it, adds a card for each chapter, animates a key chart, adds subtitles in English or your language (and an SRT file), puts quiet music under your voice and exports the video.',
+    updated: '2026-12-24',
+    alternate: '/es/convertir-tu-tesis-en-video',
+    steps: [
+      {
+        title: 'Connect your agent once',
+        body: 'Open Kazi, where cuttingfloor is built in, or add it to ChatGPT or Claude (below). Adding it takes a minute, and you sign in the first time.',
+      },
+      {
+        title: 'Send your slides and your recording',
+        body: 'Export your slides as images or a video, and record yourself presenting them: a phone or a laptop is fine, in any language. Drop both in the upload box your AI shows in the chat, on your upload page, or send links to the files.',
+      },
+      {
+        title: 'Say what the video needs',
+        body: 'Each slide on screen while you talk about it, a card for each part (introduction, methods, findings, conclusion), subtitles for your committee, quiet music under your voice. Name the chart you want animated.',
+      },
+      {
+        title: 'Watch it and ask for changes',
+        body: 'Your agent looks at the frames and measures the sound before it hands anything over. Ask for changes in words (“stay on the map longer”, “bigger subtitles”, “no music in the findings”). Every version is kept.',
+      },
+      {
+        title: 'Get the files',
+        body: 'The MP4 for your committee or conference, the subtitles as an SRT file, and a short vertical clip of your key finding if you want one for social media.',
+      },
+    ],
+    prompt:
+      'Here are my thesis defense slides and a recording of me presenting them in Urdu. Make a video: put each slide on screen while I talk about it, add a title card for each part (introduction, methods, findings, conclusion), animate the chart on slide 9, add English subtitles of what I say, and put quiet piano music under my voice. Give me the subtitles as an SRT file too.',
+    demos: [
+      'turn-your-thesis-into-a-narrated-video',
+      'make-a-motion-graphics-explainer-video',
+      'remove-pauses-and-restarts-from-a-talking-video',
+    ],
+    faqs: [
+      {
+        q: 'Can I present in my own language?',
+        a: 'Yes. Record yourself in Urdu, Arabic, Spanish, Hindi or any language you present in. Transcription recognises the language, so your agent finds where each part of your talk starts, and it can write subtitles in your language, in English, or both.',
+      },
+      {
+        q: 'Can the AI read it for me in my language?',
+        a: 'The built-in voice reads English today. For another language, record yourself (a phone is fine) or bring a narration file, and your agent times everything to it.',
+      },
+      {
+        q: 'My slides and my recording don’t line up. Is that a problem?',
+        a: 'No, that is the job. Your agent finds where each part of your talk starts from your pauses and your words, and holds each slide on screen for exactly as long as you talk about it.',
+      },
+      {
+        q: 'Can it make the chapter cards and charts?',
+        a: 'Yes. It designs title and chapter cards in your colours, in your language’s own script, and can animate a chart from your numbers so the key finding builds on screen. Your thesis slides stay as you made them.',
+      },
+      {
+        q: 'Can I share it with my committee or class?',
+        a: 'Yes. Share it for discussion with your supporting documents: they watch it and can ask Kazi questions about your thesis. The presentation video page shows how.',
+      },
+      {
+        q: 'What does it cost?',
+        a: `Making is free, no card: every edit, version and preview. Exports download free with a cuttingfloor watermark; removing it costs ${CLEAN_PRICE}. A new account gets ${FREE_CREDITS} credits when you sign up; after that, credit packs that never expire, on the pricing page.`,
+      },
+    ],
+  },
+  {
+    slug: 'convertir-tu-tesis-en-video',
+    lang: 'es',
+    title: 'Cómo convertir tu tesis en un video con IA',
+    metaTitle:
+      'Convierte tu tesis o tus diapositivas de defensa en un video narrado con IA | cuttingfloor',
+    metaDescription:
+      'Dale a Kazi, ChatGPT o Claude tus diapositivas y una grabación tuya presentándolas, en cualquier idioma. Pone cada diapositiva en pantalla mientras hablas de ella, agrega portadas de capítulo, subtítulos y música suave, y exporta un video para tu comité.',
+    answer:
+      'Conecta cuttingfloor a la IA que ya usas (Kazi, ChatGPT o Claude) y mándale tus diapositivas y una grabación tuya presentándolas, en cualquier idioma. Pone cada diapositiva en pantalla mientras hablas de ella, agrega una portada para cada capítulo, anima un gráfico clave, agrega subtítulos en tu idioma o en inglés (y un archivo SRT), pone música suave debajo de tu voz y exporta el video.',
+    updated: '2026-12-24',
+    alternate: '/guides/turn-your-thesis-into-a-video',
+    steps: [
+      {
+        title: 'Conecta tu agente una vez',
+        body: 'Abre Kazi, que ya trae cuttingfloor, o agrégalo a ChatGPT o Claude (abajo). Toma un minuto y solo inicias sesión la primera vez.',
+      },
+      {
+        title: 'Manda tus diapositivas y tu grabación',
+        body: 'Exporta tus diapositivas como imágenes o video y grábate presentándolas: con el teléfono o la laptop está bien, en cualquier idioma. Suelta los dos archivos en la caja de subida que tu IA muestra en el chat, en tu página de subida, o manda enlaces.',
+      },
+      {
+        title: 'Di qué necesita el video',
+        body: 'Cada diapositiva en pantalla mientras hablas de ella, una portada para cada parte (introducción, método, resultados, conclusión), subtítulos para tu comité y música suave debajo de tu voz. Di qué gráfico quieres animado.',
+      },
+      {
+        title: 'Míralo y pide cambios',
+        body: 'Tu agente revisa los cuadros y mide el sonido antes de entregarte nada. Pide cambios con palabras (“quédate más en el mapa”, “subtítulos más grandes”, “sin música en los resultados”). Cada versión se guarda.',
+      },
+      {
+        title: 'Descarga los archivos',
+        body: 'El MP4 para tu comité o congreso, los subtítulos en un archivo SRT y, si quieres, un clip vertical corto con tu resultado principal para redes.',
+      },
+    ],
+    prompt:
+      'Estas son las diapositivas de mi defensa de tesis y una grabación mía presentándolas. Haz un video: pon cada diapositiva en pantalla mientras hablo de ella, agrega una portada para cada parte (introducción, método, resultados, conclusión), anima el gráfico de la diapositiva 9, agrega subtítulos en español de lo que digo y pon música suave de piano debajo de mi voz. Dame también los subtítulos en un archivo SRT.',
+    demos: [
+      'turn-your-thesis-into-a-narrated-video',
+      'make-a-motion-graphics-explainer-video',
+      'remove-pauses-and-restarts-from-a-talking-video',
+    ],
+    faqs: [
+      {
+        q: '¿Puedo presentar en mi idioma?',
+        a: 'Sí. Grábate en español o en el idioma en que presentas. La transcripción reconoce el idioma, así que tu agente encuentra dónde empieza cada parte de tu charla y puede escribir subtítulos en tu idioma, en inglés o en los dos.',
+      },
+      {
+        q: '¿La IA puede leerlo por mí?',
+        a: 'La voz integrada lee en inglés por ahora. Para otro idioma, grábate (con el teléfono está bien) o trae un archivo de narración, y tu agente sincroniza todo con él.',
+      },
+      {
+        q: 'Mis diapositivas y mi grabación no coinciden. ¿Es un problema?',
+        a: 'No, ese es el trabajo. Tu agente encuentra dónde empieza cada parte de tu charla por tus pausas y tus palabras, y deja cada diapositiva en pantalla justo el tiempo que hablas de ella.',
+      },
+      {
+        q: '¿Puede hacer las portadas y los gráficos?',
+        a: 'Sí. Diseña portadas de título y de capítulo con tus colores y puede animar un gráfico con tus datos para que el resultado principal se construya en pantalla. Tus diapositivas de la tesis quedan como las hiciste.',
+      },
+      {
+        q: '¿Cuánto cuesta?',
+        a: `Crear es gratis, sin tarjeta: cada edición, versión y vista previa. Las exportaciones se descargan gratis con la marca de cuttingfloor; quitarla cuesta créditos según la duración del video. Una cuenta nueva recibe ${FREE_CREDITS} créditos al registrarse; después, paquetes de créditos que no caducan, en la página de precios (en inglés).`,
       },
     ],
   },
