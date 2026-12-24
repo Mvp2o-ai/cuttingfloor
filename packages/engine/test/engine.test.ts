@@ -394,7 +394,7 @@ describe('MLT compiler', () => {
   it('plays retimed clips through timeremap chains', () => {
     const fast = compile(edit([{ tool: 'clip.set_speed', args: { clip_id: 'c4', rate: 2 } }]));
     // Source frames 5–29 at 25 fps, twice as fast: 12 frames from 0.2 s, 0.08 s apart.
-    expect(fast).toContain('<chain id="c4_v" out="11">');
+    expect(fast).toContain('<chain id="c4_v" out="11"><property name="length">12</property>');
     expect(fast).toContain('<property name="time_map">0=0.2;11=1.08</property>');
     expect(fast).toContain('<entry producer="c4_v" in="0" out="11">');
     // The linked audio is retimed too, with its pitch kept.
