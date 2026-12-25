@@ -1,7 +1,7 @@
 ---
 name: make-a-continuous-video-mix
 description: Make a continuous video mix with cuttingfloor - a playlist of songs on a theme (a genre, an era, a holiday, a mood) and their music videos turned into one long set with no stops, the songs beatmatched into each other like a DJ set and the videos dissolving into each other at the same moments, ordered so the tempo climbs and eases gently, each song playing its best part before the next takes over, with a small credit for each song and chapters, ready to put on a screen at a party. Use when someone asks for a party playlist video, a DJ-style or blended mix of music videos, a megamix, a "mixtape" of videos, or songs that "flow into each other" with no gaps.
-version: 1
+version: 2
 type: playbook
 source: system
 author: Ken Wiltshire
@@ -22,7 +22,7 @@ A video mix is a DJ set you can watch. Nothing stops: each song hands over to th
 ## Steps
 1. The assistant should settle the length and the count with the user's numbers, or take about 30 to 45 minutes and 10 to 14 songs. It gathers a pool about twice the set: the official video of each song, full length, the best resolution offered, with its artist and title kept with it.
 2. The assistant should measure every song in the pool at once (beatmatching step 1: stems, beats, levels, key) and read each one's shape: where the song proper starts after any skit or spoken intro, where its hooks are, how it ends (an instrumental outro, a fade, a dead stop on a downbeat) and how it starts (beat-only bars, or vocals on the first beat).
-3. The assistant should choose and order the set: neighbours within about 12% in tempo (half and double time count), the tempo rising in small steps and easing near the end, the energy shaped across the set (an inviting start, a climb, the biggest songs about two-thirds in, a breather, a strong last song). Songs whose start or end leave no room to blend are swapped for others from the pool. Artists and eras are spread out, and sung hooks next to each other fit in key.
+3. The assistant should choose and order the set: neighbours within about 12% in tempo (half and double time count), the felt tempo rising in small steps and easing near the end (a 150 BPM trap song felt in half time is an easing, not a climb), the energy shaped across the set (an inviting start, a climb, the biggest songs about two-thirds in, a breather, a strong last song). Songs whose start or end leave no room to blend are swapped for others from the pool. Artists and eras are spread out, and sung hooks next to each other fit in key.
 4. The assistant should trim each song to its best two and a half to four minutes, enough for the length the user asked for: a repeated verse or a third chorus comes out at phrase boundaries, cut downbeat to downbeat so the song itself never skips. Every song plays at least one full hook before it hands over.
 5. The assistant should blend each pair (beatmatching), on a 60 fps sequence the shape of the screen it will play on: out after the outgoing song's last hook, into the incoming song's opening bars.
 6. The assistant should hand the picture over with the music: the incoming video on the track above, its opacity rising across the overlap and reaching full on the bass swap or the drop, so what you see changes when what you hear changes. Every video is fitted the same way (the whole picture with black at the sides, or all cropped to fill), never stretched. A small, plain credit, "Artist — Title", sits in a lower corner for about six seconds once each song has taken over.
