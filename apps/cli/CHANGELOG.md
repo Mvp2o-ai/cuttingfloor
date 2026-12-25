@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.118.1
+
+### Patch Changes
+
+- bdc34ff: The server says truthfully that it sends no list-changed notifications (tools and resources `listChanged: false`): it is stateless, and a list changes only with serverInfo.version.
+
 ## 0.118.0
 
 ### Minor Changes
