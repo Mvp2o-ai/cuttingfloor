@@ -71,7 +71,9 @@ export function ClientSection({
                 <code>{snippet.code}</code>
               </pre>
               <figcaption>
-                <span className="label">{snippet.label}</span>
+                <span className="label">
+                  <bdi>{snippet.label}</bdi>
+                </span>
                 <Copy text={snippet.code} label={s.copy} done={s.copied} />
               </figcaption>
             </figure>

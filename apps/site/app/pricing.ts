@@ -9,6 +9,7 @@ import {
   SUPPORT_EMAIL,
 } from '@cuttingfloor/plans';
 import { IMAGE, KEYS, LICENCE, LOCAL_ADDRESS } from '../content/facts.ts';
+import { LANGS, type SiteLang } from '../content/langs.ts';
 import { EN } from '../content/site-words/en.ts';
 import type { PricingFacts } from '../content/site-words/facts.ts';
 import { TOOL_COUNT } from '../content/tools.ts';
@@ -48,6 +49,34 @@ const num = (n: number) => n.toLocaleString('en-US');
 /** "$0.20", "$0.14": a pack's price a credit. */
 export const perCredit = (price: number, credits: number) => `$${(price / credits).toFixed(2)}`;
 
+/** How the language writes a number; English keeps the US form the pages always used. */
+export const numberLocale = (lang: SiteLang) => (lang === 'en' ? 'en-US' : LANGS[lang].date);
+
+/**
+ * A price in US dollars as the language writes it, so nobody reads it as their own currency:
+ * "$5" in English, "US$5", "US$ 5", "5 $ US", "5 دولارات". Cents show two places ("$0.20").
+ */
+export function money(lang: SiteLang, amount: number): string {
+  const cents = Number.isInteger(amount) ? 0 : 2;
+  const a = amount.toLocaleString(numberLocale(lang), {
+    minimumFractionDigits: cents,
+    maximumFractionDigits: cents,
+  });
+  switch (lang) {
+    case 'en':
+      return `$${a}`;
+    case 'es':
+    case 'th':
+      return `US$${a}`;
+    case 'pt':
+      return `US$ ${a}`;
+    case 'fr':
+      return `${a} $ US`;
+    case 'ar':
+      return `${a} ${Number.isInteger(amount) && amount >= 3 && amount <= 10 ? 'دولارات' : 'دولار'}`;
+  }
+}
+
 const SMALLEST = PACKS[0];
 const LARGEST = PACKS.at(-1);
 /** "0.75", "0.25", "1": a number of credits as the site writes it. */
@@ -73,21 +102,23 @@ export const JUDGMENT_TOOLS = judgment?.tools ?? [];
 
 const free = ALL.free.limits;
 
-/** The numbers the words are built from, as `locale` writes numbers; prices stay in dollars. */
-export function pricingFacts(locale: string): PricingFacts {
-  const n = (v: number) => v.toLocaleString(locale, { maximumFractionDigits: 2 });
+/** The numbers the words are built from, as `lang` writes numbers and US-dollar prices. */
+export function pricingFacts(lang: SiteLang): PricingFacts {
+  const n = (v: number) => v.toLocaleString(numberLocale(lang), { maximumFractionDigits: 2 });
+  const $ = (v: number) => money(lang, v);
   return {
+    zero: $(0),
     free: n(FREE_CREDITS),
     low: n(LOW_CREDITS),
     shortSeconds: n(SHORT_SECONDS),
     shortCredits: n(cleanCopyCredits(SHORT_SECONDS)),
     stepCredits: n(CLEAN_COPY_STEP),
-    smallest: { price: String(SMALLEST?.price ?? ''), credits: n(SMALLEST?.credits ?? 0) },
-    largest: { price: String(LARGEST?.price ?? ''), credits: n(LARGEST?.credits ?? 0) },
+    smallest: { price: $(SMALLEST?.price ?? 0), credits: n(SMALLEST?.credits ?? 0) },
+    largest: { price: $(LARGEST?.price ?? 0), credits: n(LARGEST?.credits ?? 0) },
     packs: PACK_ROWS.map((p) => ({
-      price: String(p.price),
+      price: $(p.price),
       credits: n(p.credits),
-      perCredit: p.per_credit,
+      perCredit: $(p.price / p.credits),
     })),
     freeShortSide: String(free.shortSide),
     freeStorageGb: n(free.storageGb ?? 0),
@@ -314,7 +345,7 @@ export function pricingText(w: PricingWords) {
 
 export type PricingText = ReturnType<typeof pricingText>;
 
-const EN_TEXT = pricingText(EN.pricing(pricingFacts('en-US')));
+const EN_TEXT = pricingText(EN.pricing(pricingFacts('en')));
 
 /** The clean-copy price in one line. */
 export const CLEAN_PRICE = EN_TEXT.CLEAN_PRICE;

@@ -1991,6 +1991,11 @@ h2.lede {
     border: 0;
     padding: 4px 0;
   }
+  /* A longer price ("من 5 دولارات مقابل 25 وحدة رصيد") wraps instead of pushing the name off the row. */
+  .price-table td.amount {
+    max-width: 60vw;
+    white-space: normal;
+  }
   .price-table td.note {
     grid-column: 1 / -1;
   }

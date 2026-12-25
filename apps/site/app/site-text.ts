@@ -1,5 +1,5 @@
 import { API_URL, CLIENTS, type Client, MCP_URL } from '../content/clients.ts';
-import { LANGS, type SiteLang } from '../content/langs.ts';
+import type { SiteLang } from '../content/langs.ts';
 import { CLIENT_WORDS, SITE_WORDS } from '../content/site-words/index.ts';
 import { waysText } from '../content/ways.ts';
 import { pricingFacts, pricingText } from './pricing.ts';
@@ -16,9 +16,6 @@ const CHROME: Record<SiteLang, { home: string; copy: string; copied: string }> =
   pt: { home: 'Início', copy: 'Copiar', copied: 'Copiado' },
   th: { home: 'หน้าแรก', copy: 'คัดลอก', copied: 'คัดลอกแล้ว' },
 };
-
-/** How the language writes numbers; English keeps the US form the pages always used. */
-export const numberLocale = (lang: SiteLang) => (lang === 'en' ? 'en-US' : LANGS[lang].date);
 
 /** A site page's own address in `lang`, whether or not it has joined SITE_PAGES yet. */
 export const langPath = (path: string, lang: SiteLang) =>
@@ -67,13 +64,13 @@ export function siteText(lang: SiteLang) {
 
 function build(lang: SiteLang) {
   const w = SITE_WORDS[lang];
-  const pricing = pricingText(w.pricing(pricingFacts(numberLocale(lang))));
+  const pricing = pricingText(w.pricing(pricingFacts(lang)));
   const connect = w.connect({ mcpUrl: MCP_URL, apiUrl: API_URL, keepFiles: pricing.KEEP_FILES });
   const ways = waysText(
     w.ways({
       mcpUrl: MCP_URL,
       apiUrl: API_URL,
-      keptDays: pricingFacts(numberLocale(lang)).keptDays,
+      keptDays: pricingFacts(lang).keptDays,
       kept: pricing.KEPT,
     }),
   );
