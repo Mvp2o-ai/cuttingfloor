@@ -1,7 +1,7 @@
 ---
 name: shot-logging
 description: Shot logging with cuttingfloor - turn long footage (a broadcast, an event, an interview, a stream, raw camera footage) into a shot log, one row per shot of a few seconds with its times, the words spoken over it, the shot size and the answers to whatever the job needs to know about what is on screen, so a later edit finds footage by what it shows instead of by where it sits in the file. Use before covering a voice track with footage, before cutting a reel or clips out of long footage, when someone asks to catalog, index, label, tag or log footage or to "chop the film into snippets", or when an edit keeps showing the wrong person or moment.
-version: 1
+version: 2
 type: playbook
 source: system
 author: Ken Wiltshire
@@ -31,6 +31,7 @@ A shot log is a table of the footage: one row per shot, each holding facts about
 | A `look` answer has low confidence | Reword the question to say what shows, or read that frame with `render.frames` |
 | A name or a number is needed for a row | Read it on a `render.frames` sheet of 8 or 9 frames when an edit picks the row; a `look` answer does not read small text or numbers on a wide shot |
 | Several source files | One log, with the media on every row |
+| The edit tells a story across time (a life, a career, a season) | A question for when each row is from (the year, or the person's age), read from what is on screen: a date or caption, the person's face, the film or the event. Per row, never per file: featurettes, obituaries and documentaries cut archive from decades apart into one clip |
 | No speech in the footage | Rows without words; add the questions the edit will search by, and find moments later with `media.seek` in plain words |
 
 ## Required behavior
