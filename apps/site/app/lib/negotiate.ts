@@ -37,6 +37,12 @@ export const TOP_TWINS = [
 export const NOT_INDEXED = new Set<string>(['/sign-in-warning']);
 
 /**
+ * Site pages that come in other languages at /<lang>/<page> (langs.ts SITE_PAGES, without the
+ * slash; a test holds them together). Their translations have no twin: agents read the English one.
+ */
+export const TRANSLATED_PAGES = new Set(['pricing', 'connect', 'how-to-connect', 'demos']);
+
+/**
  * Sections whose pages have twins at `/<section>/<slug>.md`, including each language but English
  * (content/langs.ts; a test holds the two lists, and the proxy's matcher, together).
  */
@@ -71,6 +77,12 @@ export function markdownRoute(path: string): string | null {
   if (path === '/' || path === '') return '/index.md';
   const parts = path.replace(/\/$/, '').split('/').slice(1);
   if (parts.length === 1 && top.has(parts[0] as string)) return `/${parts[0]}.md`;
+  if (
+    parts.length === 2 &&
+    TRANSLATED_PAGES.has(parts[1] as string) &&
+    /^[a-z]{2}$/.test(parts[0] ?? '')
+  )
+    return null;
   if (parts.length === 2 && sections.has(parts[0] as string) && /^[a-z0-9-]+$/.test(parts[1] ?? ''))
     return `/md/${parts[0]}/${parts[1]}`;
   return null;

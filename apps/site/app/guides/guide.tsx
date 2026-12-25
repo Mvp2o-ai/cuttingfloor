@@ -8,7 +8,7 @@ import {
   type Lang,
   translations,
 } from '../../content/guides.ts';
-import { LANGS, type SiteLang } from '../../content/langs.ts';
+import { LANGS, type SiteLang, sitePath } from '../../content/langs.ts';
 import { BUILDER_WAYS } from '../../content/ways.ts';
 import { AgentBlock } from '../agents/block.tsx';
 import { DemoCards } from '../demos/cards.tsx';
@@ -279,7 +279,11 @@ export function GuideView({ g }: { g: Guide }) {
       <main className="frame wt" lang={g.lang} dir={LANGS[g.lang].dir}>
         <section className="cell wt-head marks">
           <span className="mark-b" />
-          <Breadcrumbs trail={[{ name: g.title, href: path }]} home={t.home} />
+          <Breadcrumbs
+            trail={[{ name: g.title, href: path }]}
+            home={t.home}
+            homeHref={sitePath('/', g.lang)}
+          />
           <span className="label">{t.label}</span>
           <h1 className="display">{g.title}</h1>
           <p className="lede wt-answer">{g.answer}</p>

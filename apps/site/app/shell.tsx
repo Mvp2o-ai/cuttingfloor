@@ -656,8 +656,17 @@ export function Footer({
 export type Crumb = { name: string; href: string };
 
 /** The trail, shown and as BreadcrumbList. The last crumb is the page itself. */
-export function Breadcrumbs({ trail, home = 'Home' }: { trail: Crumb[]; home?: string }) {
-  const all = [{ name: home, href: '/' }, ...trail];
+/** home and homeHref: the first crumb's words and address in the page's language. */
+export function Breadcrumbs({
+  trail,
+  home = 'Home',
+  homeHref = '/',
+}: {
+  trail: Crumb[];
+  home?: string;
+  homeHref?: string;
+}) {
+  const all = [{ name: home, href: homeHref }, ...trail];
   const data = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',

@@ -41,6 +41,18 @@ export function sitePath(path: string, lang: Lang): string {
   return `/${lang}${base === '/' ? '' : base}${hash ? `#${hash}` : ''}`;
 }
 
+/** Every translated site page: its path, its English page and its language. */
+export function translatedPages(): { path: string; en: string; lang: SiteLang }[] {
+  return SITE_PAGES.flatMap((en) =>
+    SITE_LANGS.filter((l) => l !== 'en').map((lang) => ({ path: sitePath(en, lang), en, lang })),
+  );
+}
+
+/** The English page a translated site page translates (`/ar/pricing` → `/pricing`), else undefined. */
+export function englishPage(path: string): string | undefined {
+  return translatedPages().find((p) => p.path === path)?.en;
+}
+
 /** The hreflang map of a site page: each site language's path, English as x-default. */
 export function pageLanguages(path: string): Record<string, string> {
   if (!SITE_PAGES.includes(path)) return { en: path };

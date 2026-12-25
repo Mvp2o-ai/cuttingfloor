@@ -3,6 +3,7 @@ import { BLOG_UPDATED, blogPath, POSTS } from '../content/blog.ts';
 import { DEMOS } from '../content/demos.ts';
 import { FIXES, FIXES_UPDATED, fixPath } from '../content/fixes.ts';
 import { GUIDES, guidePath } from '../content/guides.ts';
+import { LANGS, translatedPages } from '../content/langs.ts';
 import { SKILLS, SKILLS_UPDATED } from '../content/skills.ts';
 import { VERSUS } from '../content/versus.ts';
 import { WALKTHROUGHS } from '../content/walkthroughs.ts';
@@ -12,7 +13,7 @@ import { WAYS_TITLE, WAYS_UPDATED } from '../content/ways.ts';
 // Markdown versions all read this list, so a new page is added in one place.
 export type Route = { path: string; title: string; updated: string };
 
-export const ROUTES: Route[] = [
+const ENGLISH: Route[] = [
   { path: '/', title: 'cuttingfloor: the video editing MCP server', updated: '2026-11-08' },
   {
     path: '/demos',
@@ -100,4 +101,16 @@ export const ROUTES: Route[] = [
   { path: '/refunds', title: 'Refunds', updated: '2026-10-20' },
   { path: '/support', title: 'Support', updated: '2026-11-05' },
   { path: '/acceptable-use', title: 'Acceptable use', updated: '2026-10-20' },
+];
+
+// Each translated site page (langs.ts SITE_PAGES) after the English ones, titled with its language.
+export const ROUTES: Route[] = [
+  ...ENGLISH,
+  ...translatedPages().flatMap(({ path, en, lang }) =>
+    ENGLISH.filter((r) => r.path === en).map((r) => ({
+      path,
+      title: `${r.title} (${LANGS[lang].name})`,
+      updated: r.updated,
+    })),
+  ),
 ];

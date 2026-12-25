@@ -8,9 +8,10 @@ import {
   prefersMarkdown,
   SECTIONS,
   sectionTwinRoute,
+  TRANSLATED_PAGES,
   twinPath,
 } from '../app/lib/negotiate.ts';
-import { OTHER_LANGS } from '../content/langs.ts';
+import { englishPage, OTHER_LANGS, SITE_PAGES } from '../content/langs.ts';
 
 // The agent-facing layer: which requests get Markdown, that every public page has a twin that
 // builds, and the discovery files. The site reads skills/ relative to its own folder, as next does.
@@ -77,6 +78,13 @@ describe('the proxy', () => {
     expect(await run('/alternatives', 'text/markdown')).toBeNull();
   });
 
+  it('knows which site pages are translated, so their /<lang>/ paths are not taken for guides', () => {
+    for (const page of SITE_PAGES.filter((p) => p !== '/'))
+      expect(TRANSLATED_PAGES, page).toContain(page.slice(1));
+    expect(markdownRoute('/ar/pricing')).toBeNull();
+    expect(markdownRoute('/ar/some-guide')).toBe('/md/ar/some-guide');
+  });
+
   it('serves every language’s pages as Markdown', async () => {
     const { config } = await import('../proxy.ts');
     const sections = config.matcher.find(
@@ -114,7 +122,10 @@ describe('Markdown twins and discovery files', () => {
   const NO_TWIN = new Set(['/alternatives']);
 
   it('gives every public page a twin', () => {
-    const missing = routes.filter((r) => !NO_TWIN.has(r.path) && !markdownRoute(r.path));
+    // A translated site page has none: agents read its English page's twin.
+    const missing = routes.filter(
+      (r) => !NO_TWIN.has(r.path) && !englishPage(r.path) && !markdownRoute(r.path),
+    );
     expect(missing.map((r) => r.path)).toEqual([]);
   });
 
