@@ -269,6 +269,54 @@ describe('clip.add', () => {
     ]);
   });
 
+  it('dissolves between stills on handles, since any frame of a still is the picture', () => {
+    // 2026-12-24: a blind-test agent's dissolve between two slides was refused ("0 s of source
+    // before its start") and it fell back to hard cuts.
+    const png = 'm_aaaaaaaaaaaaaaaaaaaaaaapng';
+    const two = edit(
+      start(),
+      { tool: 'clip.add', args: { track_id: 't1', media_id: png, duration_seconds: 2 } },
+      { tool: 'clip.add', args: { track_id: 't1', media_id: png, duration_seconds: 2 } },
+    );
+    const { doc } = edit(two.doc, {
+      tool: 'transition.add',
+      args: {
+        clip_id: two.results[0]?.clip_id,
+        kind: 'dissolve',
+        duration_seconds: 0.8,
+        mode: 'handles',
+      },
+    });
+    expect(layout(doc, 0)).toEqual([
+      [0, 50, 0],
+      [50, 100, 0],
+    ]);
+    expect(doc.tracks[0]?.transitions).toMatchObject([{ kind: 'dissolve' }]);
+  });
+
+  it('says how to start a still earlier, since it has no earlier source', () => {
+    const { doc, results } = edit(start(), {
+      tool: 'clip.add',
+      args: {
+        track_id: 't1',
+        media_id: 'm_aaaaaaaaaaaaaaaaaaaaaaapng',
+        at_seconds: 1,
+        duration_seconds: 2,
+      },
+    });
+    let refused: (Error & { hint?: string }) | undefined;
+    try {
+      edit(doc, {
+        tool: 'clip.trim',
+        args: { clip_id: results[0]?.clip_id, edge: 'start', to_seconds: 0.4 },
+      });
+    } catch (error) {
+      refused = error as Error & { hint?: string };
+    }
+    expect(refused?.message).toMatch(/is a still/);
+    expect(refused?.hint).toMatch(/clip\.move it to the new start, then clip\.trim its end/);
+  });
+
   it('creates the other track for a linked clip when none exists', () => {
     const { doc } = edit(newTimeline('t', seq, { video: 1, audio: 0 }), {
       tool: 'clip.add',

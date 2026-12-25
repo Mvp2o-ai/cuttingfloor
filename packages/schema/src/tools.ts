@@ -504,7 +504,7 @@ export const EditArgs = {
       .enum(['overlap', 'handles'])
       .default('overlap')
       .describe(
-        'overlap: the clips overlap by the duration and later clips move earlier; handles: use source past the cut, nothing moves',
+        'overlap: the clips overlap by the duration and later clips move earlier; handles: use source past the cut (a still always has it), nothing moves',
       ),
     other_tracks: z
       .enum(['stay', 'extract'])

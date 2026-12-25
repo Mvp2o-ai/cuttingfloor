@@ -496,6 +496,15 @@ function checkSourceRange(doc: TimelineDoc, clip: StoredClip): void {
       },
     );
   }
+  if (clip.in < 0 && isStill(doc, clip)) {
+    throw new CfError(
+      'bad_request',
+      `Clip ${clip.id} is a still: its start can't be trimmed earlier than where it was added`,
+      {
+        hint: 'To start it earlier, clip.move it to the new start, then clip.trim its end to where it should end',
+      },
+    );
+  }
   if (clip.in < 0) {
     throw new CfError(
       'bad_request',
@@ -1963,7 +1972,8 @@ function hasSource(
   frames: number,
   tpf: number,
 ): boolean {
-  if (frames <= 0) return true;
+  // Any frame of a still is the picture, so it has source on both sides however far.
+  if (frames <= 0 || isStill(doc, c)) return true;
   try {
     checkSourceRange(doc, retimed(c, extended(c, edge, frames * tpf)));
     return true;

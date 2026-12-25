@@ -2121,7 +2121,69 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       ]);
       ids.tone = (await importMedia({ path: join(m, 'tone4.mov') })).media_id;
       ids.quiet = (await importMedia({ path: join(m, 'quiet.mov') })).media_id;
+      for (const [name, colour] of [
+        ['greenStill', '0x00ff00'],
+        ['blueStill', '0x0000ff'],
+      ] as const) {
+        await ff([
+          '-f',
+          'lavfi',
+          '-i',
+          // Half size, fitted to the frame: a full-size solid PNG is byte for byte the still a
+          // later test takes of the green video, and media are content-addressed.
+          `color=c=${colour}:size=640x360`,
+          '-frames:v',
+          '1',
+          join(m, `${name}.png`),
+        ]);
+        ids[name] = (await importMedia({ path: join(m, `${name}.png`) })).media_id;
+      }
     }, 300_000);
+
+    it('dissolves between two stills on handles, nothing moved: any frame of a still is the picture', async () => {
+      const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {
+        name: 'stills',
+        sequence: { width: 1280, height: 720, fps: { num: 25, den: 1 } },
+        tracks: { video: 1, audio: 0 },
+      });
+      const t = (
+        await ok<{ timeline_id: string; duration_seconds: number }>(client, 'edit.batch', {
+          timeline_id,
+          preview: 'none',
+          ops: [
+            {
+              tool: 'clip.add',
+              args: { track_id: 't1', media_id: ids.greenStill, duration_seconds: 2 },
+            },
+            {
+              tool: 'clip.add',
+              args: { track_id: 't1', media_id: ids.blueStill, duration_seconds: 2 },
+            },
+            {
+              tool: 'transition.add',
+              args: {
+                clip_id: { $ref: 'ops[0].clip_id' },
+                kind: 'dissolve',
+                duration_seconds: 0.8,
+                mode: 'handles',
+              },
+            },
+          ],
+        })
+      ).timeline_id;
+      const got = await ok<{ duration_seconds: number }>(client, 'timeline.get', {
+        timeline_id: t,
+      });
+      expect(got.duration_seconds).toBe(4);
+      expect((await colours(t, 39, [[640, 360]])).map(colour)).toEqual(['green']);
+      expect((await colours(t, 60, [[640, 360]])).map(colour)).toEqual(['blue']);
+      const [[r, g, b] = [0, 0, 0]] = await colours(t, 50, [[640, 360]]);
+      expect(r).toBeLessThan(40);
+      expect(g).toBeGreaterThan(80);
+      expect(g).toBeLessThan(180);
+      expect(b).toBeGreaterThan(80);
+      expect(b).toBeLessThan(180);
+    }, 120_000);
 
     it('dissolves, and leaves both sides untouched outside the transition', async () => {
       const t = await cut('dissolve');
