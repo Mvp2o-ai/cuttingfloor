@@ -1097,6 +1097,36 @@ describe('text fonts', () => {
     });
     expect(kept.isError).toBe(false);
   });
+
+  it.skipIf(!fonts.length)(
+    'refuses emoji text would draw as boxes and points to a picture',
+    async () => {
+      const client = await connect(env.runtime);
+      const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {
+        name: 'emoji',
+        sequence: SEQ_720P25,
+      });
+      const refused = await call(client, 'title.add', {
+        timeline_id,
+        track_id: 't1',
+        text: 'Merry Christmas 🎄',
+        preview: 'none',
+      });
+      expect(refused.structured).toMatchObject({ code: 'bad_request' });
+      expect(String(refused.structured.message)).toMatch(
+        /🎄 that way, so they would show as empty boxes/,
+      );
+      expect(String(refused.structured.hint)).toMatch(/create\.still/);
+      // Accents, a heart with an outline glyph and joiners pass.
+      const kept = await call(client, 'title.add', {
+        timeline_id,
+        track_id: 't1',
+        text: 'Café ❤ ‍',
+        preview: 'none',
+      });
+      expect(kept.isError).toBe(false);
+    },
+  );
 });
 
 describe('what results and errors say back', () => {
