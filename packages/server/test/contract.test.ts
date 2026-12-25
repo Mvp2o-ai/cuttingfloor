@@ -1,5 +1,5 @@
 import { McpServer } from '@modelcontextprotocol/server';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import * as z from 'zod/v4';
 import { requireContract } from '../src/contract.ts';
 import { call, connect, connectTo, ok, SEQ_720P25, testRuntime } from './helpers.ts';
@@ -49,6 +49,27 @@ describe('contract key', () => {
     });
     const again = (await (await connect(same.runtime)).listTools()) as { tools: Listed[] };
     expect(again.tools.map((t) => t.inputSchema.properties?.contract?.const)).toEqual(keys);
+  });
+
+  it('converts a schema to JSON once per process, however many servers list it', async () => {
+    const input = z.object({ clip_id: z.string(), by: z.number() });
+    const convert = vi.spyOn(input['~standard'].jsonSchema, 'input');
+    const lists = [];
+    for (let i = 0; i < 3; i++)
+      lists.push(((await (await nudgeServer(input)).listTools()) as { tools: Listed[] }).tools);
+    expect(lists[0]?.[0]?.inputSchema.properties).toHaveProperty('by');
+    expect(lists[1]).toEqual(lists[0]);
+    expect(lists[2]).toEqual(lists[0]);
+    // Each conversion the first listing needed (the key's structure, the listed schema); none after.
+    const first = convert.mock.calls.length;
+    expect(first).toBeGreaterThan(0);
+    await (await nudgeServer(input)).listTools();
+    expect(convert.mock.calls.length).toBe(first);
+    // A different input (another release) is converted for itself.
+    const other = z.object({ clip_id: z.string(), by: z.number(), snap: z.boolean() });
+    expect(await keyOf(await nudgeServer(other), 'clip.nudge')).not.toBe(
+      await keyOf(await nudgeServer(input), 'clip.nudge'),
+    );
   });
 
   it('stays when only the words change, and changes when the input does', async () => {
