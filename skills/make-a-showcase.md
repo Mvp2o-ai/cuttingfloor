@@ -1,11 +1,11 @@
 ---
 name: make-a-showcase
 description: Make a showcase with cuttingfloor - a narrated spotlight on a thing rather than a person - a new product or device, a launch, a machine, a discovery, a building, an event - told from the moment it was revealed, through how it came to be and what it can do, carried by real footage of it (the reveal, the launch, the people behind it, its own films), with the people involved saying it in their own words, the numbers that make it remarkable shown over the footage, and the subject's own sound. Use for "a video on the new telescope's first images", "the new phone launch", "showcase this car", "what the new rocket can do", "the opening of the bridge", "a video about this machine", a product or technology spotlight, or a news moment about a thing.
-version: 1
+version: 2
 type: playbook
 source: system
 author: Ken Wiltshire
-related: footage-research:prerequisite, shot-logging:prerequisite, b-roll-coverage:prerequisite, nat-pops:prerequisite, how-to-qa-a-video-or-image-edit-before-delivery:prerequisite, explainer-graphics:related, make-motion-graphics:related, speed-ramping:related, scoring-to-picture:related, make-a-spotlight:alternative
+related: footage-research:prerequisite, shot-logging:prerequisite, b-roll-coverage:prerequisite, nat-pops:prerequisite, how-to-qa-a-video-or-image-edit-before-delivery:prerequisite, explainer-graphics:related, make-motion-graphics:related, speed-ramping:related, scoring-to-picture:related, make-a-spotlight:alternative, story-arc:related
 ---
 
 # Make a showcase
@@ -43,6 +43,7 @@ A thing is the story: what it is, what it took, what it can do, and why that mat
 | Situation | The assistant should |
 |---|---|
 | One person's life or career is the subject | make-a-spotlight |
+| The thing's story has ended (a retired machine, a building torn down, a mission over) | story-arc's close for an ended story: the end in its place, then what it left, over a last image from the end, held while the sound settles; what goes on sits inside that close |
 | The subject is an idea or a mechanism with little real footage | Tell it over the nearest real footage (the instrument, the lab, the people) and draw only what was never filmed (explainer-graphics, make-motion-graphics) |
 | The event's broadcast carries timers, captions or channel bugs | Push in past them, or play the line over other footage of the subject after the speaker is first seen |
 | Posted vertical (Shorts, Reels, TikTok) | Build wide, then reframe each shot to 9:16 (pan-and-scan), labels larger and higher |
