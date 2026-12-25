@@ -86,7 +86,7 @@ export const en: HomeText = {
     label: '07 / Pricing',
     head: 'Make for free. Pay only to remove the watermark.',
     lede: () =>
-      `Editing, exports, graphics and voiceovers cost nothing, and retries are free. Every export downloads free with a cuttingfloor watermark; removing the watermark costs ${CLEAN_PRICE}. Credits come in packs from ${FROM_PACK}: they never expire, and there is no subscription. Run it yourself and it is all free with no watermark.`,
+      `Editing, exports, graphics and voiceovers cost nothing, and retries are free. Every export plays free with a cuttingfloor watermark, and you can share it for discussion; removing the watermark, for the file to download, costs ${CLEAN_PRICE}. Credits come in packs from ${FROM_PACK}: they never expire, and there is no subscription. Run it yourself and it is all free with no watermark.`,
     prices: 'See the prices',
     runIt: 'Run it yourself',
   },

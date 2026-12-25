@@ -132,7 +132,7 @@ export const fr: HomeText = {
     label: '07 / Tarifs',
     head: 'Créez gratuitement. Payez seulement pour retirer le filigrane.',
     lede: (f: Facts) =>
-      `Le montage, les exports, les graphismes et les voix off ne coûtent rien, et recommencer est gratuit. Chaque export se télécharge gratuitement avec un filigrane cuttingfloor ; retirer le filigrane coûte des crédits, selon la durée de la vidéo (un Short de ${f.shortSeconds} secondes coûte ${credit(f.shortCredits)}). Les crédits s’achètent par packs, à partir de ${f.packPrice} les ${f.packCredits} crédits : ils n’expirent jamais, et il n’y a pas d’abonnement. Hébergez cuttingfloor vous-même et tout est gratuit, sans filigrane.`,
+      `Le montage, les exports, les graphismes et les voix off ne coûtent rien, et recommencer est gratuit. Chaque export se regarde gratuitement avec un filigrane cuttingfloor, et vous pouvez le partager en mode discussion ; retirer le filigrane pour télécharger le fichier coûte des crédits, selon la durée de la vidéo (un Short de ${f.shortSeconds} secondes coûte ${credit(f.shortCredits)}). Les crédits s’achètent par packs, à partir de ${f.packPrice} les ${f.packCredits} crédits : ils n’expirent jamais, et il n’y a pas d’abonnement. Hébergez cuttingfloor vous-même et tout est gratuit, sans filigrane.`,
     prices: 'Voir les tarifs',
     runIt: 'Auto-hébergement',
   },
@@ -206,7 +206,7 @@ export const fr: HomeText = {
       },
       {
         q: 'Que se passe-t-il quand je n’ai plus de crédits ?',
-        a: 'Rien ne s’arrête : le montage, les aperçus et les exports continuent de marcher, et chaque export se télécharge toujours gratuitement avec un filigrane cuttingfloor. Pour retirer le filigrane, il suffit d’acheter des crédits sur la page de votre compte. Les packs n’expirent jamais, rien ne se renouvelle, et rien d’autre ne vous est jamais facturé. Nous vous envoyons un e-mail quand il vous en reste peu, et la recharge automatique peut acheter un pack pour vous.',
+        a: 'Rien ne s’arrête : le montage, les aperçus et les exports continuent de marcher, et chaque export se regarde et se partage toujours en mode discussion, avec un filigrane cuttingfloor. Pour retirer le filigrane et télécharger le fichier, il suffit d’acheter des crédits sur la page de votre compte. Les packs n’expirent jamais, rien ne se renouvelle, et rien d’autre ne vous est jamais facturé. Nous vous envoyons un e-mail quand il vous en reste peu, et la recharge automatique peut acheter un pack pour vous.',
       },
       {
         q: 'Puis-je l’héberger moi-même gratuitement ?',

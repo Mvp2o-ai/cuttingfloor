@@ -10,7 +10,7 @@ const pricing = (f: PricingFacts) => {
   const cleanPrice = `des crédits, selon la durée de la vidéo (un Short de ${f.shortSeconds} secondes coûte ${f.shortCredits} crédit)`;
   const fromPack = `${f.smallest.price} les ${f.smallest.credits} crédits`;
   const marked =
-    'Chaque vidéo, GIF ou image que vous exportez se télécharge gratuitement, en pleine qualité, avec un filigrane cuttingfloor.';
+    'Chaque export, vidéo, GIF ou image, est gratuit avec un filigrane cuttingfloor : vous le regardez dans le lecteur à côté de votre conversation et sur sa propre page, où vous pouvez le partager en mode discussion. Il se télécharge une fois le filigrane retiré.';
   const neverMarked =
     'L’audio (WAV, MP3, voix off), les sous-titres et transcriptions, les fichiers de projet (SRT, VTT, FCPXML, OTIO, EDL) et les fichiers que vous avez envoyés vous-même ne portent jamais de filigrane.';
   const kept = `Sur la version hébergée, les médias et les exports sont conservés ${f.keptDays} jours et les timelines ${f.timelineHours} heures, après leur dernière utilisation.`;
@@ -56,9 +56,10 @@ const pricing = (f: PricingFacts) => {
         hosted: 'Gratuit, autant que vous voulez',
       },
       downloads: {
-        label: 'Téléchargements',
-        selfHosted: 'Sans filigrane',
-        hosted: 'Gratuits, avec un filigrane cuttingfloor',
+        label: 'Exports',
+        selfHosted: 'Sans filigrane, à télécharger',
+        hosted:
+          'Regardés et partagés gratuitement avec un filigrane cuttingfloor ; téléchargeables une fois le filigrane retiré',
       },
       removing: {
         label: 'Retirer le filigrane',
@@ -129,9 +130,9 @@ const pricing = (f: PricingFacts) => {
     marked,
     neverMarked,
     credit: {
-      removing: `Retirer le filigrane coûte ${cleanPrice}. Le minimum est de ${f.stepCredits} crédit, une image fixe coûte ${f.stepCredits}, et la 4K coûte autant que la HD. Vous payez une fois par export ; chaque téléchargement suivant est sans filigrane.`,
+      removing: `Retirer le filigrane coûte ${cleanPrice} et vous donne le fichier à télécharger. Le minimum est de ${f.stepCredits} crédit, une image fixe coûte ${f.stepCredits}, et la 4K coûte autant que la HD. Vous payez une fois par export ; chaque téléchargement suivant est sans filigrane.`,
       signUp: `Un nouveau compte reçoit ${f.free} crédits gratuits à l’inscription, sans carte bancaire. Ensuite, achetez des crédits par packs quand vous en avez besoin, à partir de ${fromPack}. Ils n’expirent jamais, et il n’y a pas d’abonnement.`,
-      outOf: `Sans crédits, tout continue de fonctionner : la création, les aperçus et les téléchargements avec filigrane. Pour retirer les filigranes, il vous faudra de nouveaux crédits. Nous vous écrivons quand il vous en reste moins de ${f.low}, et vous pouvez activer la recharge automatique : un pack est alors racheté dès que nécessaire.`,
+      outOf: `Sans crédits, tout continue de fonctionner : la création, les aperçus, ainsi que la lecture et le partage de vos exports avec le filigrane. Pour retirer les filigranes, il vous faudra de nouveaux crédits. Nous vous écrivons quand il vous en reste moins de ${f.low}, et vous pouvez activer la recharge automatique : un pack est alors racheté dès que nécessaire.`,
       selfHosted:
         'L’auto-hébergement n’a ni crédits ni filigrane : aucune limite, sur votre propre machine.',
     },
@@ -148,7 +149,7 @@ const pricing = (f: PricingFacts) => {
       },
       {
         q: 'Que se passe-t-il quand je n’ai plus de crédits ?',
-        a: `Rien ne s’arrête. La création, les aperçus et les téléchargements continuent de fonctionner, et vos exports se téléchargent toujours gratuitement avec un filigrane cuttingfloor. Pour retirer les filigranes, il vous faudra de nouveaux crédits ; rachetez-en sur la page de votre compte. Vous ne payez jamais rien d’autre que les packs que vous achetez. Nous vous écrivons quand il vous reste moins de ${f.low} crédits ; activez la recharge automatique : un pack de votre choix est alors racheté dès que nécessaire.`,
+        a: `Rien ne s’arrête. La création, les aperçus et les exports continuent de fonctionner, et vous pouvez toujours regarder vos exports et les partager en mode discussion avec le filigrane cuttingfloor. Pour retirer les filigranes et télécharger vos fichiers, il vous faudra de nouveaux crédits ; achetez-en sur la page de votre compte. Vous ne payez jamais rien d’autre que les packs que vous achetez. Nous vous écrivons quand il vous reste moins de ${f.low} crédits, et si vous activez la recharge automatique, un pack de votre choix est racheté dès que nécessaire.`,
       },
       {
         q: 'Combien coûtent les crédits ?',
@@ -160,7 +161,7 @@ const pricing = (f: PricingFacts) => {
       },
       {
         q: 'À quoi ressemble le filigrane cuttingfloor ?',
-        a: `${marked} Le filigrane, c’est notre nom et quelques formes qui apparaissent puis disparaissent à l’image, assez discrets pour que la vidéo reste agréable à regarder, que ce soit pour la vérifier ou la partager. ${neverMarked}`,
+        a: `${marked} Le filigrane, c’est un discret « Cutting Floor AI » fixé dans le coin supérieur, pour que la vidéo reste facile à regarder, à vérifier et à partager ; une vidéo se termine aussi par quelques secondes de notre écran de fin, avec un code qui ouvre sa page. ${neverMarked}`,
       },
       {
         q: 'Y a-t-il un abonnement à résilier ?',
@@ -168,39 +169,45 @@ const pricing = (f: PricingFacts) => {
       },
       {
         q: 'Puis-je essayer gratuitement ?',
-        a: `Oui. La création est gratuite sur chaque compte, sans carte bancaire : tous les outils, des exports jusqu’en ${f.freeShortSide}p et ${f.freeStorageGb} Go de stockage, et chaque export se télécharge gratuitement avec un filigrane cuttingfloor. Un nouveau compte reçoit ${f.free} crédits à l’inscription, pour retirer les filigranes. Ou regardez d’abord la démo en direct, sans inscription.`,
+        a: `Oui. La création est gratuite sur chaque compte, sans carte bancaire : tous les outils, des exports jusqu’en ${f.freeShortSide}p et ${f.freeStorageGb} Go de stockage, et chaque export, avec un filigrane cuttingfloor, à regarder et à partager en mode discussion. Un nouveau compte reçoit ${f.free} crédits à l’inscription, pour retirer les filigranes. Ou regardez d’abord la démo en direct, sans inscription.`,
       },
     ],
     page: {
       title:
         'Tarifs : créez gratuitement, payez seulement pour retirer le filigrane, sans abonnement',
-      description: `cuttingfloor, le serveur MCP de montage vidéo : création gratuite avec tous les outils, sans carte bancaire, et chaque export se télécharge gratuitement avec un filigrane cuttingfloor. Retirer le filigrane coûte ${cleanPrice} ; packs de crédits dès ${f.smallest.price} les ${f.smallest.credits}, sans expiration ni abonnement. Entreprise sur devis ; auto-hébergement gratuit, sans filigrane (open source, ${f.licence}).`,
+      description: `cuttingfloor, le serveur MCP de montage vidéo : création gratuite avec tous les outils, sans carte bancaire, et chaque export se regarde et se partage gratuitement en mode discussion, avec un filigrane cuttingfloor. Retirer le filigrane pour télécharger le fichier coûte ${cleanPrice} ; packs de crédits dès ${f.smallest.price} les ${f.smallest.credits}, sans expiration ni abonnement. Entreprise sur devis ; auto-hébergement gratuit, sans filigrane (open source, ${f.licence}).`,
       crumb: 'Tarifs',
       label: 'Tarifs',
       h1: 'Créez gratuitement. Payez seulement pour retirer le filigrane.',
-      lede: `Le montage, les exports, les graphismes et les voix off ne coûtent rien, même quand vous recommencez. Chaque export se télécharge gratuitement avec un filigrane cuttingfloor ; retirer le filigrane coûte ${cleanPrice}.`,
+      lede: `Le montage, les exports, les graphismes et les voix off ne coûtent rien, même quand vous recommencez. Chaque export se regarde gratuitement avec un filigrane cuttingfloor, et vous pouvez le partager en mode discussion ; retirer le filigrane pour télécharger le fichier coûte ${cleanPrice}.`,
       ledeEm: `${f.free} crédits à l’inscription, puis des packs à partir de ${fromPack}. Ils n’expirent jamais et il n’y a pas d’abonnement. Ou hébergez-le vous-même, gratuitement, sans filigrane.`,
       selfCta: 'Auto-hébergement gratuit',
+      share: {
+        label: '01 / Partager',
+        h2: 'Partagez votre vidéo avant de payer.',
+        lede: 'Envoyez gratuitement la copie avec filigrane, et les documents qui l’accompagnent, aux personnes dont l’avis compte. Elles la regardent sur sa page, et Kazi, une IA qui a regardé votre vidéo et lu vos fichiers, répond à leurs questions, même en votre absence.',
+        caption: 'Comment marche le partage en mode discussion · 1:03',
+      },
       packs: {
-        label: '01 / Crédits',
+        label: '02 / Crédits',
         h2: 'Achetez ce qu’il vous faut',
         lede: 'Les crédits servent à retirer le filigrane ; le prix dépend de la durée de chaque vidéo. En packs, achetés sur la page de votre compte. Plus le pack est gros, moins le crédit coûte cher. Activez la recharge automatique pour ne jamais en manquer.',
         cols: ['Pack', 'Crédits', 'Prix du crédit'],
         credits: (n: string) => `${n} crédits`,
       },
       plans: {
-        label: '02 / Formules',
+        label: '03 / Formules',
         h2: 'Choisissez votre formule',
         cols: ['Formule', 'Prix', 'Pour qui', 'Démarrer'],
       },
       every: {
-        label: '03 / Pour tous',
+        label: '04 / Pour tous',
         h2: 'Ce qui est inclus',
         foot: 'Tout, outil par outil :',
         features: 'Fonctions',
       },
       compare: {
-        label: '04 / Limites',
+        label: '05 / Limites',
         h2: 'Ce qui diffère selon la formule',
         lede: 'Le filigrane, les crédits, la résolution et le stockage. Votre premier pack lève la limite de stockage de l’offre gratuite. Prix en dollars US.',
         caption:
@@ -210,15 +217,15 @@ const pricing = (f: PricingFacts) => {
         terms: 'Conditions',
         refunds: 'Remboursements',
       },
-      credits: { label: '05 / Crédits', h2: 'Qu’est-ce qu’un crédit ?' },
+      credits: { label: '06 / Crédits', h2: 'Qu’est-ce qu’un crédit ?' },
       keys: {
-        label: '06 / Clés',
+        label: '07 / Clés',
         h2: 'Ce qui demande votre propre clé',
         lede: 'Uniquement ces fonctions. Tout le reste tourne sur le serveur sans clé, sur la version hébergée comme en auto-hébergement.',
         cols: ['Fonction', 'Outils', 'Version hébergée', 'Auto-hébergé'],
       },
       self: {
-        label: '07 / Auto-hébergé',
+        label: '08 / Auto-hébergé',
         h2: 'Auto-hébergé · Gratuit',
         body: `cuttingfloor est open source sous licence ${f.licence}. Il tourne dans une seule image Docker (${f.image}), la même que celle de la version hébergée. Vous le lancez sur votre propre machine, sans filigrane, sans limite et sans crédits, et vous apportez vos propres clés pour la synchronisation labiale et l’analyse visuelle (voir le tableau ci-dessus).`,
         connects: 'Votre assistant se connecte ensuite à',
@@ -227,7 +234,7 @@ const pricing = (f: PricingFacts) => {
         source: 'Code source :',
       },
       faq: {
-        label: '08 / Questions',
+        label: '09 / Questions',
         h2: 'Questions fréquentes',
         more: 'Autre chose ?',
         asPage: 'Cette page en',

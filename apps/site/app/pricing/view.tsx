@@ -5,6 +5,7 @@ import { LANGS, pageLanguages, type SiteLang, sitePath } from '../../content/lan
 import { LiveCard } from '../live-card.tsx';
 import { money, numberLocale, PACK_ROWS } from '../pricing.ts';
 import { DOCS_URL, SITE_URL } from '../seo.ts';
+import { ShareShowcase } from '../share-showcase.tsx';
 import { Breadcrumbs, Footer, JsonLd, Nav, SIGN_UP } from '../shell.tsx';
 import { langPath, siteText } from '../site-text.ts';
 
@@ -116,6 +117,17 @@ export function PricingView({ lang }: { lang: SiteLang }) {
               {t.selfCta}
             </a>
           </div>
+        </section>
+
+        <section className="cell" id="share">
+          <div className="head">
+            <span className="label">{t.share.label}</span>
+            <div>
+              <h2 className="display">{t.share.h2}</h2>
+              <p className="compare-lede">{t.share.lede}</p>
+            </div>
+          </div>
+          <ShareShowcase lang={lang} caption={t.share.caption} />
         </section>
 
         <section className="cell" id="packs">

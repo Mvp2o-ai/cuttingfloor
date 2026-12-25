@@ -129,7 +129,7 @@ export const pt: HomeText = {
     label: '07 / Preços',
     head: 'Crie de graça. Pague só para tirar a marca d’água.',
     lede: (f: Facts) =>
-      `Edição, exportações, artes e narrações não custam nada, e refazer é grátis. Toda exportação pode ser baixada de graça com a marca d’água do cuttingfloor; tirar a marca d’água custa créditos, conforme a duração do vídeo (um Short de ${f.shortSeconds} segundos custa ${f.shortCredits.replace('.', ',')} crédito). Os créditos vêm em pacotes a partir de ${f.packPrice} por ${f.packCredits} créditos: nunca expiram, e não tem assinatura. Se você rodar por conta própria, é tudo grátis e sem marca d’água.`,
+      `Edição, exportações, artes e narrações não custam nada, e refazer é grátis. Toda exportação sai de graça com a marca d’água do cuttingfloor, e você pode compartilhar para discussão; remover a marca d’água, para baixar o arquivo, custa créditos, conforme a duração do vídeo (um Short de ${f.shortSeconds} segundos custa ${f.shortCredits.replace('.', ',')} crédito). Os créditos vêm em pacotes a partir de ${f.packPrice} por ${f.packCredits} créditos: nunca expiram, e não tem assinatura. Se você rodar por conta própria, é tudo grátis e sem marca d’água.`,
     prices: 'Ver os preços',
     runIt: 'Rode você mesmo',
   },
@@ -203,7 +203,7 @@ export const pt: HomeText = {
       },
       {
         q: 'O que acontece quando meus créditos acabam?',
-        a: 'Nada trava: edição, prévias e exportações continuam funcionando, e toda exportação continua baixando de graça com a marca d’água do cuttingfloor. Só a remoção da marca d’água fica pendente até você comprar mais créditos na página da sua conta. Os pacotes nunca expiram, nada se renova e você nunca é cobrado por mais nada. A gente avisa por e-mail quando os créditos estão acabando, e a recarga automática pode comprar um pacote para você.',
+        a: 'Nada trava: edição, prévias e exportações continuam funcionando, e você continua assistindo a toda exportação no player e compartilhando para discussão, com a marca d’água do cuttingfloor. Só remover a marca d’água, para baixar o arquivo, fica para quando você comprar mais créditos na página da sua conta. Os pacotes nunca expiram, nada se renova e você nunca é cobrado por mais nada. A gente avisa por e-mail quando os créditos estão acabando, e a recarga automática pode comprar um pacote para você.',
       },
       {
         q: 'Posso rodar eu mesmo de graça?',

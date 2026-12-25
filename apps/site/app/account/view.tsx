@@ -239,7 +239,7 @@ function lede(a: Account | undefined, refused: string | undefined, email: string
   if (a.credits.renews)
     return `${n(a.credits.per_month ?? 0)} credits every month, renewing ${day(a.credits.renews)}. Nothing to pay.`;
   if ((a.credits.left ?? 0) <= 0)
-    return 'Making still works, and every export downloads free with a cuttingfloor watermark. Removing watermarks waits until you add credits. Credits you buy never expire.';
+    return 'Making still works, and every export still plays and is shared for discussion with a cuttingfloor watermark. Removing watermarks, for the file to download, waits until you add credits. Credits you buy never expire.';
   if (a.plan === 'free' && !a.credits.bought)
     return 'Making is free, no card needed. Three steps to your first edit, about a minute.';
   return 'Making is always free. Credits remove the cuttingfloor watermark from finished files, and never expire.';
@@ -343,7 +343,7 @@ function Balance({ account: a }: { account: Account }) {
           ],
           [
             'Free',
-            'Making: editing, exports, graphics and voiceovers, and downloads with the watermark.',
+            'Making: editing, exports, graphics and voiceovers, and watching and sharing them with the watermark.',
           ],
           ...(a.plan === 'free' && a.limits.export_short_side !== paid.shortSide
             ? ([

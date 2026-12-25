@@ -40,7 +40,7 @@ export function GET() {
     credit: CREDIT,
     every_plan: EVERY_PLAN,
     model:
-      'making is free; exports download free with a cuttingfloor watermark; removing the watermark is paid in credits, once per export; credit packs, no subscription',
+      'making is free; exports play and are shared for discussion free with a cuttingfloor watermark, with no download; removing the watermark, for the download, is paid in credits, once per export; credit packs, no subscription',
     making:
       'free: imports, edits, analysis, exports, motion graphics and voiceovers spend no credits',
     marked: {
@@ -65,7 +65,7 @@ export function GET() {
     automatic_top_up: `optional: a chosen pack is bought on the saved card when fewer than ${LOW_CREDITS} credits are left`,
     low_credit_email_below: LOW_CREDITS,
     overage:
-      'none: at zero, making, previews and watermarked downloads keep working; removing watermarks waits for credits',
+      'none: at zero, making, previews, and watching and sharing watermarked exports keep working; removing watermarks waits for credits',
     self_hosted: {
       price: 0,
       licence: LICENCE,

@@ -76,7 +76,7 @@ export const COMPARE: { row: string; hosted: string; self: string }[] = [
   },
   {
     row: 'The cuttingfloor watermark',
-    hosted: `Exported videos, GIFs and images download free with a cuttingfloor watermark. Removing the watermark costs ${CLEAN_PRICE}, once per export. Audio, captions and project files are never watermarked.`,
+    hosted: `Exported videos, GIFs and images are watched and shared for discussion free with a cuttingfloor watermark. Removing the watermark, for the file to download, costs ${CLEAN_PRICE}, once per export. Audio, captions and project files are never watermarked.`,
     self: 'None: no watermark, no limits, no credits.',
   },
   {

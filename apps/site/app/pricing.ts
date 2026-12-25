@@ -16,8 +16,9 @@ import { TOOL_COUNT } from '../content/tools.ts';
 
 // The pricing, worded from the one plans file the server enforces (packages/plans). Making is free:
 // imports, edits, analysis, exports and generated graphics and voiceovers. Every exported video,
-// GIF or image downloads free with a cuttingfloor watermark; removing it costs credits priced by
-// finished length (cleanCopyCredits, the only place the rate lives), paid once per export. There are no
+// GIF or image is free with a cuttingfloor watermark, to watch and share for discussion, and has no
+// download until the watermark is removed; removing it costs credits priced by finished length
+// (cleanCopyCredits, the only place the rate lives), paid once per export. There are no
 // subscriptions: an account gets a few free credits when it signs up and buys packs when it
 // wants more (pay as you go); bought credits never expire. Every account has every tool.
 // The words come from content/site-words, in the page's language (pricingText); the English
@@ -376,7 +377,7 @@ export const PLANS: Plan[] = SOLD.map((id) => {
       price: '$0',
       per: 'no card',
       amount: 0,
-      included: `Making and watermarked downloads free; ${FREE_CREDITS} credits for removing watermarks`,
+      included: `Making, watching and sharing free, with the watermark; ${FREE_CREDITS} credits for removing watermarks`,
       href: '/start',
     };
   if (p.sold === 'contact')
@@ -410,7 +411,7 @@ export const EVERY_PLAN_LEAD = EN_TEXT.EVERY_PLAN_LEAD;
 
 /** Making, in one line: what costs nothing. */
 export const MAKING_FREE = EN_TEXT.MAKING_FREE;
-/** Downloads, in one line: what has the watermark. */
+/** Exports, in one line: what has the watermark, and what it still lets you do. */
 export const MARKED = EN_TEXT.MARKED;
 /** What is never marked. */
 export const NEVER_MARKED = EN_TEXT.NEVER_MARKED;

@@ -30,7 +30,7 @@ export function markdown(): string {
   const body = [
     '# cuttingfloor pricing',
     '',
-    `> Hosted: making is free, with every tool and no card, and every exported video, GIF or image downloads free with a cuttingfloor watermark. Removing the watermark costs ${CLEAN_PRICE}, once per export, from credit packs that never expire; no subscription. Free to self-host, with no watermark: open source under ${LICENCE}, the same Docker image the hosted service runs, on your own machine. Prices in US dollars.`,
+    `> Hosted: making is free, with every tool and no card, and every exported video, GIF or image plays and is shared for discussion free with a cuttingfloor watermark. Removing the watermark, for the file to download, costs ${CLEAN_PRICE}, once per export, from credit packs that never expire; no subscription. Free to self-host, with no watermark: open source under ${LICENCE}, the same Docker image the hosted service runs, on your own machine. Prices in US dollars.`,
     '',
     `Page: ${SITE_URL}/pricing · JSON: ${SITE_URL}/pricing.json`,
     '',

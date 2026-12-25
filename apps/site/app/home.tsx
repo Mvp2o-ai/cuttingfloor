@@ -20,7 +20,9 @@ import { Prompts } from './prompts.tsx';
 import { structuredData } from './seo.ts';
 import { Session } from './session/session.tsx';
 import type { SessionData } from './session/types.ts';
+import { ShareShowcase } from './share-showcase.tsx';
 import { Check, Footer, JsonLd, Nav, SIGN_UP } from './shell.tsx';
+import { siteText } from './site-text.ts';
 import { StoreBadges } from './stores.tsx';
 
 // The home page in any site language: English at /, the others at /<lang> (app/[lang]/page.tsx).
@@ -168,6 +170,7 @@ export function HomeView({ lang }: { lang: SiteLang }) {
   const at = (path: string) => sitePath(path, lang);
   const languages = pageLanguages('/');
   const f = facts(lang);
+  const share = siteText(lang).pricing.page.share;
   const faqs = t.questions.faqs(f);
   const translated = lang !== 'en';
   return (
@@ -379,6 +382,11 @@ export function HomeView({ lang }: { lang: SiteLang }) {
               <p className="compare-lede">{t.pricing.lede(f)}</p>
             </div>
           </div>
+          <div className="dm-notes">
+            <h3>{share.h2}</h3>
+            <p>{share.lede}</p>
+          </div>
+          <ShareShowcase lang={lang} caption={share.caption} />
           <p className="wt-links">
             <a href={at('/pricing')}>{t.pricing.prices}</a> ·{' '}
             <a href={at('/self-host')}>{t.pricing.runIt}</a>

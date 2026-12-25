@@ -61,7 +61,7 @@ export const VERSUS: Versus[] = [
       },
       {
         q: 'Is cuttingfloor free like CapCut?',
-        a: 'Making is free on cuttingfloor, and so is self-hosting. Hosted exports download free with a cuttingfloor watermark; removing the watermark costs credits, priced by length. CapCut is free for most edits and charges for some effects, cloud storage and its pro tier.',
+        a: 'Making is free on cuttingfloor, and so is self-hosting. Hosted exports play and are shared free with a cuttingfloor watermark; removing the watermark, for the download, costs credits, priced by length. CapCut is free for most edits and charges for some effects, cloud storage and its pro tier.',
       },
     ],
     updated: '2026-11-17',
@@ -150,7 +150,7 @@ export const VERSUS: Versus[] = [
       },
       {
         q: 'How is each priced?',
-        a: 'Compare current pricing on each site rather than here, since plans change. On cuttingfloor making is free and exports download free with a cuttingfloor watermark; removing the watermark costs credits, priced by length, and self-hosting is free, with no watermark.',
+        a: 'Compare current pricing on each site rather than here, since plans change. On cuttingfloor making is free and exports play and are shared free with a cuttingfloor watermark; removing the watermark, for the download, costs credits, priced by length, and self-hosting is free, with no watermark.',
       },
     ],
     updated: '2026-11-17',
