@@ -1,3 +1,4 @@
+import { LANGS, type SiteLang } from '../../content/langs.ts';
 import { Player } from './player.tsx';
 import { clips, edits, effect, idleStatus, schedule, timecode, timelineLabel } from './schedule.ts';
 import type { SessionData, Track } from './types.ts';
@@ -8,18 +9,33 @@ import type { SessionData, Track } from './types.ts';
 
 const TRACKS: Track[] = ['V2', 'V1', 'A1'];
 
+// The conversation's words in each site language. Calls, their returns and the preview pane are
+// the tools' own output, so they stay English.
+const TEXT: Record<SiteLang, { pane: string; you: string; agent: string }> = {
+  en: { pane: 'The conversation', you: 'You', agent: 'Agent' },
+  es: { pane: 'La conversación', you: 'Tú', agent: 'Agente' },
+  ar: { pane: 'المحادثة', you: 'أنت', agent: 'المساعد' },
+  fr: { pane: 'La conversation', you: 'Vous', agent: 'Assistant' },
+  pt: { pane: 'A conversa', you: 'Você', agent: 'Agente' },
+  th: { pane: 'บทสนทนา', you: 'คุณ', agent: 'เอเจนต์' },
+};
+
 export function Session({
   id,
   data,
   note,
   families = false,
+  lang = 'en',
 }: {
   id: string;
   data: SessionData;
   note: string;
   /** Colour each call by its tool family (media, clip, audio…) instead of all in gold. */
   families?: boolean;
+  lang?: SiteLang;
 }) {
+  const t = TEXT[lang];
+  const en = lang === 'en' ? {} : ({ lang: 'en', dir: 'ltr' } as const);
   const s = schedule(data);
   const { length, fps, aspect, captions } = data.preview;
   const all = clips(s.steps);
@@ -56,8 +72,8 @@ export function Session({
     <figure className={`session${families ? ' families' : ''}`} data-session={id}>
       <div className="sx">
         <div className={`sx-frame${aspect === '16:9' ? ' wide' : ''}`}>
-          <section className="sx-pane" aria-label="The conversation">
-            <div className="sx-bar" aria-hidden="true">
+          <section className="sx-pane" aria-label={t.pane}>
+            <div className="sx-bar" aria-hidden="true" {...en}>
               <span className="sx-dot" />
               <b>connected</b>
               <span className="sx-mcp">· cuttingfloor mcp</span>
@@ -69,7 +85,7 @@ export function Session({
                 {s.steps.map((step, i) =>
                   step.kind === 'call' ? (
                     // biome-ignore lint/suspicious/noArrayIndexKey: the script is fixed; order is identity
-                    <li key={i} className="sx-msg sx-call">
+                    <li key={i} className="sx-msg sx-call" {...en}>
                       <div>
                         <code className="sx-fn" data-family={step.fn.split('.')[0]}>
                           {step.fn}
@@ -83,7 +99,7 @@ export function Session({
                   ) : (
                     // biome-ignore lint/suspicious/noArrayIndexKey: the script is fixed; order is identity
                     <li key={i} className={`sx-msg sx-${step.kind}`}>
-                      <div className="sx-who">{step.kind === 'user' ? 'You' : 'Agent'}</div>
+                      <div className="sx-who">{step.kind === 'user' ? t.you : t.agent}</div>
                       <p>{step.text}</p>
                     </li>
                   ),
@@ -92,7 +108,7 @@ export function Session({
             </div>
           </section>
 
-          <section className="sx-pane sx-right" aria-hidden="true">
+          <section className="sx-pane sx-right" aria-hidden="true" {...en}>
             <div className="sx-bar">
               <b>preview</b>
               <span>{aspect}</span>
@@ -124,7 +140,11 @@ export function Session({
                   </div>
                 )}
                 {captions?.[0] && (
-                  <div className="sx-cap" data-x="cap">
+                  <div
+                    className="sx-cap"
+                    data-x="cap"
+                    {...(lang === 'en' ? {} : { lang, dir: LANGS[lang].dir })}
+                  >
                     {captions[0].join(' ')}
                   </div>
                 )}

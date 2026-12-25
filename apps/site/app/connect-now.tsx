@@ -1,3 +1,4 @@
+import { type SiteLang, sitePath } from '../content/langs.ts';
 import { McpAddress } from './mcp-address.tsx';
 
 // Right under the headline on home and /connect: the apps people use most, the address to paste,
@@ -35,15 +36,81 @@ export const APPS = [
   },
 ] as const;
 
+/** A sentence's full stop; Thai ends one with a space, not a mark. */
+export const STOP: Record<SiteLang, string> = {
+  en: '.',
+  es: '.',
+  ar: '.',
+  fr: '.',
+  pt: '.',
+  th: '',
+};
+
+/** The box's words in each site language. */
+const TEXT: Record<
+  SiteLang,
+  { label: string; paste: string; steps: string; newTo: string; what: string }
+> = {
+  en: {
+    label: 'Connect your agent now',
+    paste: 'Paste this address into your app as a connector, then sign in.',
+    steps: 'Steps for every app',
+    newTo: 'New to MCP?',
+    what: 'Here’s what it is',
+  },
+  es: {
+    label: 'Conecta tu agente ya',
+    paste: 'Pega esta dirección en tu app como conector y luego inicia sesión.',
+    steps: 'Pasos para cada app',
+    newTo: '¿Nuevo en MCP?',
+    what: 'Aquí te explicamos qué es',
+  },
+  ar: {
+    label: 'اربط مساعدك الآن',
+    paste: 'الصق هذا العنوان في تطبيقك كموصّل، ثم سجّل الدخول.',
+    steps: 'الخطوات لكل تطبيق',
+    newTo: 'جديد على MCP؟',
+    what: 'إليك ما هو',
+  },
+  fr: {
+    label: 'Connectez votre assistant maintenant',
+    paste: 'Collez cette adresse dans votre app comme connecteur, puis connectez-vous.',
+    steps: 'Les étapes pour chaque app',
+    newTo: 'Vous découvrez MCP ?',
+    what: 'Voici ce que c’est',
+  },
+  pt: {
+    label: 'Conecte seu agente agora',
+    paste: 'Cole este endereço no seu app como conector e depois entre na conta.',
+    steps: 'Passo a passo para cada app',
+    newTo: 'Novo no MCP?',
+    what: 'Veja o que é',
+  },
+  th: {
+    label: 'เชื่อมต่อเอเจนต์ของคุณตอนนี้',
+    paste: 'วางที่อยู่นี้ในแอปของคุณเป็นคอนเนกเตอร์ แล้วล็อกอิน',
+    steps: 'ขั้นตอนสำหรับทุกแอป',
+    newTo: 'เพิ่งรู้จัก MCP ใช่ไหม',
+    what: 'ดูว่ามันคืออะไร',
+  },
+};
+
 /** The connect box under a page's headline. `steps` is where the per-app steps are. */
-export function ConnectNow({ steps = '/connect' }: { steps?: string }) {
+export function ConnectNow({
+  steps = '/connect',
+  lang = 'en',
+}: {
+  steps?: string;
+  lang?: SiteLang;
+}) {
+  const t = TEXT[lang];
   return (
     <div className="connect-now">
-      <span className="label">Connect your agent now</span>
+      <span className="label">{t.label}</span>
       <ul className="connect-now-apps">
         {APPS.map((a) => (
           <li key={a.slug} data-app={a.slug}>
-            <a href={`/connect#${a.slug}`} data-track={`Connect now: ${a.name}`}>
+            <a href={sitePath(`/connect#${a.slug}`, lang)} data-track={`Connect now: ${a.name}`}>
               {a.mark}
               <span translate="no" className={a.slug === 'kazi' ? 'kazi-word' : undefined}>
                 {a.name}
@@ -52,10 +119,11 @@ export function ConnectNow({ steps = '/connect' }: { steps?: string }) {
           </li>
         ))}
       </ul>
-      <McpAddress />
+      <McpAddress lang={lang} />
       <p>
-        Paste this address into your app as a connector, then sign in.{' '}
-        <a href={steps}>Steps for every app</a>. New to MCP? <a href="/mcp">Here’s what it is</a>.
+        {t.paste} <a href={steps.startsWith('/') ? sitePath(steps, lang) : steps}>{t.steps}</a>
+        {STOP[lang]} {t.newTo} <a href={sitePath('/mcp', lang)}>{t.what}</a>
+        {STOP[lang]}
       </p>
     </div>
   );
