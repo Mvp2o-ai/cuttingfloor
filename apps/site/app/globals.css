@@ -277,6 +277,13 @@ a {
     margin-inline-start: auto;
   }
 }
+/* On a phone the button may take two lines rather than push the page wide. */
+@media (max-width: 600px) {
+  .nav-cta {
+    white-space: normal;
+    text-align: center;
+  }
+}
 /* The language switch beside the button, on phones too (the links hide there). */
 .nav-lang {
   position: relative;
