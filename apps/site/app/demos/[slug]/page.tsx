@@ -206,7 +206,16 @@ export default async function DemoPage({ params }: Props) {
                 <p className="lede">{d.share.lede}</p>
               </div>
             </div>
-            <ShareFlow share={d.share} />
+            {d.share.video ? (
+              <div className="dm-side wide">
+                <figure className="dm-main">
+                  <Clip v={d.share.video} />
+                  <figcaption>{d.share.video.label}</figcaption>
+                </figure>
+              </div>
+            ) : (
+              <ShareFlow share={d.share} />
+            )}
           </section>
         )}
 
