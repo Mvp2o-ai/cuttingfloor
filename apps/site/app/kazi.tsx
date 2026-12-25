@@ -87,7 +87,7 @@ const TEXT = {
     how: 'Kazi هو مساعدنا الذكي، على هاتفك أو حاسوبك. يفتح بمقطع تجريبي ويعدّله على cuttingfloor أمامك.',
   },
   fr: {
-    link: 'Essayez-le en direct dans Kazi, gratuitement',
+    link: 'Essayez en direct dans Kazi, gratuitement',
     how: 'Kazi est notre propre assistant IA, sur téléphone ou ordinateur. Il s’ouvre sur un clip d’exemple et le monte avec cuttingfloor sous vos yeux.',
   },
   pt: {
@@ -99,7 +99,7 @@ const TEXT = {
     how: 'Kazi คือผู้ช่วย AI ของเราเอง ใช้ได้ทั้งบนมือถือและคอมพิวเตอร์ เปิดมาพร้อมคลิปตัวอย่างและตัดต่อด้วย cuttingfloor ให้คุณดูสด ๆ',
   },
   ur: {
-    link: 'Kazi میں لائیو آزمائیں، مفت',
+    link: 'Kazi میں مفت لائیو آزمائیں',
     how: 'Kazi ہمارا اپنا AI اسسٹنٹ ہے، فون یا کمپیوٹر پر۔ یہ ایک نمونہ کلپ کے ساتھ کھلتا ہے اور اسے آپ کے سامنے cuttingfloor پر ایڈٹ کرتا ہے۔',
   },
 };

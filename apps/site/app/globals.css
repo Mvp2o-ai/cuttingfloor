@@ -233,6 +233,11 @@ a {
   color: var(--key);
   font-weight: 600;
 }
+/* Arrows point the way the text runs. */
+[dir="rtl"] .live-strip b span[aria-hidden="true"] {
+  display: inline-block;
+  transform: scaleX(-1);
+}
 /* The language switch beside the button, on phones too (the links hide there). */
 .nav-lang {
   position: relative;

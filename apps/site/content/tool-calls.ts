@@ -39,14 +39,14 @@ export const TOOL_CALLS_TEXT = {
   },
   pt: {
     label: 'Chamadas MCP',
-    heading: 'O que seu assistente chama.',
+    heading: 'As ferramentas que o seu assistente usa.',
     note: 'As ferramentas do cuttingfloor que esta tarefa usa, em ordem. Seu assistente escolhe; você só pede.',
     all: 'Todas as ferramentas',
   },
   th: {
     label: 'การเรียกใช้ MCP',
     heading: 'สิ่งที่ผู้ช่วยของคุณเรียกใช้',
-    note: 'เครื่องมือของ cuttingfloor ที่งานนี้ใช้ ตามลำดับ ผู้ช่วยของคุณเลือกเอง คุณแค่บอกสิ่งที่ต้องการ',
+    note: 'เครื่องมือของ cuttingfloor ที่ใช้ในงานนี้ เรียงตามลำดับ ผู้ช่วยของคุณเลือกเอง คุณแค่บอกสิ่งที่ต้องการ',
     all: 'เครื่องมือทั้งหมด',
   },
   ur: {
