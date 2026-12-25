@@ -59,7 +59,7 @@ export function requireContract(
       {
         ...config,
         inputSchema: keyed
-          ? rewriteJson(config.inputSchema, (j) => withContract(j, keyOf(name)))
+          ? rewriteJson(config.inputSchema, `contract ${name}`, (j) => withContract(j, keyOf(name)))
           : config.inputSchema,
       } as never,
       (async (args: Record<PropertyKey, unknown>, ...rest: unknown[]) => {
@@ -187,20 +187,22 @@ const OPEN_INPUT = new Set(['score.load']);
 const inputs = new Map<string, unknown>();
 
 /** Schemas change only with the code, so a process hashes a given tool's input once. */
-const keys = new WeakMap<StandardJson, Map<string, string>>();
+const keys = new WeakMap<object, Map<string, string>>();
 const TARGET = { target: 'draft-2020-12' };
 
 function contractKey(name: string, t: Listed): string {
-  let byName = keys.get(t.input);
+  // By the zod schema under any rewrites: the server is built per request, its rewrites with it.
+  let byName = keys.get(baseOf(t.input));
   if (!byName) {
     byName = new Map();
-    keys.set(t.input, byName);
+    keys.set(baseOf(t.input), byName);
   }
-  const known = byName.get(name);
+  const id = `${origins.get(t.input)?.name ?? ''} ${name}`;
+  const known = byName.get(id);
   if (known) return known;
   const input = structure(t.input['~standard'].jsonSchema.input(TARGET));
   const key = createHash('sha256').update(canonical({ name, input })).digest('hex').slice(0, 12);
-  byName.set(name, key);
+  byName.set(id, key);
   return key;
 }
 
@@ -266,15 +268,59 @@ export function isStandard(schema: unknown): schema is StandardJson {
   return Boolean((schema as Partial<StandardJson> | undefined)?.['~standard']?.jsonSchema);
 }
 
-export function rewriteJson<S extends StandardJson>(schema: S, fix: (json: unknown) => unknown): S {
+/**
+ * Each schema's rewritten JSON, by rewrite, direction and conversion options. The server is built
+ * per request and the SDK converts every schema on each tools/list (~30 ms for the whole list);
+ * the zod schemas are the same objects for the life of the process, so each is converted once.
+ * Frozen, since every request shares it.
+ */
+const converted = new WeakMap<object, Map<string, unknown>>();
+
+/** A rewritten schema's original, and the rewrites applied to it in order. */
+const origins = new WeakMap<object, { base: object; name: string }>();
+
+/** The schema a rewritten one was made from (itself when it is no rewrite). */
+function baseOf(schema: object): object {
+  return origins.get(schema)?.base ?? schema;
+}
+
+/**
+ * The schema with `fix` applied to its JSON Schema. `name` says which rewrite `fix` is (the same
+ * name, the same result), so the same schema rewritten the same way is converted once per process.
+ */
+export function rewriteJson<S extends StandardJson>(
+  schema: S,
+  name: string,
+  fix: (json: unknown) => unknown,
+): S {
   const std = schema['~standard'];
+  const origin = origins.get(schema);
+  const base = origin?.base ?? schema;
+  const chain = origin ? `${origin.name} > ${name}` : name;
+  const done = converted.get(base) ?? new Map<string, unknown>();
+  converted.set(base, done);
+  const memo = (io: 'input' | 'output', options: unknown) => {
+    const key = `${chain} ${io} ${JSON.stringify(options) ?? ''}`;
+    if (!done.has(key)) done.set(key, deepFreeze(fix(std.jsonSchema[io](options))));
+    return done.get(key) as Record<string, unknown>;
+  };
   const jsonSchema = {
     ...std.jsonSchema,
-    input: (options: unknown) => fix(std.jsonSchema.input(options)),
-    output: (options: unknown) => fix(std.jsonSchema.output(options)),
+    input: (options: unknown) => memo('input', options),
+    output: (options: unknown) => memo('output', options),
   };
-  return new Proxy(schema, {
+  const rewritten = new Proxy(schema, {
     get: (target, key, receiver) =>
       key === '~standard' ? { ...std, jsonSchema } : Reflect.get(target, key, receiver),
   });
+  origins.set(rewritten, { base, name: chain });
+  return rewritten;
+}
+
+function deepFreeze<T>(value: T): T {
+  if (value && typeof value === 'object' && !Object.isFrozen(value)) {
+    Object.freeze(value);
+    for (const v of Object.values(value)) deepFreeze(v);
+  }
+  return value;
 }

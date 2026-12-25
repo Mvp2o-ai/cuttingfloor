@@ -9,6 +9,7 @@ import {
 } from 'node:http';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { createGzip, constants as zlibConstants } from 'node:zlib';
 import {
   type CredentialStore,
   RequestCredentialStore,
@@ -1153,7 +1154,7 @@ export function createHttpServer(options: HttpOptions): Server {
         process.stderr.write(
           `mcp: refused ${response.status} from ${req.headers['user-agent'] ?? 'unknown'} (${caller.via})\n`,
         );
-      await sendResponse(res, response);
+      await sendResponse(res, response, req.headers['accept-encoding']);
     } catch (error) {
       process.stderr.write(`http: ${(error as Error).stack ?? error}\n`);
       if (!res.headersSent) res.writeHead(500, { 'content-type': 'text/plain' });
@@ -1547,21 +1548,63 @@ function webUrl(req: IncomingMessage): string {
   return new URL(req.url ?? '/', `http://${req.headers.host ?? 'localhost'}`).toString();
 }
 
-/** Writes a web Response to a Node response, streaming its body. */
-async function sendResponse(res: ServerResponse, response: Response): Promise<void> {
-  res.writeHead(response.status, Object.fromEntries(response.headers.entries()));
+/** Whether an Accept-Encoding header takes gzip (named, and not refused with q=0). */
+function acceptsGzip(header: string | string[] | undefined): boolean {
+  return [header ?? '']
+    .flat()
+    .join(',')
+    .split(',')
+    .some((part) => {
+      const [coding = '', ...params] = part.split(';').map((s) => s.trim().toLowerCase());
+      const q = params.find((p) => p.startsWith('q='));
+      return (coding === 'gzip' || coding === '*') && !(q && Number(q.slice(2)) === 0);
+    });
+}
+
+/**
+ * Writes a web Response to a Node response, streaming its body. An event stream is gzipped here
+ * when the client takes gzip: the SDK marks it `no-transform`, so the proxy in front never
+ * compresses it, and a 2025 client's tools/list is one such event of ~490 KB (~80 KB gzipped,
+ * several round trips fewer). Each event is flushed as written, so a stream still streams.
+ */
+export async function sendResponse(
+  res: ServerResponse,
+  response: Response,
+  acceptEncoding?: string | string[],
+): Promise<void> {
+  const headers = Object.fromEntries(response.headers.entries());
+  const gzip =
+    response.body !== null &&
+    !headers['content-encoding'] &&
+    (headers['content-type'] ?? '').startsWith('text/event-stream') &&
+    acceptsGzip(acceptEncoding);
+  if (gzip) {
+    delete headers['content-length'];
+    headers['content-encoding'] = 'gzip';
+    headers.vary = headers.vary ? `${headers.vary}, Accept-Encoding` : 'Accept-Encoding';
+  }
+  res.writeHead(response.status, headers);
   if (!response.body) {
     res.end();
     return;
   }
   const body = Readable.fromWeb(response.body as never);
+  const encoder = gzip ? createGzip({ flush: zlibConstants.Z_SYNC_FLUSH }) : undefined;
   // Stop streaming only if the client goes away before the response is done. (The
   // request's own 'close' fires once its body is read, which is too early.)
   res.on('close', () => {
-    if (!res.writableFinished) body.destroy();
+    if (!res.writableFinished) {
+      body.destroy();
+      encoder?.destroy();
+    }
   });
   body.on('error', () => res.destroy());
-  body.pipe(res);
+  if (!encoder) {
+    body.pipe(res);
+    return;
+  }
+  encoder.on('error', () => res.destroy());
+  body.pipe(encoder).pipe(res);
 }
 
 /** Streams a file with single-range support, so players can seek. */

@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { KEEPING, span } from '@cuttingfloor/schema';
 import { McpServer, type ServerContext } from '@modelcontextprotocol/server';
 import { registerCatalogs } from './catalog.ts';
@@ -82,10 +83,11 @@ const TOOL_VIEWS: Record<string, Record<string, unknown>> = {
  * resources and the server's instructions. Transports live in apps/.
  */
 export function createServer(deps: ServerDeps): McpServer {
-  const server = new McpServer(
-    { name: SERVER_NAME, version: SERVER_VERSION },
-    { instructions: instructions(deps.runtime.config, deps.payer) },
-  );
+  const info = { name: SERVER_NAME, version: SERVER_VERSION };
+  const text = instructions(deps.runtime.config, deps.payer);
+  const server = new McpServer(info, { instructions: text });
+  // First, so it sees each tool as the SDK lists it, after every rewrite below.
+  const listing = recordListing(server, text);
   logToolCalls(server, (entry) =>
     deps.runtime.logCall(deps.owner(), {
       ...entry,
@@ -118,7 +120,46 @@ export function createServer(deps: ServerDeps): McpServer {
         taskReply(deps, ctx, await tool.handler(args, { signal: ctx.mcpReq.signal }))) as never,
     );
   }
+  // The SDK holds this object as the server's identity, so initialize answers with the digest.
+  info.version = `${SERVER_VERSION}+${listing()}`;
   return server;
+}
+
+/** Each listed schema's JSON text, by the (memoised, frozen) JSON the SDK lists. */
+const schemaText = new WeakMap<object, string>();
+
+/**
+ * The digest of what this server lists to its caller: every tool as registered with the SDK
+ * (name, words, schemas, annotations, views) and the instructions. It is the version's build
+ * metadata, so a host that keeps a tool list across connections can key it on serverInfo.version:
+ * a release that changes the list changes it, even one that is not versioned (wording only), and
+ * callers listed differently (Kazi's people, everyone else) get different versions.
+ */
+export function recordListing(server: McpServer, instructions: string): () => string {
+  const listed: [string, Record<string, unknown>][] = [];
+  const register = server.registerTool.bind(server);
+  server.registerTool = ((name: string, config: Record<string, unknown>, handler: unknown) => {
+    listed.push([name, config]);
+    return register(name, config as never, handler as never);
+  }) as typeof server.registerTool;
+  const json = (schema: unknown, io: 'input' | 'output'): string => {
+    if (!isStandard(schema)) return JSON.stringify(schema) ?? '';
+    const converted = schema['~standard'].jsonSchema[io]({ target: 'draft-2020-12' });
+    let text = schemaText.get(converted);
+    if (text === undefined) {
+      text = JSON.stringify(converted);
+      if (Object.isFrozen(converted)) schemaText.set(converted, text);
+    }
+    return text;
+  };
+  return () => {
+    const hash = createHash('sha256').update(instructions);
+    for (const [name, { inputSchema, outputSchema, ...rest }] of listed)
+      hash.update(
+        `\0${name}\0${JSON.stringify(rest)}\0${json(inputSchema, 'input')}\0${json(outputSchema, 'output')}`,
+      );
+    return hash.digest('hex').slice(0, 12);
+  };
 }
 
 /**
@@ -141,10 +182,16 @@ function compactSchemas(server: McpServer): void {
       {
         ...config,
         ...(isStandard(config.inputSchema)
-          ? { inputSchema: rewriteJson(config.inputSchema, (j) => compactJson(j, false)) }
+          ? {
+              inputSchema: rewriteJson(config.inputSchema, 'compact', (j) => compactJson(j, false)),
+            }
           : {}),
         ...(isStandard(config.outputSchema)
-          ? { outputSchema: rewriteJson(config.outputSchema, (j) => compactJson(j, true)) }
+          ? {
+              outputSchema: rewriteJson(config.outputSchema, 'compact-open', (j) =>
+                compactJson(j, true),
+              ),
+            }
           : {}),
       } as never,
       handler as never,
