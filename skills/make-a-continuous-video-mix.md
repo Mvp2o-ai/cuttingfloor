@@ -1,7 +1,7 @@
 ---
 name: make-a-continuous-video-mix
 description: Make a continuous video mix with cuttingfloor - a playlist of songs on a theme (a genre, an era, a holiday, a mood) and their music videos turned into one long set with no stops, the songs beatmatched into each other like a DJ set and the videos dissolving into each other at the same moments, ordered so the tempo climbs and eases gently, each song playing its best part before the next takes over, with a small credit for each song and chapters, ready to put on a screen at a party. Use when someone asks for a party playlist video, a DJ-style or blended mix of music videos, a megamix, a "mixtape" of videos, or songs that "flow into each other" with no gaps.
-version: 2
+version: 3
 type: playbook
 source: system
 author: Ken Wiltshire
@@ -26,7 +26,7 @@ A video mix is a DJ set you can watch. Nothing stops: each song hands over to th
 4. The assistant should trim each song to its best two and a half to four minutes, enough for the length the user asked for: a repeated verse or a third chorus comes out at phrase boundaries, cut downbeat to downbeat so the song itself never skips. Every song plays at least one full hook before it hands over.
 5. The assistant should blend each pair (beatmatching), on a 60 fps sequence the shape of the screen it will play on: out after the outgoing song's last hook, into the incoming song's opening bars.
 6. The assistant should hand the picture over with the music: the incoming video on the track above, its opacity rising across the overlap and reaching full on the bass swap or the drop, so what you see changes when what you hear changes. Every video is fitted the same way (the whole picture with black at the sides, or all cropped to fill), never stretched. A small, plain credit, "Artist — Title", sits in a lower corner for about six seconds once each song has taken over.
-7. The assistant should open the set on the first song's first downbeat with the picture coming up from black, and end it on the last song's own ending, with the picture going to black as the sound finishes. There is no silence and no black frame anywhere between (`media.analyze` `silence` on the timeline finds a gap).
+7. The assistant should open the set on the first song's first downbeat with the picture coming up from black, nothing before it, and end it on the last song's own ending, with the picture going to black as the sound finishes. Over the last 15 to 20 seconds of that song, with its video dimmed behind it, a tracklist scrolls up: every song in order as "Artist — Title (year)", in the same plain style as the credits, so the room can see what played without the music stopping. There is no silence and no black frame anywhere between (`media.analyze` `silence` on the timeline finds a gap).
 8. The assistant should keep DJ moments to one or two, where they earn it, never on every change: an earlier song's hook brought back for a few bars over a later one, or a hard cut onto a drop after a build. A first set can be plain blends.
 9. The assistant should build the set as one batch of edits from its own code (edit.batch with references), since a set is hundreds of edits, and keep the plan (songs, cut points, tempos, placements) as data it can rerun when one song changes.
 10. The assistant should have the user hear the changes first: each one exported as a short range (beatmatching step 9), then the whole set, which takes a while to export. It gives the chapters (each song's start time, artist and title) with the finished video, for a description or a player.
@@ -45,5 +45,5 @@ A video mix is a DJ set you can watch. Nothing stops: each song hands over to th
 - No silence and no black frame between the first song and the last.
 - Every change is beatmatched, or, where the tempos can't meet, a deliberate short change on a downbeat.
 - Picture and sound change together.
-- Each song is credited, and the chapters come with the video.
+- Each song is credited, a tracklist scrolls over the last song, and the chapters come with the video.
 - The user hears the changes before the whole set is exported.
