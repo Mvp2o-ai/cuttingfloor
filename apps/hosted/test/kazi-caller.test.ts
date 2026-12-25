@@ -209,6 +209,68 @@ async function exported(owner: string, seconds: number, kazi = false, preset = '
   return { jobId: job.id, url: signed.url };
 }
 
+/** One JSON-RPC request on the 2026-07-28 protocol, as `token` (none: anonymous discovery). */
+async function modern(method: string, params: Record<string, unknown>, token?: string) {
+  const res = await fetch(`${base}/mcp`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      accept: 'application/json, text/event-stream',
+      'mcp-protocol-version': '2026-07-28',
+      'mcp-method': method,
+      ...(method === 'tools/call' ? { 'mcp-name': String(params.name) } : {}),
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+    },
+    body: JSON.stringify({
+      jsonrpc: '2.0',
+      id: 1,
+      method,
+      params: {
+        ...params,
+        _meta: {
+          'io.modelcontextprotocol/protocolVersion': '2026-07-28',
+          'io.modelcontextprotocol/clientCapabilities': {},
+          'io.modelcontextprotocol/clientInfo': { name: 'kazi', version: '0' },
+        },
+      },
+    }),
+  });
+  const text = await res.text();
+  const body = JSON.parse(text.startsWith('{') ? text : (/^data: (.*)$/m.exec(text)?.[1] ?? ''));
+  return body.result as { _meta?: Record<string, { version?: string }> } & Record<string, unknown>;
+}
+
+describe("Kazi's view of the server version", () => {
+  it('names one version for a caller everywhere: initialize, discover and every result', async () => {
+    const token = await assertion({ sub: 'kazi-version-1', email: 'version-1@example.com' });
+    const versionOf = (r: { _meta?: Record<string, { version?: string }> }) =>
+      r._meta?.['io.modelcontextprotocol/serverInfo']?.version;
+    const discover = await modern('server/discover', {}, token);
+    const discovered = versionOf(discover) ?? '';
+    expect(discovered).toMatch(/\+[0-9a-f]{12}$/);
+    const list = await modern('tools/list', {}, token);
+    expect((list.tools as unknown[]).length).toBeGreaterThan(50);
+    expect(versionOf(list)).toBe(discovered);
+    const called = await modern('tools/call', { name: 'media.list', arguments: {} }, token);
+    expect(versionOf(called)).toBe(discovered);
+    // A 2025 client's initialize names the same version.
+    const legacy = new Client({ name: 'kazi', version: '0' });
+    await legacy.connect(
+      new StreamableHTTPClientTransport(new URL(`${base}/mcp`), {
+        requestInit: { headers: { authorization: `Bearer ${token}` } },
+      }),
+    );
+    expect(legacy.getServerVersion()?.version).toBe(discovered);
+    // Stateless, so it never sends a list-changed notification, and says so; a list changes only
+    // with the version.
+    const never = { tools: { listChanged: false }, resources: { listChanged: false } };
+    expect(legacy.getServerCapabilities()).toMatchObject(never);
+    expect(discover.capabilities).toMatchObject(never);
+    // Listed differently (no Kazi credits text), so another version.
+    expect(versionOf(await modern('tools/list', {}))).not.toBe(discovered);
+  });
+});
+
 describe('Kazi as a first-party caller', () => {
   it('acts as the account with the verified email, and a release is paid by Kazi, once', async () => {
     // Made in ChatGPT on the same account: a review copy, not yet released.
