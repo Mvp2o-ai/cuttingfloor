@@ -7441,6 +7441,9 @@ a.flow-side:hover rect {
   display: grid;
   gap: 8px;
 }
+.sf-files[hidden] {
+  display: none;
+}
 .sf-file {
   background: #f6f1e7;
   color: #1f2937;
