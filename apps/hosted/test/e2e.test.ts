@@ -2129,7 +2129,9 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
           '-f',
           'lavfi',
           '-i',
-          `color=c=${colour}:size=1280x720`,
+          // Half size, fitted to the frame: a full-size solid PNG is byte for byte the still a
+          // later test takes of the green video, and media are content-addressed.
+          `color=c=${colour}:size=640x360`,
           '-frames:v',
           '1',
           join(m, `${name}.png`),
