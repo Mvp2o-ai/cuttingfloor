@@ -15,7 +15,7 @@ import { ConnectNow, STOP } from './connect-now.tsx';
 import { DemoCards, DemoThumbs } from './demos/cards.tsx';
 import { kaziUrl } from './kazi.tsx';
 import { LiveCard } from './live-card.tsx';
-import { SHORT_CREDITS, SHORT_SECONDS } from './pricing.ts';
+import { money, SHORT_CREDITS, SHORT_SECONDS } from './pricing.ts';
 import { Prompts } from './prompts.tsx';
 import { structuredData } from './seo.ts';
 import { Session } from './session/session.tsx';
@@ -27,15 +27,18 @@ import { StoreBadges } from './stores.tsx';
 // Its words come from content/home; what stays English inside a translated page (demo titles,
 // the session's tool calls) says so with lang="en".
 
-const FACTS: Facts = {
-  tools: TOOL_COUNT,
-  mcp: MCP_URL,
-  licence: LICENCE,
-  shortSeconds: SHORT_SECONDS,
-  shortCredits: SHORT_CREDITS,
-  packPrice: PACKS[0]?.price ?? 0,
-  packCredits: PACKS[0]?.credits ?? 0,
-};
+/** The numbers the page's sentences carry, prices written as `lang` writes US dollars. */
+function facts(lang: SiteLang): Facts {
+  return {
+    tools: TOOL_COUNT,
+    mcp: MCP_URL,
+    licence: LICENCE,
+    shortSeconds: SHORT_SECONDS,
+    shortCredits: SHORT_CREDITS,
+    packPrice: money(lang, PACKS[0]?.price ?? 0),
+    packCredits: PACKS[0]?.credits ?? 0,
+  };
+}
 
 // Before and after on the home page: the strongest three, then a thumbnail for each of the rest.
 const HOME_DEMOS = DEMOS.slice(0, 3);
@@ -65,7 +68,7 @@ export function homePath(lang: SiteLang) {
 export function homeMetadata(lang: SiteLang): Metadata {
   const t = HOME[lang].meta;
   const path = homePath(lang);
-  const description = t.description(FACTS);
+  const description = t.description(facts(lang));
   return {
     title: t.title,
     description,
@@ -164,7 +167,8 @@ export function HomeView({ lang }: { lang: SiteLang }) {
   const t = HOME[lang];
   const at = (path: string) => sitePath(path, lang);
   const languages = pageLanguages('/');
-  const faqs = t.questions.faqs(FACTS);
+  const f = facts(lang);
+  const faqs = t.questions.faqs(f);
   const translated = lang !== 'en';
   return (
     <>
@@ -172,7 +176,7 @@ export function HomeView({ lang }: { lang: SiteLang }) {
         data={
           translated
             ? structuredData({
-                description: t.meta.description(FACTS),
+                description: t.meta.description(f),
                 faqs,
                 features: t.toolkit.rows,
               })
@@ -284,7 +288,7 @@ export function HomeView({ lang }: { lang: SiteLang }) {
             <div>
               <h2 className="display">{t.toolkit.head}</h2>
               <p className="compare-lede">
-                {t.toolkit.lede(FACTS)} <strong>{t.toolkit.line}</strong>
+                {t.toolkit.lede(f)} <strong>{t.toolkit.line}</strong>
               </p>
             </div>
           </div>
@@ -372,7 +376,7 @@ export function HomeView({ lang }: { lang: SiteLang }) {
             <span className="label">{t.pricing.label}</span>
             <div>
               <h2 className="display">{t.pricing.head}</h2>
-              <p className="compare-lede">{t.pricing.lede(FACTS)}</p>
+              <p className="compare-lede">{t.pricing.lede(f)}</p>
             </div>
           </div>
           <p className="wt-links">

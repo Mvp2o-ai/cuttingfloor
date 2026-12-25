@@ -22,7 +22,7 @@ export const fr: HomeText = {
     start: 'Commencer gratuitement',
     watch: 'Voir le montage',
     openSource: 'Open source',
-    selfHost: 'hébergez-le vous-même, gratuitement',
+    selfHost: 'auto-hébergement gratuit',
   },
   floor: {
     aria: 'Un assistant qui monte via MCP',
@@ -132,9 +132,9 @@ export const fr: HomeText = {
     label: '07 / Tarifs',
     head: 'Créez gratuitement. Payez seulement pour retirer le filigrane.',
     lede: (f: Facts) =>
-      `Le montage, les exports, les graphismes et les voix off ne coûtent rien, et recommencer est gratuit. Chaque export se télécharge gratuitement avec un filigrane cuttingfloor ; retirer le filigrane coûte des crédits, selon la durée de la vidéo (un Short de ${f.shortSeconds} secondes coûte ${credit(f.shortCredits)}). Les crédits s’achètent par packs, à partir de ${f.packPrice} $ US les ${f.packCredits} crédits : ils n’expirent jamais, et il n’y a pas d’abonnement. Hébergez cuttingfloor vous-même et tout est gratuit, sans filigrane.`,
+      `Le montage, les exports, les graphismes et les voix off ne coûtent rien, et recommencer est gratuit. Chaque export se télécharge gratuitement avec un filigrane cuttingfloor ; retirer le filigrane coûte des crédits, selon la durée de la vidéo (un Short de ${f.shortSeconds} secondes coûte ${credit(f.shortCredits)}). Les crédits s’achètent par packs, à partir de ${f.packPrice} les ${f.packCredits} crédits : ils n’expirent jamais, et il n’y a pas d’abonnement. Hébergez cuttingfloor vous-même et tout est gratuit, sans filigrane.`,
     prices: 'Voir les tarifs',
-    runIt: 'L’héberger vous-même',
+    runIt: 'Auto-hébergement',
   },
   questions: {
     label: '08 / Questions',

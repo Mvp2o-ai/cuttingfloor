@@ -19,7 +19,7 @@ export const pt: HomeText = {
     start: 'Comece grátis',
     watch: 'Veja na prática',
     openSource: 'Código aberto',
-    selfHost: 'hospede você mesmo, grátis',
+    selfHost: 'rode você mesmo, grátis',
   },
   floor: {
     aria: 'Um assistente editando via MCP',
@@ -129,9 +129,9 @@ export const pt: HomeText = {
     label: '07 / Preços',
     head: 'Crie de graça. Pague só para tirar a marca d’água.',
     lede: (f: Facts) =>
-      `Edição, exportações, artes e narrações não custam nada, e refazer é grátis. Toda exportação baixa de graça com a marca d’água do cuttingfloor; tirar a marca d’água custa créditos, conforme a duração do vídeo (um Short de ${f.shortSeconds} segundos custa ${f.shortCredits.replace('.', ',')} crédito). Os créditos vêm em pacotes a partir de US$ ${f.packPrice} por ${f.packCredits} créditos: nunca expiram, e não tem assinatura. Se você hospedar por conta própria, é tudo grátis e sem marca d’água.`,
+      `Edição, exportações, artes e narrações não custam nada, e refazer é grátis. Toda exportação pode ser baixada de graça com a marca d’água do cuttingfloor; tirar a marca d’água custa créditos, conforme a duração do vídeo (um Short de ${f.shortSeconds} segundos custa ${f.shortCredits.replace('.', ',')} crédito). Os créditos vêm em pacotes a partir de ${f.packPrice} por ${f.packCredits} créditos: nunca expiram, e não tem assinatura. Se você rodar por conta própria, é tudo grátis e sem marca d’água.`,
     prices: 'Ver os preços',
-    runIt: 'Hospede você mesmo',
+    runIt: 'Rode você mesmo',
   },
   questions: {
     label: '08 / Perguntas',
@@ -206,12 +206,12 @@ export const pt: HomeText = {
         a: 'Nada trava: edição, prévias e exportações continuam funcionando, e toda exportação continua baixando de graça com a marca d’água do cuttingfloor. Só a remoção da marca d’água fica pendente até você comprar mais créditos na página da sua conta. Os pacotes nunca expiram, nada se renova e você nunca é cobrado por mais nada. A gente avisa por e-mail quando os créditos estão acabando, e a recarga automática pode comprar um pacote para você.',
       },
       {
-        q: 'Posso hospedar eu mesmo de graça?',
+        q: 'Posso rodar eu mesmo de graça?',
         a: `Pode. O cuttingfloor é código aberto (${f.licence}) e roda numa única imagem Docker na sua própria máquina: clone o repositório e rode docker compose up -d. A versão hospedada é a mesma imagem, rodando para você, sem nada para instalar.`,
       },
       {
         q: 'Preciso das minhas próprias chaves de IA?',
-        a: 'Só para lip-sync, que usa a sua própria chave da sync. labs. Transcrição, narração, remoção de fundo, stems, estabilização e artes rodam dentro do cuttingfloor sem chave. Se você hospedar por conta própria, as ferramentas de avaliação visual (judge.ask, look e media.seek) também precisam de uma chave da TypeSafe; na versão hospedada, já estão incluídas.',
+        a: 'Só para lip-sync, que usa a sua própria chave da sync. labs. Transcrição, narração, remoção de fundo, stems, estabilização e artes rodam dentro do cuttingfloor sem chave. Se você rodar por conta própria, as ferramentas de avaliação visual (judge.ask, look e media.seek) também precisam de uma chave da TypeSafe; na versão hospedada, já estão incluídas.',
       },
     ],
   },

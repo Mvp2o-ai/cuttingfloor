@@ -21,8 +21,8 @@ export type Facts = {
   /** The worked example: removing the watermark from a Short this long costs this many credits. */
   shortSeconds: number;
   shortCredits: string;
-  /** The smallest pack. */
-  packPrice: number;
+  /** The smallest pack: its price as the language writes US dollars (money() in pricing.ts). */
+  packPrice: string;
   packCredits: number;
 };
 

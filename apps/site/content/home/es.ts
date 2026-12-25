@@ -3,7 +3,7 @@ import type { Facts, HomeText } from './text.ts';
 const credit = (n: string) => `${n} ${n === '1' ? 'crédito' : 'créditos'}`;
 const cleanPrice = (f: Facts) =>
   `créditos según la duración del video (un Short de ${f.shortSeconds} segundos cuesta ${credit(f.shortCredits)})`;
-const fromPack = (f: Facts) => `US$${f.packPrice} por ${f.packCredits} créditos`;
+const fromPack = (f: Facts) => `${f.packPrice} por ${f.packCredits} créditos`;
 
 export const es: HomeText = {
   meta: {

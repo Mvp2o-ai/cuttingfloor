@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { money } from '../app/pricing.ts';
 import { FAQS } from '../app/seo.ts';
 import type { Facts } from '../content/home/text.ts';
 import { HOME } from '../content/home/text.ts';
@@ -15,7 +16,7 @@ const FACTS: Facts = {
   licence: 'LICENCE-X',
   shortSeconds: 41,
   shortCredits: '0.77',
-  packPrice: 6,
+  packPrice: 'P$6',
   packCredits: 29,
 };
 
@@ -38,13 +39,18 @@ describe('home page words', () => {
       const pricing = t.pricing.lede(FACTS);
       // A language writes the decimal its own way (0.77 or 0,77).
       expect(pricing).toMatch(/0[.,]77/);
-      for (const n of ['41', '6', '29']) expect(pricing).toContain(n);
+      for (const n of ['41', 'P$6', '29']) expect(pricing).toContain(n);
       const faqs = t.questions
         .faqs(FACTS)
         .map((f) => f.a)
         .join(' ');
       expect(faqs).toContain('https://example.test/mcp');
       expect(faqs).toContain('987');
+    });
+    it(`${lang}: writes the pack price through money(), never a bare dollar sign`, () => {
+      const pricing = t.pricing.lede({ ...FACTS, packPrice: money(lang, 5) });
+      expect(pricing).toContain(money(lang, 5));
+      expect(pricing.replace(money(lang, 5), '')).not.toMatch(/\$|دولار/);
     });
     it(`${lang}: no question asked twice`, () => {
       const qs = t.questions.faqs(FACTS).map((f) => f.q);
