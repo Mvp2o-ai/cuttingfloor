@@ -16,7 +16,7 @@ const TEXT: Record<SiteLang, { pane: string; you: string; agent: string }> = {
   es: { pane: 'La conversación', you: 'Tú', agent: 'Agente' },
   ar: { pane: 'المحادثة', you: 'أنت', agent: 'المساعد' },
   fr: { pane: 'La conversation', you: 'Vous', agent: 'Assistant' },
-  pt: { pane: 'A conversa', you: 'Você', agent: 'Agente' },
+  pt: { pane: 'A conversa', you: 'Você', agent: 'Assistente' },
   th: { pane: 'บทสนทนา', you: 'คุณ', agent: 'เอเจนต์' },
 };
 
@@ -195,7 +195,7 @@ export function Session({
       </div>
       <figcaption>
         <p className="session-note">{note}</p>
-        <Player id={id} data={data} />
+        <Player id={id} data={data} lang={lang} />
       </figcaption>
     </figure>
   );

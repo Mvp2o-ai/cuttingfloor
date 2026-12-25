@@ -131,7 +131,17 @@ export const ALTERNATIVES = [
   },
 ];
 
-export function structuredData() {
+/**
+ * The home page's structured data. A translated home passes its own description, FAQ and the
+ * toolkit's rows in its language; the names, profiles and offers are the same in every language.
+ */
+export function structuredData(
+  words: { description: string; faqs: { q: string; a: string }[]; features: string[] } = {
+    description: DESCRIPTION,
+    faqs: FAQS,
+    features: DESKTOP_TOOLS.map((r) => r.does),
+  },
+) {
   return [
     {
       '@context': 'https://schema.org',
@@ -160,10 +170,10 @@ export function structuredData() {
       url: SITE_URL,
       publisher: { '@id': `${SITE_URL}/#organization` },
       sameAs: PROFILES,
-      description: DESCRIPTION,
+      description: words.description,
       applicationCategory: 'MultimediaApplication',
       applicationSubCategory: 'Video editing MCP server',
-      featureList: DESKTOP_TOOLS.map((r) => `${r.does} (${r.tools.join(', ')})`),
+      featureList: DESKTOP_TOOLS.map((r, i) => `${words.features[i]} (${r.tools.join(', ')})`),
       operatingSystem: 'Any MCP client; self-hosted with Docker',
       softwareHelp: DOCS_URL,
       offers: PLANS.filter((p) => p.amount !== undefined).map((p) => ({
@@ -177,7 +187,7 @@ export function structuredData() {
     {
       '@context': 'https://schema.org',
       '@type': 'FAQPage',
-      mainEntity: FAQS.map((f) => ({
+      mainEntity: words.faqs.map((f) => ({
         '@type': 'Question',
         name: f.q,
         acceptedAnswer: { '@type': 'Answer', text: f.a },
