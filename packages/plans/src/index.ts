@@ -187,3 +187,40 @@ export function taggedPlan(tag: string | null | undefined): PlanId | undefined {
   if (tag === 'enterprise') return 'enterprise';
   return undefined;
 }
+
+/**
+ * Voices from a paid provider (Azure Neural TTS), for languages the free voice doesn't speak:
+ * what the provider charges per million characters, by voice tier (West Europe, pay as you go,
+ * checked 2026-12-25), and what we add for overhead. No profit: the user pays cost plus overhead.
+ */
+export const PAID_VOICE = {
+  usdPerMillion: { standard: 15, hd: 22 },
+  overhead: 1.25,
+} as const;
+
+export type VoiceTier = keyof typeof PAID_VOICE.usdPerMillion;
+
+/** The least a credit sells for, in dollars (the biggest pack's price a credit). */
+export function creditDollars(): number {
+  return Math.min(...PACKS.map((p) => p.price / p.credits));
+}
+
+// Characters the provider counts twice: Chinese, Japanese and Korean.
+const DOUBLE = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Hangul}]/u;
+
+/** Characters the provider bills for a text: each code point, CJK ones twice. */
+export function voiceCharacters(text: string): number {
+  let n = 0;
+  for (const c of text) n += DOUBLE.test(c) ? 2 : 1;
+  return n;
+}
+
+/**
+ * Credits a paid voice costs to speak `text`: the provider's price for its characters plus
+ * overhead, at the least a credit sells for, rounded up to a ten-thousandth of a credit. Only
+ * this function knows the rate; results give the price of the voiceover in front of them.
+ */
+export function voiceCredits(text: string, tier: VoiceTier): number {
+  const usd = (voiceCharacters(text) * PAID_VOICE.usdPerMillion[tier] * PAID_VOICE.overhead) / 1e6;
+  return Math.ceil((usd / creditDollars()) * 1e4 - 1e-9) / 1e4;
+}

@@ -195,6 +195,19 @@ export class DownloadGate {
     return this.#hooks.exempt(owner).catch(() => false);
   }
 
+  /** Whether the owner's plan is given (staff, lifetime, enterprise, a maintenance key): it pays nothing. */
+  async given(owner: string): Promise<boolean> {
+    return this.#exempt(owner);
+  }
+
+  /**
+   * Spends credits once under `ref` for something other than a release (a paid voice), with the
+   * hosting app's emails and automatic top-up: the balance after.
+   */
+  spend(owner: string, ref: string, credits: number, tool: string) {
+    return this.#hooks.spend(owner, ref, credits, tool);
+  }
+
   async #released(owner: string, releaseId: string): Promise<Release | undefined> {
     return this.#rt.ws.records.collection(RELEASES, { owner }).get(releaseId);
   }

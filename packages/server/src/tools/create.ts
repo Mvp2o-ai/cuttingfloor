@@ -19,6 +19,7 @@ import {
   stabilize,
   UPSCALE_MODEL,
   upscale,
+  type Voice,
   voiceLanguage,
   voiceWords,
 } from '@cuttingfloor/engine';
@@ -41,12 +42,16 @@ import {
   SOUNDS_LIMITS,
   type Stem,
   UPSCALE_LIMITS,
+  VOICES,
+  VoiceoverMade,
   withJob,
 } from '@cuttingfloor/schema';
 import type * as z from 'zod/v4';
+import { type SpokenWord, voiceLocale } from '../azure-speech.ts';
 import { KAZI_MADE } from '../gate.ts';
 import { admitJob } from '../meter.ts';
 import { renderInSandbox } from '../motion.ts';
+import { paidVoiceover } from '../paid-voice.ts';
 import { pairedSpan } from '../render.ts';
 import { guard, jobReply, ok } from '../result.ts';
 import { SYNC_URL, syncKeyRequired, syncLipsync } from '../sync.ts';
@@ -145,6 +150,14 @@ export function mediaCreator(deps: ServerDeps) {
     work?: number,
     /** The result for a made media, when it is more than the media's info (score.render). */
     shape: (record: MediaRecord) => unknown | Promise<unknown> = (record) => mediaMade(record),
+    /**
+     * What making it costs the caller (a paid voice): start() before the job (the same recipe
+     * again costs nothing), settle() once made, its fields added to the result.
+     */
+    paid?: {
+      start: () => Promise<void>;
+      settle: (jobId: string) => Promise<Record<string, unknown>>;
+    },
   ) {
     const owner = deps.owner();
     const store = rt.jobs.store;
@@ -165,11 +178,15 @@ export function mediaCreator(deps: ServerDeps) {
           status: 'completed',
           progress: 1,
           statusMessage: 'made before from the same recipe',
-          result: ok((await shape(known)) as never) as never,
+          result: ok({
+            ...((await shape(known)) as object),
+            ...(paid ? { credits_used: 0 } : {}),
+          } as never) as never,
         }),
       );
     }
     const admit = await admitJob(deps.limits);
+    await paid?.start();
     const record = await rt.media.create(
       owner,
       { created: tool, recipe: hash, ...(from.length ? { from: [...new Set(from)] } : {}) },
@@ -215,8 +232,9 @@ export function mediaCreator(deps: ServerDeps) {
           );
           if (finish)
             done = await finish(done, (f, m) => say(share + 0.1 + (0.9 - share) * f, m), signal);
+          const cost = paid ? await paid.settle(job.id) : {};
           await rt.media.rememberRecipe(owner, hash, done.media_id);
-          return ok((await shape(done)) as never) as never;
+          return ok({ ...((await shape(done)) as object), ...cost } as never) as never;
         } catch (error) {
           await rt.media.fail(owner, record, error);
           throw error;
@@ -386,12 +404,50 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
     {
       title: 'Create a voiceover',
       description:
-        "Text spoken by a natural voice (Kokoro, on this server) as WAV media, in the voice's language: English, Spanish, French, Hindi, Italian, Brazilian Portuguese or Mandarin Chinese. words (default) times each word into the media transcript (media.get include transcript): English times aligned to the sound, other languages' whisper's own. Long-running: a task, or {job_id, media_id} for job.get.",
+        "Text spoken by a natural voice as WAV media, in the voice's language. Free (Kokoro, on this server): English, Spanish, French, Hindi, Italian, Brazilian Portuguese or Mandarin Chinese. Other languages: paid voices (Azure, video://catalog/voices), charged in credits by the characters spoken; the result says what it cost. words (default) times each word into the media transcript (media.get include transcript): English times aligned to the sound, other Kokoro languages' whisper's own, paid voices' their own. Long-running: a task, or {job_id, media_id} for job.get.",
       inputSchema: CreateVoiceoverInput,
-      outputSchema: withJob(MediaMade),
+      outputSchema: withJob(VoiceoverMade),
       annotations: annotations('Create a voiceover'),
     },
     guard(async (args, ctx) => {
+      if (!(VOICES as readonly string[]).includes(args.voice)) {
+        const owner = deps.owner();
+        const voice = args.voice;
+        const paid = await paidVoiceover(deps, owner, voice, args.text);
+        let words: SpokenWord[] = [];
+        return create(
+          ctx,
+          'create.voiceover',
+          args,
+          { model: 'azure', text: args.text, voice, speed: args.speed, words: args.words },
+          async (dir, _progress, signal) => {
+            const dest = join(dir, 'source.wav');
+            words = await paid.speech.speak({
+              text: args.text,
+              voice,
+              speed: args.speed,
+              dest,
+              signal,
+            });
+            return dest;
+          },
+          args.words
+            ? (record) =>
+                rt.media.saveAnalysis(deps.owner(), record.media_id, 'transcript', {
+                  model: 'azure',
+                  language: voiceLocale(voice),
+                  text: args.text.replace(/\s+/g, ' ').trim(),
+                  aligned_by: voice,
+                  words: words.map((w) => ({ ...w, confidence: 1, timing_confidence: 1 })),
+                } as never)
+            : undefined,
+          'remote',
+          [],
+          undefined,
+          undefined,
+          paid,
+        );
+      }
       const recipe = {
         model: KOKORO.name,
         text: args.text,
@@ -407,7 +463,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
         async (dir, progress, signal) => {
           const dest = join(dir, 'source.wav');
           await speak(args.text, dest, {
-            voice: args.voice,
+            voice: args.voice as Voice,
             speed: args.speed,
             modelsDir: rt.modelsDir,
             signal,
@@ -421,7 +477,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
                 await rt.media.local(record.file as string),
                 args.text,
                 {
-                  language: voiceLanguage(args.voice),
+                  language: voiceLanguage(args.voice as Voice),
                   modelsDir: rt.modelsDir,
                   signal,
                   onProgress: (f, m) => progress(f, `timing words: ${m}`),

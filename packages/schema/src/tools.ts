@@ -1581,6 +1581,19 @@ export const MediaMade = MediaInfo.pick({
 }).extend({ details: MediaDetails });
 export type MediaMade = z.infer<typeof MediaMade>;
 
+/** create.voiceover: the media made, and for a paid voice what it cost. */
+export const VoiceoverMade = MediaMade.extend({
+  credits_used: z
+    .number()
+    .optional()
+    .describe('A paid voice: credits this voiceover cost (0: made before, or not charged)'),
+  credits_left: z
+    .number()
+    .nullable()
+    .optional()
+    .describe("The account's credits after; null: no cap"),
+});
+
 /** media.get: the media, with everything the probe read and the analyses include asks for in full. */
 export const MediaGetResult = MediaInfo.extend({
   ...MarkNoteFields,
@@ -2211,13 +2224,17 @@ export const VOICES = [
   'zm_yunyang',
 ] as const;
 
+/** A paid voice's name (Azure Neural TTS): its locale, then a name ending Neural (HD: :DragonHD…Neural). */
+export const PAID_VOICE_NAME =
+  /^[a-z]{2,3}-[A-Z][A-Za-z]{1,3}(?:-[A-Za-z]+)?-[A-Za-z0-9]+(?::[A-Za-z0-9]+)?Neural$/;
+
 export const CreateVoiceoverInput = z.object({
   text: z.string().trim().min(1).max(5000).describe("What to say, in the voice's language"),
   voice: z
-    .enum(VOICES)
+    .union([z.enum(VOICES), z.string().regex(PAID_VOICE_NAME)])
     .default('af_heart')
     .describe(
-      'First letter, the language it speaks: a American English, b British English, e Spanish, f French, h Hindi, i Italian, p Brazilian Portuguese, z Mandarin Chinese (English words in it too); second: f/m female/male; the rest is a name, not a description of the voice',
+      'Free voices: first letter, the language it speaks: a American English, b British English, e Spanish, f French, h Hindi, i Italian, p Brazilian Portuguese, z Mandarin Chinese (English words in it too); second: f/m female/male; the rest is a name, not a description of the voice. Other languages: a paid voice by its name in video://catalog/voices (e.g. ar-EG-SalmaNeural)',
     ),
   speed: z.number().min(0.5).max(2).default(1),
   words: z.boolean().default(true).describe('Time each word'),

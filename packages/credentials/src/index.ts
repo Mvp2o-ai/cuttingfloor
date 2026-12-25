@@ -18,7 +18,8 @@ export type ProviderId =
   | 'stability'
   | 'google'
   | 'bfl'
-  | 'sync';
+  | 'sync'
+  | 'azure';
 
 /** Environment variable (and Docker secret name, lower-cased) for each provider in local mode. */
 export const PROVIDER_ENV: Record<ProviderId, string> = {
@@ -32,6 +33,7 @@ export const PROVIDER_ENV: Record<ProviderId, string> = {
   google: 'GOOGLE_API_KEY',
   bfl: 'BFL_API_KEY',
   sync: 'SYNC_API_KEY',
+  azure: 'AZURE_SPEECH_KEY',
 };
 
 /** Hosted mode: the request header an MCP client sends a provider's key in. */

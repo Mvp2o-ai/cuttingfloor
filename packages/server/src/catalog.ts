@@ -21,6 +21,7 @@ import {
   ProtocolErrorCode,
   ResourceTemplate,
 } from '@modelcontextprotocol/server';
+import type { PaidVoice } from './azure-speech.ts';
 import { SOUND_EFFECTS, SOUND_EFFECTS_URL } from './sound-effects.ts';
 
 // Catalogues are data, not tools: the names a tool accepts plus what each one does, read as
@@ -256,12 +257,30 @@ const CATALOGS: Record<string, { title: string; body: unknown | (() => Promise<u
   },
 };
 
-export function registerCatalogs(server: McpServer): void {
+/** The paid voices this caller may use, for create.voiceover in other languages. */
+function voicesCatalog(voices: () => Promise<PaidVoice[]>) {
+  return {
+    title: 'Paid voices',
+    body: async () => {
+      try {
+        return {
+          note: "create.voiceover voices for languages the free Kokoro voices don't speak, by name: charged in credits by the characters spoken (hd voices cost more); the result says what it cost.",
+          voices: await voices(),
+        };
+      } catch (error) {
+        return { note: (error as Error).message, voices: [] };
+      }
+    },
+  };
+}
+
+export function registerCatalogs(server: McpServer, voices: () => Promise<PaidVoice[]>): void {
+  const catalogs = { ...CATALOGS, voices: voicesCatalog(voices) };
   server.registerResource(
     'catalog',
     new ResourceTemplate('video://catalog/{name}', {
       list: async () => ({
-        resources: Object.entries(CATALOGS).map(([name, c]) => ({
+        resources: Object.entries(catalogs).map(([name, c]) => ({
           uri: `video://catalog/${name}`,
           name,
           title: c.title,
@@ -271,15 +290,15 @@ export function registerCatalogs(server: McpServer): void {
     }),
     {
       title: 'Catalogues',
-      description: `Names tools accept and what each does: ${Object.keys(CATALOGS).join(', ')}`,
+      description: `Names tools accept and what each does: ${Object.keys(catalogs).join(', ')}`,
       mimeType: 'application/json',
     },
     async (uri, vars) => {
-      const entry = CATALOGS[String(vars.name)];
+      const entry = (catalogs as typeof CATALOGS)[String(vars.name)];
       if (!entry) {
         throw new ProtocolError(
           ProtocolErrorCode.InvalidParams,
-          `Unknown catalogue ${String(vars.name)}; try ${Object.keys(CATALOGS).join(', ')}`,
+          `Unknown catalogue ${String(vars.name)}; try ${Object.keys(catalogs).join(', ')}`,
         );
       }
       return {

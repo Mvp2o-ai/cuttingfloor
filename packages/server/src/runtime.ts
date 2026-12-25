@@ -28,6 +28,7 @@ import {
 } from '@cuttingfloor/engine';
 import { FileJobStore, type Job, JobRunner } from '@cuttingfloor/jobs';
 import { CfError, KEEP, type LibrarySound, type SoundShareInput } from '@cuttingfloor/schema';
+import { azureSpeech, type PaidSpeechFactory } from './azure-speech.ts';
 import { CALLS, CALLS_TTL_MS, type CallEntry, jobEnd, recordCall } from './calls.ts';
 import { DEMO_CLIP_URLS } from './demo-clips.ts';
 import { Drain } from './drain.ts';
@@ -195,6 +196,8 @@ export interface RuntimeConfig {
   typesafeUrl?: string;
   /** sync. labs' API, for create.lipsync. Default: api.sync.so. */
   syncUrl?: string;
+  /** The Azure region of the paid voices' key (AZURE_SPEECH_KEY). Default: westeurope. */
+  azureRegion?: string;
   /** Hosted: the account page where users save their own provider keys (named in errors). */
   keysUrl?: string;
   /** Hosted: the account page's file drop, where users send files (named in hints). */
@@ -370,6 +373,7 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): RuntimeConf
       ? { typesafeUrl: env.CUTTINGFLOOR_TYPESAFE_URL.replace(/\/$/, '') }
       : {}),
     ...(env.CUTTINGFLOOR_SYNC_URL ? { syncUrl: env.CUTTINGFLOOR_SYNC_URL.replace(/\/$/, '') } : {}),
+    ...(env.AZURE_SPEECH_REGION?.trim() ? { azureRegion: env.AZURE_SPEECH_REGION.trim() } : {}),
     ...(mode === 'hosted' && env.CUTTINGFLOOR_KEY_SECRET ? { keysUrl: `${account}#keys` } : {}),
     // The site's upload page: files only (the account page also sells credits).
     ...(mode === 'hosted' ? { uploadPage: new URL('/upload', account).href } : {}),
@@ -412,6 +416,8 @@ export class Runtime {
   gate: DownloadGate | undefined;
   /** Hosted: agents run for this server (skill reviews); none locally, so skills.propose can't review. */
   agentRuns: AgentRuns | undefined;
+  /** The paid voices' provider for a key and region: Azure, unless a test stands in. */
+  paidSpeech: PaidSpeechFactory;
   /** What sounds.list reads: the library in the record database, or the hosted one. */
   sounds: SoundLibrary;
   /** Sharing sounds into the community pack, where the library is this server's own. */
@@ -453,6 +459,7 @@ export class Runtime {
     this.modelsDir = config.modelsDir ?? join(config.dataDir, 'models');
     this.gate = undefined;
     this.agentRuns = undefined;
+    this.paidSpeech = azureSpeech;
     const sounds = config.sounds ?? (config.records ? 'mongo' : HOSTED_SOUNDS);
     if (sounds === 'mongo') {
       const records = this.ws.records;

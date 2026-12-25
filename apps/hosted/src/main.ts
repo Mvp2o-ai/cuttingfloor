@@ -342,9 +342,15 @@ const adminApi =
       })
     : undefined;
 // Hosted, the server's own TypeSafe key answers judge.ask and media.analyze look for every
-// account; no other provider key comes from this process's environment.
+// account, and its Azure Speech key speaks the paid voices (charged in credits); no other provider
+// key comes from this process's environment.
 const credentials = new LocalCredentialStore(
-  config.mode === 'local' ? process.env : { TYPESAFE_API_KEY: process.env.TYPESAFE_API_KEY },
+  config.mode === 'local'
+    ? process.env
+    : {
+        TYPESAFE_API_KEY: process.env.TYPESAFE_API_KEY,
+        AZURE_SPEECH_KEY: process.env.AZURE_SPEECH_KEY,
+      },
   config.mode === 'local',
 );
 const server = createHttpServer({

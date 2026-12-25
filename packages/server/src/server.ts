@@ -5,6 +5,7 @@ import { isStandard, requireContract, rewriteJson } from './contract.ts';
 import { EDITOR_TOOL_META, registerEditor } from './editor.ts';
 import { LIBRARY_TOOL_META, registerLibrary } from './library.ts';
 import { logToolCalls } from './mcp-calls.ts';
+import { paidVoices } from './paid-voice.ts';
 import { PLAYER_TOOL_META, registerPlayer } from './player.ts';
 import { PROGRESS_TOOL_META, registerProgressView } from './progress-view.ts';
 import { RECORD_TOOL_META, registerRecordView } from './record-view.ts';
@@ -100,7 +101,7 @@ export function createServer(deps: ServerDeps): McpServer {
   allowTaskReplies(server);
   registerTasks(server, deps);
   registerResources(server, deps);
-  registerCatalogs(server);
+  registerCatalogs(server, () => paidVoices(deps, deps.owner()));
   registerPlayer(server, deps);
   registerEditor(server, deps);
   registerLibrary(server, deps);

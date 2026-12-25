@@ -1,3 +1,10 @@
+export {
+  azureSpeech,
+  type PaidSpeech,
+  type PaidSpeechFactory,
+  type PaidVoice,
+  type SpokenWord,
+} from './azure-speech.ts';
 export { type CallEntry, callOutcome, readCalls } from './calls.ts';
 export { CONTRACT_ARG, contractOf } from './contract.ts';
 export {
@@ -13,6 +20,7 @@ export {
   finalLink,
   type GateHooks,
   KAZI_CREDITS,
+  type KaziPay,
   type MarkState,
   RELEASES,
   REVIEW_CARDS,

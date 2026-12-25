@@ -19,6 +19,7 @@
     "@modelcontextprotocol/client": "2.3.1",
     "@modelcontextprotocol/ext-tasks": "0.2.2",
     "@modelcontextprotocol/server": "2.3.1",
+    "microsoft-cognitiveservices-speech-sdk": "1.53.0",
     "mongodb": "7.9.1",
     "yauzl": "3.4.0",
     "zod": "4.6.7"
