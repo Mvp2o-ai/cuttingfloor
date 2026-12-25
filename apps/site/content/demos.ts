@@ -1632,6 +1632,95 @@ const BROLL: Demo = {
   ],
 };
 
+// Ken's own phone clip of his Christmas dinner (real footage, his kitchen, his voice), edited for
+// real by cuttingfloor into a holiday short. The card at the end is ours: users' videos get none.
+const HOLIDAY: Demo = {
+  id: 'holiday',
+  slug: 'make-a-holiday-short-from-your-phone-clip',
+  title: 'Make a holiday short from your phone clip',
+  description:
+    'A 26-second phone clip of a Christmas dinner, filmed walking from pot to pot, becomes a TikTok-style holiday short: it opens on a peek at the ham, captions every line, names each dish with a sticker, scratches and rewinds to replay the turkey in slow motion, puts music and sound effects under it all and ends on “Merry Christmas” over the ham.',
+  steps: [
+    'Opened on a one-second peek at the ham with “Christmas dinner at mine” and “wait for the ham”, so people stay to the end.',
+    'Cut the walking between dishes and kept each dish for a second or two.',
+    'Captioned every line he says, each word lighting up as he says it, and fixed the words the computer misheard (it heard “candy ems” for candied yams and “fake mac” for baked mac).',
+    'Named the dishes he doesn’t mention with stickers: roast turkey and stuffing, collard greens.',
+    'Drew an arrow onto the marshmallows on the yams.',
+    'Stopped on the turkey with a record scratch, rewound it fast and played it again in slow motion, pushing in.',
+    'Played the ham in slow motion right as the music hits hardest.',
+    'Wrote a warm holiday groove for it, quieter under his voice, and cleaned up his voice so it sits clear over the kitchen noise.',
+    'Added sounds on the moments: sleigh bells at the start and on the ham, a swoosh on the cuts, a pop on each sticker, a sizzle under the ham.',
+    'Ended on “Merry Christmas, from my kitchen to yours” over the ham, with falling snow. The cuttingfloor card after it is ours; your video ends on your greeting.',
+  ],
+  uploaded: '2026-12-25',
+  skill: 'make-a-holiday-short',
+  moments: [
+    { name: 'A peek at the ham', start: 0, end: 1.1 },
+    { name: 'The rice', start: 1.1, end: 2.55 },
+    { name: 'The turkey, scratched, rewound and replayed', start: 2.55, end: 9.76 },
+    { name: 'Collard greens, cornbread and gravy', start: 9.76, end: 15.73 },
+    { name: 'Candied yams and mac and cheese', start: 15.73, end: 19.98 },
+    { name: 'And there goes my ham', start: 19.98, end: 22.82 },
+    { name: 'Merry Christmas', start: 22.82, end: 25.12 },
+  ],
+  agent: 'Claude',
+  raw: {
+    src: '/demo/holiday/raw.mp4',
+    poster: '/demo/holiday/raw.jpg',
+    label: 'christmas-dinner.mov · 0:26',
+    seconds: 26.27,
+  },
+  transcript: [
+    { text: 'I’ve got the rice in there' },
+    { text: '[turns to the turkey]', cut: 0 },
+    { text: '[the turkey and stuffing]' },
+    { text: '[on to the greens]', cut: 0 },
+    { text: '[the collard greens]' },
+    { text: '[walks to the stove]', cut: 0 },
+    { text: 'Got the cornbread, that’s for stuffin’ in there' },
+    { text: 'I’m workin’ on the gravy now' },
+    { text: '[walks to the oven]', cut: 0 },
+    { text: 'These candied yams are on' },
+    { text: '[pause]', cut: 0 },
+    { text: 'My baked mac and cheese' },
+    { text: 'And there goes my ham' },
+  ],
+  turns: [
+    {
+      prompt:
+        'Here’s my Christmas dinner, I filmed all the food. Can you make it a TikTok? Make it fun, like the ones people actually watch.',
+      reply:
+        'I’ll open on a peek at the ham to hook people, cut it tight dish to dish, caption what you say, put stickers on the dishes you don’t name, replay the turkey with a record-scratch rewind, and put festive music and sound effects under it, ending on Merry Christmas over the ham.',
+      calls: [
+        { fn: 'skills.search', note: 'found the method for a holiday short' },
+        { fn: 'media.upload', note: 'your clip' },
+        { fn: 'media.analyze', note: 'every word, timed' },
+        { fn: 'render.frames', note: 'looked at every dish' },
+        { fn: 'create.motion', note: 'the hook, the dish stickers, the arrow, the greeting' },
+        { fn: 'score.batch', note: 'a holiday groove that hits on the ham' },
+        { fn: 'score.render', note: 'the music' },
+        { fn: 'sounds.list', note: 'sleigh bells, swooshes, pops, a record scratch' },
+        { fn: 'timeline.create', note: 'vertical, 30 fps' },
+        {
+          fn: 'edit.batch',
+          note: 'the cut, the rewind and slow motion, captions, stickers, music, sounds',
+        },
+        { fn: 'render.frames', note: 'read every caption and sticker against the picture' },
+        { fn: 'export.video', note: 'vertical, ready to post' },
+      ],
+      status: 'Cutting your Christmas dinner together…',
+      done: 'Your holiday short is ready: a peek at the ham first, every dish with its caption or sticker, the turkey scratched, rewound and replayed in slow motion, the ham landing on the music’s big hit, and Merry Christmas to close. Want a version for New Year’s too?',
+      video: {
+        src: '/demo/holiday/cut.mp4',
+        poster: '/demo/holiday/cut.jpg',
+        label: 'christmas-dinner-short.mp4 · 0:31',
+        seconds: 30.93,
+        captions: '/demo/holiday/cut.vtt',
+      },
+    },
+  ],
+};
+
 // A happy client of a kitchen renovation company talking in Spanish, plus four before and after
 // photos (generated footage and photos, edited for real by cuttingfloor): a testimonial Reel with
 // slider reveals and Spanish subtitles.
@@ -3283,6 +3372,7 @@ const ROMAN: Demo = {
 };
 
 export const DEMOS: Demo[] = [
+  HOLIDAY,
   THESIS,
   SHORTS,
   LAYERS,
