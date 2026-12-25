@@ -1,11 +1,11 @@
 ---
 name: radio-cut
 description: Radio cut with cuttingfloor - build an interview-led story from the interviews' own sound first - select bites in the speakers' own words, string them into the story so the people who were there tell it, and write narration last, only for what nobody says (a date, a place, a bridge between chapters) - then cover the bites with picture, name each speaker, and put opposing accounts of the same event back to back. Use for an interview-led documentary, oral history, "Unsung" or "Behind the Music" style film, a profile told by the people around someone, a company or band history from interviews, or when someone says "let them tell it", "less narration", "the interviews should carry it" or "both sides in their own words".
-version: 1
+version: 2
 type: playbook
 source: system
 author: Ken Wiltshire
-related: shot-logging:prerequisite, b-roll-coverage:extends, nat-pops:related, make-a-spotlight:related, how-to-qa-a-video-or-image-edit-before-delivery:related
+related: shot-logging:prerequisite, b-roll-coverage:extends, nat-pops:related, make-a-spotlight:related, story-arc:related, how-to-qa-a-video-or-image-edit-before-delivery:related
 ---
 
 # Radio cut
