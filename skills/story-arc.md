@@ -5,7 +5,7 @@ version: 1
 type: playbook
 source: system
 author: Ken Wiltshire
-related: b-roll-coverage:related, make-a-spotlight:related, radio-cut:related, make-a-showcase:related, scoring-to-picture:related
+related: shot-logging:prerequisite, b-roll-coverage:related, make-a-spotlight:related, radio-cut:related, make-a-showcase:related, scoring-to-picture:related
 ---
 
 # Story arc
@@ -39,7 +39,8 @@ A story told across time is felt before it is followed. The viewer goes forward 
 | Situation | The assistant should |
 |---|---|
 | The best line was said early in life | Play it where it was said; or bring it back at the close as a named callback over a late image, never as an unexplained jump |
-| A line said years later looks back on an earlier moment | Play it at that moment over the later face saying it, so it reads as a look back, or keep it for the late years |
+| A line said years later looks back on an earlier moment | Play its voice at that moment over the footage or photos of that time, never the later face; or keep the line, face and all, for the late years |
+| A setback falls outside the low (a loss in the good years, a quarrel late on) | It stays in its year as a brief shadow, neither moved to build the low nor grown into a second one |
 | The record shows no clear low | The hardest stretch the record does show (a defeat, a doubt, a loss); a low is never invented or inflated |
 | The low is a controversy | In its year, told fairly, with their answer; it is part of the arc, not a sidebar |
 | A tribute after a death | The death once, in its place near the end, the tributes after it, the close on the life rather than the death, and the last image from late in it |
