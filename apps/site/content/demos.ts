@@ -632,8 +632,8 @@ const THESIS: Demo = {
     video: {
       src: '/demo/thesis-share/explainer.mp4',
       poster: '/demo/thesis-share/explainer.jpg',
-      label: 'Share for discussion, explained · 0:58',
-      seconds: 58.3,
+      label: 'Share for discussion, explained · 1:03',
+      seconds: 62.7,
       wide: true,
       captions: '/demo/thesis-share/explainer.vtt',
     },
