@@ -2,8 +2,16 @@
 
 import { useState } from 'react';
 
-/** Copies the text. Without JavaScript the text is still there to select. */
-export function Copy({ text, label = 'Copy prompt' }: { text: string; label?: string }) {
+/** Copies the text. Without JavaScript the text is still there to select. done: the word once copied. */
+export function Copy({
+  text,
+  label = 'Copy prompt',
+  done: doneLabel = 'Copied',
+}: {
+  text: string;
+  label?: string;
+  done?: string;
+}) {
   const [done, setDone] = useState(false);
   return (
     <button
@@ -19,7 +27,7 @@ export function Copy({ text, label = 'Copy prompt' }: { text: string; label?: st
         )
       }
     >
-      {done ? 'Copied' : label}
+      {done ? doneLabel : label}
     </button>
   );
 }

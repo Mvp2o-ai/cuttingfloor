@@ -1,11 +1,15 @@
+import type { SiteLang } from '../../content/langs.ts';
+import { sitePath } from '../../content/langs.ts';
 import type { Way } from '../../content/ways.ts';
+import { siteText } from '../site-text.ts';
 import { Copy } from '../walkthroughs/copy.tsx';
 import { WayIconMark } from './icons.tsx';
 
 // One way to connect as a card: its icon, what it is, a snippet to copy and where to go next.
-// /how-to-connect and the engineers' guides both show them.
+// /how-to-connect and the engineers' guides both show them; the way comes in the page's language.
 
-export function WayCard({ way }: { way: Way }) {
+export function WayCard({ way, lang = 'en' }: { way: Way; lang?: SiteLang }) {
+  const s = siteText(lang);
   return (
     <li className="hc-card" id={way.id}>
       <div className="hc-card-top">
@@ -16,12 +20,12 @@ export function WayCard({ way }: { way: Way }) {
       <p>{way.text}</p>
       {way.snippet ? (
         <figure className="wt-prompt hc-snippet">
-          <pre>
+          <pre dir="ltr">
             <code>{way.snippet.code}</code>
           </pre>
           <figcaption>
             <span className="label">{way.snippet.label}</span>
-            <Copy text={way.snippet.code} label="Copy" />
+            <Copy text={way.snippet.code} label={s.copy} done={s.copied} />
           </figcaption>
         </figure>
       ) : null}
@@ -29,7 +33,7 @@ export function WayCard({ way }: { way: Way }) {
         {way.links.map((l, i) => (
           <a
             key={l.href}
-            href={l.href}
+            href={l.href.startsWith('/') ? sitePath(l.href, lang) : l.href}
             className={i === 0 ? 'hc-go' : undefined}
             data-track={l.track}
             {...(l.href.startsWith('http') ? { rel: 'noopener' } : {})}

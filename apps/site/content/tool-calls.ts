@@ -31,6 +31,30 @@ export const TOOL_CALLS_TEXT = {
     note: 'أدوات cuttingfloor التي تستخدمها هذه المهمة، بالترتيب. مساعدك يختارها، وما عليك إلا أن تطلب.',
     all: 'كل الأدوات',
   },
+  fr: {
+    label: 'Appels MCP',
+    heading: 'Ce que votre assistant appelle.',
+    note: 'Les outils cuttingfloor utilisés pour cette tâche, dans l’ordre. Votre assistant les choisit ; vous n’avez qu’à demander.',
+    all: 'Tous les outils',
+  },
+  pt: {
+    label: 'Chamadas MCP',
+    heading: 'As ferramentas que o seu assistente usa.',
+    note: 'As ferramentas do cuttingfloor que esta tarefa usa, em ordem. Seu assistente escolhe; você só pede.',
+    all: 'Todas as ferramentas',
+  },
+  th: {
+    label: 'การเรียกใช้ MCP',
+    heading: 'สิ่งที่ผู้ช่วยของคุณเรียกใช้',
+    note: 'เครื่องมือของ cuttingfloor ที่ใช้ในงานนี้ เรียงตามลำดับ ผู้ช่วยของคุณเลือกเอง คุณแค่บอกสิ่งที่ต้องการ',
+    all: 'เครื่องมือทั้งหมด',
+  },
+  ur: {
+    label: 'MCP کالز',
+    heading: 'آپ کا اسسٹنٹ کیا استعمال کرتا ہے۔',
+    note: 'اس کام میں استعمال ہونے والے cuttingfloor کے ٹولز، ترتیب سے۔ آپ کا اسسٹنٹ انہیں خود چنتا ہے، آپ کو بس کہنا ہے۔',
+    all: 'تمام ٹولز',
+  },
 } as const;
 
 /** The section as Markdown, for a page's twin. */

@@ -1,12 +1,27 @@
 import type { Client } from '../../content/clients.ts';
+import type { SiteLang } from '../../content/langs.ts';
 import { SendToSelf } from '../agents/send.tsx';
+import { siteText } from '../site-text.ts';
 import { Copy } from '../walkthroughs/copy.tsx';
 import { AllowAccess } from './allow-access.tsx';
 import { LogoSlot } from './logo.tsx';
 import { Step } from './step.tsx';
 
-/** One app's setup: its steps, notes and help page, and what to paste. The agent pages use it too. */
-export function ClientSection({ client: c, n }: { client: Client; n: number }) {
+/**
+ * One app's setup: its steps, notes and help page, and what to paste. The agent pages use it too.
+ * lang: the words around the app's own (the client comes already in that language, clientsIn).
+ */
+export function ClientSection({
+  client: c,
+  n,
+  lang = 'en',
+}: {
+  client: Client;
+  n: number;
+  lang?: SiteLang;
+}) {
+  const s = siteText(lang);
+  const t = s.connect.client;
   return (
     <section className="cell cl-client" id={c.slug} aria-labelledby={`${c.slug}-name`}>
       <div className="head">
@@ -15,14 +30,14 @@ export function ClientSection({ client: c, n }: { client: Client; n: number }) {
         </span>
         <h2 id={`${c.slug}-name`} className="cl-name">
           <LogoSlot client={c} />
-          <span className="sr-only">: how to connect cuttingfloor</span>
+          <span className="sr-only">{t.srName}</span>
         </h2>
       </div>
       <div className="cl-body">
         <div>
           <ol className="cl-steps">
-            {c.steps.map((s) => (
-              <Step key={s} client={c} step={s} />
+            {c.steps.map((step) => (
+              <Step key={step} client={c} step={step} />
             ))}
           </ol>
           {c.install && (
@@ -32,7 +47,7 @@ export function ClientSection({ client: c, n }: { client: Client; n: number }) {
               </a>
             </p>
           )}
-          {c.localSignIn && <AllowAccess name={c.name} />}
+          {c.localSignIn && <AllowAccess name={c.name} lang={lang} />}
           {c.notes && (
             <ul className="cl-notes">
               {c.notes.map((note) => (
@@ -40,24 +55,24 @@ export function ClientSection({ client: c, n }: { client: Client; n: number }) {
               ))}
             </ul>
           )}
-          {c.computerOnly && <SendToSelf app={c.name} />}
+          {c.computerOnly && <SendToSelf app={c.name} lang={lang} />}
           {c.docs && (
             <p className="wt-links">
               <a href={c.docs} rel="noopener">
-                {c.docsLabel ?? `${c.name}’s own help page`}
+                {c.docsLabel ?? t.helpPage(c.name)}
               </a>
             </p>
           )}
         </div>
         <div className="cl-snippets">
-          {c.snippets.map((s) => (
-            <figure key={s.label} className="wt-prompt">
-              <pre>
-                <code>{s.code}</code>
+          {c.snippets.map((snippet) => (
+            <figure key={snippet.label} className="wt-prompt">
+              <pre dir="ltr">
+                <code>{snippet.code}</code>
               </pre>
               <figcaption>
-                <span className="label">{s.label}</span>
-                <Copy text={s.code} label="Copy" />
+                <span className="label">{snippet.label}</span>
+                <Copy text={snippet.code} label={s.copy} done={s.copied} />
               </figcaption>
             </figure>
           ))}

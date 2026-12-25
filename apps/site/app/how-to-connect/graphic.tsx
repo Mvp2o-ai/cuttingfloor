@@ -1,7 +1,10 @@
 // The three ways in, drawn as one picture: an AI app, your app's REST calls and an LLM's code each send
 // work along a line into the editor, whose timeline fills while the finished video plays out the
 // other side. Wide screens get it left to right; phones get the same picture top to bottom. The
-// motion is CSS only and stops for anyone who asks for less motion.
+// motion is CSS only and stops for anyone who asks for less motion. Its words come in the page's
+// language.
+
+import type { WaysPage } from '../../content/ways.ts';
 
 type Box = { x: number; y: number; w: number; h: number };
 type Source = Box & { title: string; sub: string; glyph: string[] };
@@ -24,14 +27,21 @@ const GLYPHS = {
   terminal: ['M3 4h18v16H3z', 'M7 9l3 3-3 3', 'M12 15h5'],
 };
 
-const SOURCES = [
-  { title: 'AI apps', sub: 'Kazi · ChatGPT · Claude · Codex', glyph: GLYPHS.chat },
-  { title: 'Your app', sub: 'REST · POST /v1/<tool>', glyph: GLYPHS.braces },
-  { title: 'Code execution', sub: 'an LLM’s code, one run', glyph: GLYPHS.terminal },
-];
+/** The three sources' glyphs, in the order of their words (an AI app, your app, an LLM's code). */
+const SOURCE_GLYPHS = [GLYPHS.chat, GLYPHS.braces, GLYPHS.terminal];
 
-function wide(): Layout {
-  const sources = SOURCES.map((s, i) => ({ ...s, x: 20, y: 40 + i * 140, w: 390, h: 100 }));
+type Words = WaysPage['graphic'];
+const sourcesOf = (words: Words) =>
+  words.sources.map((s, i) => ({ ...s, glyph: SOURCE_GLYPHS[i] ?? GLYPHS.chat }));
+
+function wide(words: Words): Layout {
+  const sources = sourcesOf(words).map((s, i) => ({
+    ...s,
+    x: 20,
+    y: 40 + i * 140,
+    w: 390,
+    h: 100,
+  }));
   const core = { x: 520, y: 120, w: 340, h: 200 };
   const video = { x: 970, y: 40, w: 200, h: 356 };
   const cy = core.y + core.h / 2;
@@ -48,8 +58,8 @@ function wide(): Layout {
   };
 }
 
-function tall(): Layout {
-  const sources = SOURCES.map((s, i) => ({ ...s, x: 8, y: 16 + i * 112, w: 350, h: 88 }));
+function tall(words: Words): Layout {
+  const sources = sourcesOf(words).map((s, i) => ({ ...s, x: 8, y: 16 + i * 112, w: 350, h: 88 }));
   const core = { x: 24, y: 400, w: 334, h: 190 };
   const video = { x: 106, y: 670, w: 170, h: 302 };
   const bus = 384;
@@ -77,13 +87,23 @@ const CLIPS = [
   [0.42, 1, 2],
 ] as const;
 
-function Picture({ layout, className }: { layout: Layout; className: string }) {
+function Picture({
+  layout,
+  className,
+  videoWord,
+}: {
+  layout: Layout;
+  className: string;
+  videoWord: string;
+}) {
   const { view, sources, core, video, links, out } = layout;
   const track = (i: number) => core.y + 76 + i * 30;
   const left = core.x + 22;
   const width = core.w - 44;
+  // The picture runs left to right in every language: its boxes are placed for that.
   return (
     <svg
+      direction="ltr"
       className={`hc-graphic ${className}`}
       viewBox={`0 0 ${view[0]} ${view[1]}`}
       aria-hidden="true"
@@ -212,22 +232,19 @@ function Picture({ layout, className }: { layout: Layout; className: string }) {
           className="hc-bar-fill"
         />
         <text x={video.x + video.w / 2} y={video.y + video.h + 30} className="hc-sub hc-mid">
-          your video
+          {videoWord}
         </text>
       </g>
     </svg>
   );
 }
 
-export function WaysGraphic() {
+export function WaysGraphic({ words }: { words: Words }) {
   return (
     <figure className="hc-figure">
-      <Picture layout={wide()} className="hc-wide" />
-      <Picture layout={tall()} className="hc-tall" />
-      <figcaption className="sr-only">
-        Three ways in, one editor: an AI app, your app’s REST calls or code an LLM runs each send
-        the edit to cuttingfloor, which builds the timeline and gives back the finished video.
-      </figcaption>
+      <Picture layout={wide(words)} className="hc-wide" videoWord={words.video} />
+      <Picture layout={tall(words)} className="hc-tall" videoWord={words.video} />
+      <figcaption className="sr-only">{words.caption}</figcaption>
     </figure>
   );
 }

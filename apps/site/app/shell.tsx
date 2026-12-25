@@ -1,6 +1,6 @@
 import { LEGAL_NAME, SUPPORT_EMAIL } from '@cuttingfloor/plans';
 import cli from '../../cli/package.json' with { type: 'json' };
-import { LANGS, type Lang } from '../content/langs.ts';
+import { LANGS, type Lang, type SiteLang, sitePath } from '../content/langs.ts';
 import { NOT_ANDROID, onlyAndroid, playUrl } from './android.tsx';
 import { NOT_FROM_AGENT, onlyFrom } from './from.tsx';
 import { kaziUrl } from './kazi.tsx';
@@ -38,30 +38,494 @@ export function Marker() {
 const LIVE_DEMO = kaziUrl('demos');
 const PHONE_KAZI = kaziUrl('phone');
 
+/** The nav's words in each language the site's pages come in. */
+const NAV: Record<
+  SiteLang,
+  {
+    watch: string;
+    how: string;
+    demos: string;
+    features: string;
+    mcp: string;
+    connect: string;
+    developers: string;
+    pricing: string;
+    signIn: string;
+    account: string;
+    cta: string;
+    live: string;
+    liveHow: string;
+    add: (name: string) => string;
+    addHow: (name: string) => string;
+    phone: string;
+    phoneHow: (name: string) => string;
+    android: string;
+    androidHow: string;
+    language: string;
+  }
+> = {
+  en: {
+    watch: 'Watch it live',
+    how: 'How it works',
+    demos: 'Demos',
+    features: 'Features',
+    mcp: 'What is MCP',
+    connect: 'Connect',
+    developers: 'Developers',
+    pricing: 'Pricing',
+    signIn: 'Sign in',
+    account: 'Your account',
+    cta: 'Start free',
+    live: 'Watch it live now',
+    liveHow:
+      'Kazi gives Big Buck Bunny a happier ending. Free, no sign-up. Then add it to your Kazi, ChatGPT or Claude.',
+    add: (name: string) => `Add cuttingfloor to ${name}`,
+    addHow: (name: string) =>
+      `Paste one address as a connector, then ask ${name} to edit your video.`,
+    phone: 'Try it on this phone in Kazi',
+    phoneHow: (name: string) =>
+      `Free. ${name} adds cuttingfloor on a computer; Kazi works right here.`,
+    android: 'Edit by voice on this phone',
+    androidHow: 'CuttingfloorAI for Android: hold to talk, say the edit. Free on Google Play.',
+    language: 'Language',
+  },
+  es: {
+    watch: 'Míralo en vivo',
+    how: 'Cómo funciona',
+    demos: 'Ejemplos',
+    features: 'Funciones',
+    mcp: 'Qué es MCP',
+    connect: 'Conectar',
+    developers: 'Desarrolladores',
+    pricing: 'Precios',
+    signIn: 'Iniciar sesión',
+    account: 'Tu cuenta',
+    cta: 'Empieza gratis',
+    live: 'Míralo en vivo ahora',
+    liveHow:
+      'Kazi le da un final más feliz al corto Big Buck Bunny. Gratis, sin registrarte. Luego agrega cuttingfloor a tu Kazi, ChatGPT o Claude.',
+    add: (name: string) => `Agrega cuttingfloor a ${name}`,
+    addHow: (name: string) =>
+      `Pega un enlace como conector personalizado y pídele a ${name} que edite tu video.`,
+    phone: 'Pruébalo en este celular con Kazi',
+    phoneHow: (name: string) =>
+      `Gratis. En ${name}, cuttingfloor se agrega desde la computadora; Kazi funciona aquí mismo.`,
+    android: 'Edita con tu voz en este celular',
+    androidHow:
+      'CuttingfloorAI para Android: mantén presionado y di qué quieres editar. Gratis en Google Play.',
+    language: 'Idioma',
+  },
+  ar: {
+    watch: 'شاهد العرض المباشر',
+    how: 'كيف يعمل',
+    demos: 'أمثلة',
+    features: 'المزايا',
+    mcp: 'ما هو MCP',
+    connect: 'الربط',
+    developers: 'للمطورين',
+    pricing: 'الأسعار',
+    signIn: 'تسجيل الدخول',
+    account: 'حسابك',
+    cta: 'ابدأ مجاناً',
+    live: 'شاهد العرض المباشر الآن',
+    liveHow:
+      'يمنح Kazi الفيلم القصير Big Buck Bunny نهاية أسعد. مجاناً ودون تسجيل. ثم أضف cuttingfloor إلى Kazi أو ChatGPT أو Claude.',
+    add: (name: string) => `أضف cuttingfloor إلى ${name}`,
+    addHow: (name: string) =>
+      `الصق رابطاً واحداً في خانة الموصّل المخصص، ثم اطلب من ${name} مونتاج فيديوك.`,
+    phone: 'جرّبه على هذا الهاتف مع Kazi',
+    phoneHow: (name: string) =>
+      `مجاناً. إضافة cuttingfloor إلى ${name} تتم من الكمبيوتر، أما Kazi فيعمل هنا مباشرةً.`,
+    android: 'عدّل فيديوهاتك بصوتك على هذا الهاتف',
+    androidHow:
+      'تطبيق CuttingfloorAI لأندرويد: اضغط مطولاً وقل التعديل الذي تريده. مجاناً على Google Play.',
+    language: 'اللغة',
+  },
+  fr: {
+    watch: 'Voir en direct',
+    how: 'Comment ça marche',
+    demos: 'Exemples',
+    features: 'Fonctionnalités',
+    mcp: 'MCP, c’est quoi ?',
+    connect: 'Installer',
+    developers: 'Développeurs',
+    pricing: 'Tarifs',
+    signIn: 'Se connecter',
+    account: 'Votre compte',
+    cta: 'Commencer gratuitement',
+    live: 'Voir en direct maintenant',
+    liveHow:
+      'Kazi offre à Big Buck Bunny une fin plus heureuse. Gratuit, sans inscription. Ensuite, ajoutez cuttingfloor à Kazi, à ChatGPT ou à Claude.',
+    add: (name: string) => `Ajouter cuttingfloor à ${name}`,
+    addHow: (name: string) =>
+      `Ajoutez l’adresse comme connecteur, puis demandez à ${name} de monter votre vidéo.`,
+    phone: 'Essayez sur ce téléphone avec Kazi',
+    phoneHow: (name: string) =>
+      `Gratuit. Dans ${name}, cuttingfloor s’ajoute depuis un ordinateur ; Kazi marche ici même.`,
+    android: 'Montez à la voix sur ce téléphone',
+    androidHow:
+      'CuttingfloorAI pour Android : maintenez le bouton, parlez, décrivez votre montage. Gratuit sur Google Play.',
+    language: 'Langue',
+  },
+  pt: {
+    watch: 'Veja ao vivo',
+    how: 'Como funciona',
+    demos: 'Exemplos',
+    features: 'Recursos',
+    mcp: 'O que é MCP',
+    connect: 'Conectar',
+    developers: 'Desenvolvedores',
+    pricing: 'Preços',
+    signIn: 'Entrar',
+    account: 'Sua conta',
+    cta: 'Comece grátis',
+    live: 'Veja ao vivo agora',
+    liveHow:
+      'O Kazi dá ao Big Buck Bunny um final mais feliz. Grátis, sem cadastro. Depois adicione o cuttingfloor ao seu Kazi, ChatGPT ou Claude.',
+    add: (name: string) => `Adicione o cuttingfloor ao ${name}`,
+    addHow: (name: string) =>
+      `Cole o endereço como conector e peça ao ${name} para editar seu vídeo.`,
+    phone: 'Teste neste celular com o Kazi',
+    phoneHow: (name: string) =>
+      `Grátis. Para adicionar o cuttingfloor ao ${name}, use o computador; o Kazi funciona aqui mesmo.`,
+    android: 'Edite com a voz neste celular',
+    androidHow:
+      'CuttingfloorAI para Android: segure o botão e diga a edição que você quer. Grátis no Google Play.',
+    language: 'Idioma',
+  },
+  th: {
+    watch: 'ดูสด',
+    how: 'ทำงานอย่างไร',
+    demos: 'ตัวอย่าง',
+    features: 'ฟีเจอร์',
+    mcp: 'MCP คืออะไร',
+    connect: 'เชื่อมต่อ',
+    developers: 'นักพัฒนา',
+    pricing: 'ราคา',
+    signIn: 'เข้าสู่ระบบ',
+    account: 'บัญชีของคุณ',
+    cta: 'เริ่มใช้ฟรี',
+    live: 'ดูสดตอนนี้',
+    liveHow:
+      'Kazi เปลี่ยน Big Buck Bunny ให้จบแบบแฮปปี้เอนดิ้ง ฟรี ไม่ต้องสมัคร จากนั้นใช้ cuttingfloor ใน Kazi หรือเพิ่มลงใน ChatGPT หรือ Claude ของคุณ',
+    add: (name: string) => `เพิ่ม cuttingfloor ลงใน ${name}`,
+    addHow: (name: string) => `วาง URL เดียวเป็นคอนเนกเตอร์ แล้วบอก ${name} ให้ตัดต่อวิดีโอของคุณ`,
+    phone: 'ลองบนมือถือเครื่องนี้ใน Kazi',
+    phoneHow: (name: string) => `Kazi ใช้ได้ที่นี่เลย ฟรี ส่วน ${name} ต้องเพิ่ม cuttingfloor จากคอมพิวเตอร์`,
+    android: 'สั่งตัดต่อด้วยเสียงบนมือถือเครื่องนี้',
+    androidHow: 'CuttingfloorAI สำหรับ Android กดค้างแล้วพูดสิ่งที่อยากตัดต่อ ฟรีบน Google Play',
+    language: 'ภาษา',
+  },
+};
+
+/** The footer's links, in order; GitHub (DOCS_URL) and the Spanish hub sit among them. */
+const FOOT_LINKS = [
+  ['agents', '/agents'],
+  ['fixes', '/fixes'],
+  ['captions', '/guides/add-captions-to-a-video'],
+  ['spotlights', '/spotlights'],
+  ['presentations', '/presentation-video'],
+  ['sounds', '/sound-effects'],
+  ['community', '/community-sounds'],
+  ['walkthroughs', '/walkthroughs'],
+  ['blog', '/blog'],
+  ['skills', '/skills'],
+  ['features', '/features'],
+  ['mcp', '/mcp'],
+  ['pricing', '/pricing'],
+  ['connect', '/connect'],
+  ['developers', '/how-to-connect#builders'],
+  ['selfHost', '/self-host'],
+  ['compare', '/compare'],
+  ['alternatives', '/alternatives'],
+  ['support', '/support'],
+  ['status', '/status'],
+  ['terms', '/terms'],
+  ['privacy', '/privacy'],
+  ['deleteAccount', '/delete-account'],
+  ['refunds', '/refunds'],
+  ['acceptableUse', '/acceptable-use'],
+] as const;
+
+/** The footer's words in each site language; the pages they link to are English unless translated. */
+const FOOT: Record<
+  SiteLang,
+  {
+    tagline: string;
+    about: string;
+    rights: string;
+    links: Record<(typeof FOOT_LINKS)[number][0], string>;
+  }
+> = {
+  en: {
+    tagline: 'Video editing, solved.',
+    about: 'About',
+    rights: 'All rights reserved.',
+    links: {
+      agents: 'Agents',
+      fixes: 'Fixes',
+      captions: 'Captions',
+      spotlights: 'Spotlights',
+      presentations: 'Presentation videos',
+      sounds: 'Sound effects',
+      community: 'Community sounds',
+      walkthroughs: 'Walkthroughs',
+      blog: 'Blog',
+      skills: 'Skills',
+      features: 'Features',
+      mcp: 'What is MCP',
+      pricing: 'Pricing',
+      connect: 'Connect',
+      developers: 'Developers',
+      selfHost: 'Self-host',
+      compare: 'Compare',
+      alternatives: 'Alternatives',
+      support: 'Support',
+      status: 'Status',
+      terms: 'Terms',
+      privacy: 'Privacy',
+      deleteAccount: 'Delete account',
+      refunds: 'Refunds',
+      acceptableUse: 'Acceptable use',
+    },
+  },
+  es: {
+    tagline: 'La edición de video, resuelta.',
+    about: 'Acerca de',
+    rights: 'Todos los derechos reservados.',
+    links: {
+      agents: 'Agentes',
+      fixes: 'Arreglos rápidos',
+      captions: 'Subtítulos',
+      spotlights: 'Homenajes',
+      presentations: 'Videos con diapositivas',
+      sounds: 'Efectos de sonido',
+      community: 'Sonidos de la comunidad',
+      walkthroughs: 'Paso a paso',
+      blog: 'Blog',
+      skills: 'Skills',
+      features: 'Funciones',
+      mcp: 'Qué es MCP',
+      pricing: 'Precios',
+      connect: 'Conectar',
+      developers: 'Desarrolladores',
+      selfHost: 'Autoalojamiento',
+      compare: 'Comparar',
+      alternatives: 'Alternativas',
+      support: 'Soporte',
+      status: 'Estado del servicio',
+      terms: 'Términos',
+      privacy: 'Privacidad',
+      deleteAccount: 'Eliminar cuenta',
+      refunds: 'Reembolsos',
+      acceptableUse: 'Uso aceptable',
+    },
+  },
+  ar: {
+    tagline: 'مونتاج الفيديو أصبح سهلاً.',
+    about: 'نبذة',
+    rights: 'جميع الحقوق محفوظة.',
+    links: {
+      agents: 'المساعدون',
+      fixes: 'حلول سريعة',
+      captions: 'الترجمة النصية',
+      spotlights: 'فيديوهات التكريم',
+      presentations: 'فيديوهات العروض التقديمية',
+      sounds: 'المؤثرات الصوتية',
+      community: 'أصوات المجتمع',
+      walkthroughs: 'شروحات خطوة بخطوة',
+      blog: 'المدونة',
+      skills: 'المهارات',
+      features: 'المزايا',
+      mcp: 'ما هو MCP',
+      pricing: 'الأسعار',
+      connect: 'الربط',
+      developers: 'للمطورين',
+      selfHost: 'استضافة ذاتية',
+      compare: 'مقارنات',
+      alternatives: 'البدائل',
+      support: 'الدعم',
+      status: 'حالة الخدمة',
+      terms: 'الشروط',
+      privacy: 'الخصوصية',
+      deleteAccount: 'حذف الحساب',
+      refunds: 'سياسة الاسترداد',
+      acceptableUse: 'سياسة الاستخدام المقبول',
+    },
+  },
+  fr: {
+    tagline: 'Le montage vidéo, c’est réglé.',
+    about: 'À propos',
+    rights: 'Tous droits réservés.',
+    links: {
+      agents: 'Assistants',
+      fixes: 'Corrections',
+      captions: 'Sous-titres',
+      spotlights: 'Portraits',
+      presentations: 'Vidéos de présentation',
+      sounds: 'Effets sonores',
+      community: 'Sons de la communauté',
+      walkthroughs: 'Tutoriels',
+      blog: 'Blog',
+      skills: 'Skills',
+      features: 'Fonctionnalités',
+      mcp: 'MCP, c’est quoi ?',
+      pricing: 'Tarifs',
+      connect: 'Installer',
+      developers: 'Développeurs',
+      selfHost: 'Auto-hébergement',
+      compare: 'Comparer',
+      alternatives: 'Alternatives',
+      support: 'Aide',
+      status: 'État du service',
+      terms: 'Conditions d’utilisation',
+      privacy: 'Confidentialité',
+      deleteAccount: 'Supprimer mon compte',
+      refunds: 'Remboursements',
+      acceptableUse: 'Règles d’utilisation',
+    },
+  },
+  pt: {
+    tagline: 'Edição de vídeo sem complicação.',
+    about: 'Sobre',
+    rights: 'Todos os direitos reservados.',
+    links: {
+      agents: 'Assistentes',
+      fixes: 'Soluções rápidas',
+      captions: 'Legendas',
+      spotlights: 'Homenagens',
+      presentations: 'Vídeos de apresentação',
+      sounds: 'Efeitos sonoros',
+      community: 'Sons da comunidade',
+      walkthroughs: 'Passo a passo',
+      blog: 'Blog',
+      skills: 'Skills',
+      features: 'Recursos',
+      mcp: 'O que é MCP',
+      pricing: 'Preços',
+      connect: 'Conectar',
+      developers: 'Desenvolvedores',
+      selfHost: 'Hospede você mesmo',
+      compare: 'Comparar',
+      alternatives: 'Alternativas',
+      support: 'Suporte',
+      status: 'Status',
+      terms: 'Termos',
+      privacy: 'Privacidade',
+      deleteAccount: 'Excluir conta',
+      refunds: 'Reembolsos',
+      acceptableUse: 'Uso aceitável',
+    },
+  },
+  th: {
+    tagline: 'ตัดต่อวิดีโอ จบในที่เดียว',
+    about: 'เกี่ยวกับ',
+    rights: 'สงวนลิขสิทธิ์',
+    links: {
+      agents: 'ผู้ช่วย AI',
+      fixes: 'วิธีแก้ปัญหา',
+      captions: 'ซับไตเติล',
+      spotlights: 'วิดีโอสปอตไลต์',
+      presentations: 'วิดีโอนำเสนอ',
+      sounds: 'เอฟเฟกต์เสียง',
+      community: 'คลังเสียงจากชุมชน',
+      walkthroughs: 'สอนทีละขั้น',
+      blog: 'บล็อก',
+      skills: 'สกิล',
+      features: 'ฟีเจอร์',
+      mcp: 'MCP คืออะไร',
+      pricing: 'ราคา',
+      connect: 'เชื่อมต่อ',
+      developers: 'นักพัฒนา',
+      selfHost: 'โฮสต์เอง',
+      compare: 'เปรียบเทียบ',
+      alternatives: 'ทางเลือกอื่น',
+      support: 'ศูนย์ช่วยเหลือ',
+      status: 'สถานะระบบ',
+      terms: 'ข้อกำหนดการใช้งาน',
+      privacy: 'นโยบายความเป็นส่วนตัว',
+      deleteAccount: 'ลบบัญชี',
+      refunds: 'นโยบายการคืนเงิน',
+      acceptableUse: 'นโยบายการใช้งานที่ยอมรับได้',
+    },
+  },
+};
+
+/** The language switch: the page in each language it comes in (an hreflang map), this one marked. */
+function Languages({
+  lang,
+  current,
+  languages,
+}: {
+  lang: SiteLang;
+  current: Lang;
+  languages: Record<string, string>;
+}) {
+  const others = (Object.keys(languages) as Lang[]).filter((l) => l in LANGS && l !== current);
+  if (others.length === 0) return null;
+  return (
+    <details className="nav-lang">
+      <summary aria-label={NAV[lang].language}>{LANGS[current].name}</summary>
+      <ul>
+        {others.map((l) => (
+          <li key={l}>
+            <a href={languages[l]} hrefLang={l} lang={l} dir={LANGS[l].dir}>
+              {LANGS[l].name}
+            </a>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 /** cta: the button's words. Pages for creators say "Get started", without trial language. */
 /** strip: the live demo strip under the nav; policy pages leave it out, so they hold only the policy. */
-export function Nav({ cta = 'Start free', strip = true }: { cta?: string; strip?: boolean }) {
+/**
+ * lang: the language of the nav's words; current: the page's own language when it has no nav of
+ * its own (a guide-only language); languages: the page in each language it comes in, for the switch.
+ */
+export function Nav({
+  cta,
+  strip = true,
+  lang = 'en',
+  current = lang,
+  languages,
+}: {
+  cta?: string;
+  strip?: boolean;
+  lang?: SiteLang;
+  current?: Lang;
+  languages?: Record<string, string>;
+}) {
+  const t = NAV[lang];
+  const at = (path: string) => sitePath(path, lang);
   return (
-    <header className="nav">
+    <header
+      className="nav"
+      lang={lang === 'en' ? undefined : lang}
+      dir={lang === 'en' ? undefined : LANGS[lang].dir}
+    >
       <div className="nav-inner">
-        <a className="wordmark" href="/" translate="no">
+        <a className="wordmark" href={at('/')} translate="no">
           <Marker />
           <Logotype />
         </a>
         <nav className="nav-links" aria-label="Sections">
           <a className="nav-live" href={LIVE_DEMO} rel="noopener" data-track="Live demo: menu">
-            Watch it live
+            {t.watch}
           </a>
-          <a href="/#session">How it works</a>
-          <a href="/demos">Demos</a>
-          <a href="/features">Features</a>
-          <a href="/mcp">What is MCP</a>
-          <a href="/connect">Connect</a>
-          <a href="/how-to-connect#builders">Developers</a>
-          <a href="/pricing">Pricing</a>
-          <NavSignIn href={SIGN_IN} />
+          <a href={`${at('/')}#session`}>{t.how}</a>
+          <a href={at('/demos')}>{t.demos}</a>
+          <a href={at('/features')}>{t.features}</a>
+          <a href={at('/mcp')}>{t.mcp}</a>
+          <a href={at('/connect')}>{t.connect}</a>
+          <a href={at('/how-to-connect#builders')}>{t.developers}</a>
+          <a href={at('/pricing')}>{t.pricing}</a>
+          <NavSignIn href={SIGN_IN} label={t.signIn} />
         </nav>
-        <NavCta cta={cta} signUp={SIGN_UP} account={SIGN_IN} />
+        {languages && <Languages lang={lang} current={current} languages={languages} />}
+        <NavCta cta={cta ?? t.cta} signUp={SIGN_UP} account={SIGN_IN} accountLabel={t.account} />
       </div>
       {strip ? (
         <>
@@ -74,37 +538,25 @@ export function Nav({ cta = 'Start free', strip = true }: { cta?: string; strip?
             {...NOT_ANDROID}
           >
             <b>
-              Watch it live now <span aria-hidden="true">→</span>
+              {t.live} <span aria-hidden="true">→</span>
             </b>
-            <small>
-              Kazi gives Big Buck Bunny a happier ending. Free, no sign-up. Then add it to your
-              Kazi, ChatGPT or Claude.
-            </small>
+            <small>{t.liveHow}</small>
           </a>
-          <a
-            className="live-strip on-computer"
-            href="/connect#chatgpt"
-            data-track="From ChatGPT: strip"
-            {...onlyFrom('chatgpt')}
-            {...NOT_ANDROID}
-          >
-            <b>
-              Add cuttingfloor to ChatGPT <span aria-hidden="true">→</span>
-            </b>
-            <small>Paste one address as a connector, then ask ChatGPT to edit your video.</small>
-          </a>
-          <a
-            className="live-strip on-computer"
-            href="/connect#claude"
-            data-track="From Claude: strip"
-            {...onlyFrom('claude')}
-            {...NOT_ANDROID}
-          >
-            <b>
-              Add cuttingfloor to Claude <span aria-hidden="true">→</span>
-            </b>
-            <small>Paste one address as a connector, then ask Claude to edit your video.</small>
-          </a>
+          {(['ChatGPT', 'Claude'] as const).map((name) => (
+            <a
+              key={`computer-${name}`}
+              className="live-strip on-computer"
+              href={`${at('/connect')}#${name === 'ChatGPT' ? 'chatgpt' : 'claude'}`}
+              data-track={`From ${name}: strip`}
+              {...onlyFrom(name === 'ChatGPT' ? 'chatgpt' : 'claude')}
+              {...NOT_ANDROID}
+            >
+              <b>
+                {t.add(name)} <span aria-hidden="true">→</span>
+              </b>
+              <small>{t.addHow(name)}</small>
+            </a>
+          ))}
           {/* ChatGPT and Claude add servers only on a computer; Kazi works on this phone. */}
           {(['ChatGPT', 'Claude'] as const).map((name) => (
             <a
@@ -117,9 +569,9 @@ export function Nav({ cta = 'Start free', strip = true }: { cta?: string; strip?
               {...NOT_ANDROID}
             >
               <b>
-                Try it on this phone in Kazi <span aria-hidden="true">→</span>
+                {t.phone} <span aria-hidden="true">→</span>
               </b>
-              <small>Free. {name} adds cuttingfloor on a computer; Kazi works right here.</small>
+              <small>{t.phoneHow(name)}</small>
             </a>
           ))}
           {/* An Android phone, wherever it came from: the app that edits by voice (android.tsx). */}
@@ -131,11 +583,9 @@ export function Nav({ cta = 'Start free', strip = true }: { cta?: string; strip?
             {...onlyAndroid()}
           >
             <b>
-              Edit by voice on this phone <span aria-hidden="true">→</span>
+              {t.android} <span aria-hidden="true">→</span>
             </b>
-            <small>
-              CuttingfloorAI for Android: hold to talk, say the edit. Free on Google Play.
-            </small>
+            <small>{t.androidHow}</small>
           </a>
         </>
       ) : null}
@@ -143,51 +593,53 @@ export function Nav({ cta = 'Start free', strip = true }: { cta?: string; strip?
   );
 }
 
-export function Footer({ cta = 'Start free' }: { cta?: string }) {
+export function Footer({
+  cta,
+  lang = 'en',
+  current = lang,
+  languages,
+}: {
+  cta?: string;
+  lang?: SiteLang;
+  current?: Lang;
+  languages?: Record<string, string>;
+}) {
+  const t = FOOT[lang];
+  const others = languages
+    ? (Object.keys(languages) as Lang[]).filter((l) => l in LANGS && l !== current)
+    : [];
   return (
     <footer className="cell footer marks">
       <span className="mark-b" />
       <div>
         <p className="display">
-          Video editing, solved.
+          {t.tagline}
           <Check />
         </p>
         <div className="footer-links">
-          <a href={SIGN_UP}>{cta}</a>
-          <a href="/agents">Agents</a>
-          <a href="/fixes">Fixes</a>
-          <a href="/guides/add-captions-to-a-video">Captions</a>
-          <a href="/spotlights">Spotlights</a>
-          <a href="/presentation-video">Presentation videos</a>
-          <a href="/sound-effects">Sound effects</a>
-          <a href="/community-sounds">Community sounds</a>
-          <a href="/es/editar-videos-con-ia" hrefLang="es">
-            En español
-          </a>
-          <a href="/walkthroughs">Walkthroughs</a>
-          <a href="/blog">Blog</a>
-          <a href="/skills">Skills</a>
-          <a href="/features">Features</a>
-          <a href="/mcp">What is MCP</a>
-          <a href="/pricing">Pricing</a>
-          <a href="/connect">Connect</a>
-          <a href="/how-to-connect#builders">Developers</a>
-          <a href="/self-host">Self-host</a>
-          <a href="/compare">Compare</a>
-          <a href="/alternatives">Alternatives</a>
+          <a href={SIGN_UP}>{cta ?? NAV[lang].cta}</a>
+          {FOOT_LINKS.map(([key, href]) => (
+            <a key={key} href={sitePath(href, lang)}>
+              {t.links[key]}
+            </a>
+          ))}
           <a href={DOCS_URL}>GitHub</a>
-          <a href="/support">Support</a>
-          <a href="/status">Status</a>
-          <a href="/terms">Terms</a>
-          <a href="/privacy">Privacy</a>
-          <a href="/delete-account">Delete account</a>
-          <a href="/refunds">Refunds</a>
-          <a href="/acceptable-use">Acceptable use</a>
+          {others.length > 0 ? (
+            others.map((l) => (
+              <a key={l} href={languages?.[l]} hrefLang={l} lang={l} dir={LANGS[l].dir}>
+                {LANGS[l].name}
+              </a>
+            ))
+          ) : (
+            <a href="/es/editar-videos-con-ia" hrefLang="es" lang="es">
+              En español
+            </a>
+          )}
         </div>
       </div>
       <div className="win">
         <div className="win-bar">
-          <span>About</span>
+          <span>{t.about}</span>
           <span className="grip" />
         </div>
         <p>
@@ -198,7 +650,7 @@ export function Footer({ cta = 'Start free' }: { cta?: string }) {
           </a>
           .
           <br />
-          All rights reserved.
+          {t.rights}
           <br />
           <a href={`mailto:${SUPPORT_EMAIL}`}>{SUPPORT_EMAIL}</a>
         </p>
@@ -210,8 +662,17 @@ export function Footer({ cta = 'Start free' }: { cta?: string }) {
 export type Crumb = { name: string; href: string };
 
 /** The trail, shown and as BreadcrumbList. The last crumb is the page itself. */
-export function Breadcrumbs({ trail, home = 'Home' }: { trail: Crumb[]; home?: string }) {
-  const all = [{ name: home, href: '/' }, ...trail];
+/** home and homeHref: the first crumb's words and address in the page's language. */
+export function Breadcrumbs({
+  trail,
+  home = 'Home',
+  homeHref = '/',
+}: {
+  trail: Crumb[];
+  home?: string;
+  homeHref?: string;
+}) {
+  const all = [{ name: home, href: homeHref }, ...trail];
   const data = {
     '@context': 'https://schema.org',
     '@type': 'BreadcrumbList',

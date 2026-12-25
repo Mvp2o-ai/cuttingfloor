@@ -1,6 +1,7 @@
 import type { MetadataRoute } from 'next';
 import { DEMOS, finished } from '../content/demos.ts';
 import { GUIDES, guideLanguages, guidePath } from '../content/guides.ts';
+import { englishPage, pageLanguages } from '../content/langs.ts';
 import { ROUTES } from './routes.ts';
 import { SITE_URL } from './seo.ts';
 
@@ -24,7 +25,7 @@ function videos(path: string) {
 // A page in more than one language names each of them, so search engines show the visitor's own.
 function alternates(path: string) {
   const g = GUIDES.find((x) => guidePath(x) === path);
-  const languages = g && guideLanguages(g);
+  const languages = g ? guideLanguages(g) : pageLanguages(englishPage(path) ?? path);
   if (!languages || Object.keys(languages).length < 2) return undefined;
   return {
     languages: Object.fromEntries(

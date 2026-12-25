@@ -1578,6 +1578,276 @@ export const GUIDES: Guide[] = [
       },
     ],
   },
+  {
+    slug: 'transformer-sa-these-en-video',
+    lang: 'fr',
+    of: 'turn-your-thesis-into-a-video',
+    title: 'Comment transformer sa thèse ou son mémoire en vidéo avec l’IA',
+    metaTitle:
+      'Transformez votre thèse ou vos diapositives de soutenance en vidéo commentée avec l’IA | cuttingfloor',
+    metaDescription:
+      'Donnez à Kazi, à ChatGPT ou à Claude vos diapositives et un enregistrement de vous en train de les présenter, dans n’importe quelle langue. Chaque diapositive s’affiche pendant que vous en parlez, avec des écrans titres pour chaque partie, des sous-titres et une musique douce, puis la vidéo est exportée pour votre jury.',
+    answer:
+      'Connectez cuttingfloor à l’assistant IA que vous utilisez déjà (Kazi, ChatGPT ou Claude) et envoyez-lui vos diapositives et un enregistrement de votre présentation, dans n’importe quelle langue. Il affiche chaque diapositive pendant que vous en parlez, l’anime au fil de votre parole (les chiffres grimpent, les points clés apparaissent quand vous les évoquez), ajoute un écran titre par partie, vos photos de terrain, des sous-titres en français ou en anglais (et un fichier SRT) et une musique douce, puis exporte la vidéo.',
+    updated: '2026-12-25',
+    steps: [
+      {
+        title: 'Connectez votre assistant (une seule fois)',
+        body: 'Ouvrez Kazi, où cuttingfloor est déjà intégré, ou ajoutez-le à ChatGPT ou à Claude (ci-dessous). Cela prend une minute, et vous ne vous connectez que la première fois.',
+      },
+      {
+        title: 'Envoyez vos diapositives et votre enregistrement',
+        body: 'Exportez vos diapositives en images ou en vidéo, et enregistrez-vous en train de les présenter, dans la langue de votre choix : un téléphone ou un ordinateur portable suffit. Déposez les deux fichiers dans la zone de dépôt que votre assistant affiche dans la conversation ou sur votre page d’import, ou envoyez des liens vers les fichiers.',
+      },
+      {
+        title: 'Dites ce que la vidéo doit contenir',
+        body: 'Chaque diapositive à l’écran pendant que vous en parlez, un écran titre pour chaque partie (introduction, méthode, résultats, conclusion), des sous-titres pour votre jury, une musique douce en fond. Demandez que les diapositives s’animent au fil de votre parole : des chiffres qui grimpent, des points clés qui apparaissent quand vous les évoquez. Envoyez aussi vos photos de terrain.',
+      },
+      {
+        title: 'Regardez-la et demandez des changements',
+        body: 'Votre assistant vérifie l’image et mesure le son avant de vous remettre quoi que ce soit. Demandez des changements avec vos mots (« plus longtemps sur la carte », « des sous-titres plus grands », « pas de musique pendant les résultats »). Chaque version est conservée.',
+      },
+      {
+        title: 'Récupérez les fichiers',
+        body: 'Le MP4 pour votre jury ou votre colloque, les sous-titres en fichier SRT et, si vous le souhaitez, un court clip vertical de votre résultat principal pour les réseaux sociaux.',
+      },
+    ],
+    prompt:
+      'Voici les diapositives de ma soutenance de thèse et un enregistrement de moi en train de les présenter en français. Faites-en une vidéo : mettez chaque diapositive à l’écran pendant que j’en parle, ajoutez un écran titre pour chaque partie (introduction, méthode, résultats, conclusion), animez les diapositives pour que les chiffres et les points clés apparaissent quand j’en parle, utilisez mes photos de terrain là où elles conviennent, sous-titrez en français ce que je dis et mettez une musique douce au piano en fond. Donnez-moi aussi les sous-titres en fichier SRT.',
+    demos: [
+      'turn-your-thesis-into-a-narrated-video',
+      'make-a-motion-graphics-explainer-video',
+      'remove-pauses-and-restarts-from-a-talking-video',
+    ],
+    faqs: [
+      {
+        q: 'Puis-je présenter dans ma propre langue ?',
+        a: 'Oui. Enregistrez-vous en français, en arabe, en anglais ou dans la langue de votre soutenance. La transcription reconnaît la langue : votre assistant retrouve où commence chaque partie de votre exposé, et il peut écrire les sous-titres dans votre langue, en anglais ou dans les deux.',
+      },
+      {
+        q: 'Mon assistant peut-il lire le texte à ma place, en français ?',
+        a: 'Oui. La voix intégrée parle français, mais aussi anglais, espagnol, hindi, italien, portugais et mandarin. Vous pouvez aussi vous enregistrer vous-même (un téléphone suffit) ou apporter un fichier de voix off, et votre assistant cale tout sur votre voix.',
+      },
+      {
+        q: 'Mes diapositives et mon enregistrement ne sont pas synchronisés. Est-ce un problème ?',
+        a: 'Non, c’est justement son rôle. Votre assistant repère où commence chaque partie de votre exposé grâce à vos pauses et à vos mots, et laisse chaque diapositive à l’écran aussi longtemps que vous en parlez.',
+      },
+      {
+        q: 'Mon assistant peut-il animer mes diapositives ?',
+        a: 'Oui. Il reconstruit chaque diapositive avec votre mise en page et vos mots, et l’anime au rythme de votre voix : les chiffres grimpent jusqu’à leur valeur, les points clés et les encadrés apparaissent quand vous les évoquez, les barres grandissent pendant que vous les décrivez, et un pointeur montre le résultat dont vous parlez. Il conçoit aussi les écrans titres et de chapitre à vos couleurs.',
+      },
+      {
+        q: 'Puis-je partager la vidéo avec mon jury ou ma classe ?',
+        a: 'Oui. Partagez-la en mode discussion, avec vos documents d’appui : vos lecteurs la regardent et peuvent poser des questions à Kazi sur votre thèse. La page sur les vidéos de présentation explique comment faire (en anglais).',
+      },
+      {
+        q: 'Combien ça coûte ?',
+        a: `Le montage est gratuit, sans carte bancaire : chaque modification, chaque version, chaque aperçu. La vidéo exportée porte le filigrane cuttingfloor ; elle se regarde et se partage telle quelle, et retirer le filigrane coûte des crédits selon la durée de la vidéo. Un nouveau compte reçoit ${FREE_CREDITS} crédits à l’inscription ; ensuite, vous pouvez acheter des packs de crédits sans date d’expiration (voir la page des tarifs, en anglais).`,
+      },
+    ],
+  },
+  {
+    slug: 'transformar-sua-tese-em-video',
+    lang: 'pt',
+    of: 'turn-your-thesis-into-a-video',
+    title: 'Como transformar sua tese, dissertação ou TCC em vídeo com IA',
+    metaTitle: 'Transforme sua tese ou os slides da sua defesa em vídeo com IA | cuttingfloor',
+    metaDescription:
+      'Mande para o Kazi, o ChatGPT ou o Claude os seus slides e uma gravação sua apresentando, em qualquer idioma. O assistente mostra cada slide na tela enquanto você fala dele, cria uma tela de título para cada capítulo, adiciona legendas e uma música suave, e exporta um vídeo para a sua banca.',
+    answer:
+      'Conecte o cuttingfloor ao assistente de IA que você já usa (Kazi, ChatGPT ou Claude) e mande seus slides e uma gravação da sua apresentação, em qualquer idioma. O assistente mostra cada slide enquanto você fala dele, anima os slides no ritmo da sua fala (números sobem, tópicos aparecem quando você os cita), cria uma tela de título para cada capítulo, insere suas fotos de campo, adiciona legendas em português ou inglês (e um arquivo SRT), põe uma música suave sob sua voz e exporta o vídeo.',
+    updated: '2026-12-25',
+    steps: [
+      {
+        title: 'Conecte seu assistente uma vez',
+        body: 'Abra o Kazi, que já vem com o cuttingfloor, ou adicione o cuttingfloor ao ChatGPT ou ao Claude (veja abaixo). Leva um minuto, e você só faz login na primeira vez.',
+      },
+      {
+        title: 'Mande os slides e a gravação',
+        body: 'Exporte os slides como imagens ou como vídeo e grave um vídeo seu apresentando: pelo celular ou pelo notebook já serve, em qualquer idioma. Arraste os arquivos para a caixa de upload que o seu assistente mostra no chat ou para a sua página de upload, ou mande os links.',
+      },
+      {
+        title: 'Diga o que você quer no vídeo',
+        body: 'Cada slide na tela enquanto você fala dele, uma tela de título para cada parte (introdução, metodologia, resultados, conclusão), legendas para a banca e uma música suave por baixo da sua voz. Peça para os slides ganharem vida enquanto você fala: números subindo, tópicos aparecendo na hora em que você fala deles. Mande também as suas fotos de campo.',
+      },
+      {
+        title: 'Assista e peça ajustes',
+        body: 'O seu assistente confere os quadros e mede o som antes de entregar qualquer coisa para você. Peça ajustes com as suas palavras (“fica mais tempo no mapa”, “legenda maior”, “sem música nos resultados”). Todas as versões ficam guardadas.',
+      },
+      {
+        title: 'Baixe os arquivos',
+        body: 'O MP4 para a banca ou para o congresso, as legendas em um arquivo SRT e, se quiser, um clipe vertical curto com o seu principal resultado para postar nas redes.',
+      },
+    ],
+    prompt:
+      'Aqui estão os slides da minha defesa de tese e uma gravação minha apresentando. Faça um vídeo: mostre cada slide na tela enquanto eu falo dele, coloque uma tela de título para cada parte (introdução, metodologia, resultados, conclusão), dê vida aos slides com os números e os tópicos aparecendo na hora em que eu falo deles, use as minhas fotos de campo onde couberem, legende em português o que eu falo e coloque uma música suave de piano por baixo da minha voz. Me mande as legendas em um arquivo SRT também.',
+    demos: [
+      'turn-your-thesis-into-a-narrated-video',
+      'make-a-motion-graphics-explainer-video',
+      'remove-pauses-and-restarts-from-a-talking-video',
+    ],
+    faqs: [
+      {
+        q: 'Posso apresentar em português?',
+        a: 'Sim. Grave a sua apresentação em português ou no idioma em que você apresenta. A transcrição reconhece o idioma, então o seu assistente encontra onde começa cada parte da sua fala e pode escrever as legendas em português, em inglês ou nos dois.',
+      },
+      {
+        q: 'A IA pode narrar por mim em português?',
+        a: 'Pode. A voz integrada fala português do Brasil (e também inglês, espanhol, francês, hindi, italiano e mandarim). Se preferir, grave a sua própria voz (pelo celular já serve) ou mande um arquivo de narração pronto, e o seu assistente sincroniza tudo com ele.',
+      },
+      {
+        q: 'Meus slides e minha gravação não batem. Isso é um problema?',
+        a: 'Não, é justamente isso que ele resolve. O seu assistente encontra onde começa cada parte da sua fala pelas suas pausas e pelas suas palavras, e deixa cada slide na tela exatamente pelo tempo em que você fala dele.',
+      },
+      {
+        q: 'Dá para animar os meus slides?',
+        a: 'Dá. O seu assistente refaz o slide com o seu layout e as suas palavras e o anima no ritmo da sua voz: os números sobem até o valor final, os tópicos e as caixas aparecem quando você fala deles, as barras crescem enquanto você descreve e uma seta marca o resultado de que você está falando. Ele também cria as telas de título e de capítulo com as suas cores.',
+      },
+      {
+        q: 'Posso compartilhar com a minha banca ou com a turma?',
+        a: 'Pode. Use a opção Compartilhar para discussão e inclua os seus documentos de apoio: eles assistem e podem fazer perguntas ao Kazi sobre a sua tese. A página sobre vídeos de apresentação mostra como (em inglês).',
+      },
+      {
+        q: 'Quanto custa?',
+        a: `Criar é grátis, sem cartão: cada edição, versão e prévia. O vídeo exportado sai com a marca d’água do cuttingfloor, e você pode assistir e compartilhar à vontade; tirar a marca d’água custa créditos de acordo com a duração do vídeo. Toda conta nova ganha ${FREE_CREDITS} créditos no cadastro; depois, há pacotes de créditos que não expiram, na página de preços (em inglês).`,
+      },
+    ],
+  },
+  {
+    slug: 'tham-witthayaniphon-pen-video',
+    lang: 'th',
+    of: 'turn-your-thesis-into-a-video',
+    title: 'วิธีเปลี่ยนวิทยานิพนธ์ให้เป็นวิดีโอด้วย AI',
+    metaTitle: 'เปลี่ยนวิทยานิพนธ์หรือสไลด์สอบป้องกันให้เป็นวิดีโอพร้อมเสียงบรรยายด้วย AI | cuttingfloor',
+    metaDescription:
+      'ส่งสไลด์และคลิปที่คุณอัดตอนนำเสนอ (พูดภาษาไหนก็ได้) ให้ Kazi, ChatGPT หรือ Claude แล้วผู้ช่วย AI ของคุณจะขึ้นสไลด์แต่ละหน้าตอนที่คุณพูดถึง ใส่การ์ดชื่อบท ซับไตเติล และเพลงเบา ๆ แล้วส่งออกเป็นวิดีโอสำหรับคณะกรรมการสอบ',
+    answer:
+      'เชื่อม cuttingfloor เข้ากับ AI ที่คุณใช้อยู่แล้ว (Kazi, ChatGPT หรือ Claude) แล้วส่งสไลด์กับคลิปที่คุณอัดตอนนำเสนอไปให้ ไม่ว่าคุณจะพูดภาษาอะไรก็ได้ ผู้ช่วย AI ของคุณจะขึ้นสไลด์แต่ละหน้าตอนที่คุณพูดถึง และใส่แอนิเมชันให้สไลด์ตามจังหวะเสียงพูด (ตัวเลขนับขึ้นจนถึงค่าจริง ประเด็นต่าง ๆ โผล่ขึ้นมาตอนที่คุณพูดถึง) จากนั้นจะใส่การ์ดชื่อบทและรูปจากการลงพื้นที่ ใส่ซับไตเติลภาษาไทยหรือภาษาอังกฤษ (พร้อมไฟล์ SRT) และเพลงเบา ๆ คลอเสียงพูด แล้วส่งออกเป็นวิดีโอ',
+    updated: '2026-12-25',
+    steps: [
+      {
+        title: 'เชื่อมต่อผู้ช่วยของคุณครั้งเดียว',
+        body: 'เปิด Kazi ซึ่งมี cuttingfloor อยู่ในตัวแล้ว หรือเพิ่มเข้าไปใน ChatGPT หรือ Claude (ดูด้านล่าง) ใช้เวลาแค่นาทีเดียว และเข้าสู่ระบบแค่ครั้งแรก',
+      },
+      {
+        title: 'ส่งสไลด์และคลิปที่อัดไว้',
+        body: 'ส่งออกสไลด์เป็นรูปภาพหรือวิดีโอ แล้วอัดตัวเองตอนนำเสนอ ใช้มือถือหรือโน้ตบุ๊กก็ได้ พูดภาษาไหนก็ได้ จากนั้นลากไฟล์ทั้งสองไปวางในช่องอัปโหลดที่ AI ของคุณแสดงในแชท หรือในหน้าอัปโหลดของคุณ หรือจะส่งลิงก์ไฟล์ไปก็ได้',
+      },
+      {
+        title: 'บอกว่าอยากได้วิดีโอแบบไหน',
+        body: 'ให้สไลด์แต่ละหน้าขึ้นจอตอนที่คุณพูดถึง มีการ์ดชื่อบทของแต่ละส่วน (บทนำ ระเบียบวิธีวิจัย ผลการวิจัย สรุปผล) มีซับไตเติลให้คณะกรรมการสอบ และมีเพลงเบา ๆ คลอเสียงพูด ขอให้ใส่แอนิเมชันให้สไลด์ตามเสียงพูดได้ด้วย เช่น ตัวเลขนับขึ้น หรือประเด็นโผล่ขึ้นมาตอนที่คุณพูดถึง แล้วส่งรูปจากการลงพื้นที่ไปด้วย',
+      },
+      {
+        title: 'ดูผลงานแล้วขอให้แก้',
+        body: 'ผู้ช่วยของคุณจะดูภาพและวัดระดับเสียงก่อนส่งงานให้ทุกครั้ง อยากแก้ตรงไหนก็พิมพ์บอกได้เลย (“ค้างภาพแผนที่ไว้นานขึ้นหน่อย” “ทำตัวซับให้ใหญ่ขึ้น” “ไม่ต้องมีเพลงช่วงผลการวิจัย”) ทุกเวอร์ชันจะถูกเก็บไว้ ย้อนกลับได้เสมอ',
+      },
+      {
+        title: 'รับไฟล์',
+        body: 'ไฟล์ MP4 สำหรับคณะกรรมการสอบหรืองานประชุมวิชาการ ไฟล์ซับไตเติล SRT และถ้าอยากได้ ก็มีคลิปแนวตั้งสั้น ๆ เล่าข้อค้นพบสำคัญไว้ลงโซเชียล',
+      },
+    ],
+    prompt:
+      'นี่คือสไลด์สอบป้องกันวิทยานิพนธ์ของฉันและคลิปที่ฉันอัดตอนนำเสนอเป็นภาษาไทย ช่วยทำเป็นวิดีโอให้หน่อย ให้สไลด์แต่ละหน้าขึ้นจอตอนที่ฉันพูดถึง ใส่การ์ดชื่อบทของแต่ละส่วน (บทนำ ระเบียบวิธีวิจัย ผลการวิจัย สรุปผล) ใส่แอนิเมชันให้สไลด์โดยให้ตัวเลขและประเด็นต่าง ๆ โผล่ขึ้นมาตอนที่ฉันพูดถึง ใช้รูปจากการลงพื้นที่ของฉันในจุดที่เหมาะ ใส่ซับไตเติลภาษาไทยตามที่ฉันพูด และใส่เพลงเปียโนเบา ๆ คลอเสียงพูด แล้วขอไฟล์ซับไตเติล SRT ด้วย',
+    demos: [
+      'turn-your-thesis-into-a-narrated-video',
+      'make-a-motion-graphics-explainer-video',
+      'remove-pauses-and-restarts-from-a-talking-video',
+    ],
+    faqs: [
+      {
+        q: 'นำเสนอเป็นภาษาของตัวเองได้ไหม',
+        a: 'ได้เลย อัดตัวเองพูดภาษาไทย ภาษาลาว หรือภาษาไหนก็ได้ที่คุณใช้นำเสนอ ระบบถอดเสียงจะรู้เองว่าเป็นภาษาอะไร ผู้ช่วยของคุณจึงหาได้ว่าแต่ละช่วงของการนำเสนอเริ่มตรงไหน และทำซับไตเติลเป็นภาษาของคุณ ภาษาอังกฤษ หรือทั้งสองภาษาก็ได้',
+      },
+      {
+        q: 'ให้ AI อ่านเสียงบรรยายเป็นภาษาไทยแทนได้ไหม',
+        a: 'เสียงพากย์ AI ในตัวยังพูดภาษาไทยไม่ได้ (ตอนนี้อ่านได้ภาษาอังกฤษ สเปน ฝรั่งเศส ฮินดี อิตาลี โปรตุเกส และจีนกลาง) สำหรับภาษาไทย ให้อัดเสียงตัวเอง (ใช้มือถือก็ได้) หรือส่งไฟล์เสียงบรรยายที่ทำจากบริการเสียงที่คุณใช้อยู่ แล้วผู้ช่วยของคุณจะจัดทุกอย่างให้ตรงจังหวะกับเสียงนั้น',
+      },
+      {
+        q: 'สไลด์กับคลิปที่อัดไว้ไม่ตรงกัน เป็นปัญหาไหม',
+        a: 'ไม่เป็นปัญหาเลย นั่นแหละคืองานของผู้ช่วยคุณ ผู้ช่วยจะหาว่าแต่ละช่วงเริ่มตรงไหนจากจังหวะที่คุณหยุดและคำที่คุณพูด แล้วค้างสไลด์แต่ละหน้าไว้บนจอนานเท่ากับที่คุณพูดถึงพอดี',
+      },
+      {
+        q: 'ใส่แอนิเมชันให้สไลด์ได้ไหม',
+        a: 'ได้เลย ผู้ช่วยจะสร้างสไลด์ขึ้นใหม่ตามเลย์เอาต์และข้อความเดิมของคุณ แล้วใส่แอนิเมชันตามเสียงพูด ตัวเลขนับขึ้นจนถึงค่าจริง ประเด็นและกล่องข้อความโผล่ขึ้นมาตอนที่คุณพูดถึง กราฟแท่งค่อย ๆ สูงขึ้นขณะที่คุณอธิบาย และมีลูกศรชี้ผลลัพธ์ที่คุณกำลังพูดถึง นอกจากนี้ยังออกแบบการ์ดชื่อเรื่องและการ์ดชื่อบทตามโทนสีของคุณ ใช้ฟอนต์ไทยที่อ่านง่าย',
+      },
+      {
+        q: 'แชร์ให้คณะกรรมการสอบหรือเพื่อนร่วมชั้นดูได้ไหม',
+        a: 'ได้เลย แชร์เป็นลิงก์ให้ดูและพูดคุยกันได้ พร้อมแนบเอกสารประกอบ คนที่ได้ลิงก์จะดูวิดีโอได้และถาม Kazi เกี่ยวกับวิทยานิพนธ์ของคุณได้ด้วย ดูวิธีทำได้ในหน้าวิดีโอนำเสนอ (ภาษาอังกฤษ)',
+      },
+      {
+        q: 'มีค่าใช้จ่ายเท่าไร',
+        a: `สร้างและแก้วิดีโอได้ฟรี ไม่ต้องผูกบัตรเครดิต ทั้งการแก้ไข ทุกเวอร์ชัน และการพรีวิว วิดีโอที่ส่งออกจะมีลายน้ำ cuttingfloor ซึ่งเปิดดูและแชร์ได้เลย ถ้าจะลบลายน้ำจะหักเครดิตตามความยาวของวิดีโอ บัญชีใหม่ได้รับ ${FREE_CREDITS} เครดิตตอนสมัคร หลังจากนั้นซื้อแพ็กเครดิตที่ไม่มีวันหมดอายุได้ในหน้าราคา (ภาษาอังกฤษ)`,
+      },
+    ],
+  },
+  {
+    slug: 'thesis-ko-video-banayen',
+    lang: 'ur',
+    of: 'turn-your-thesis-into-a-video',
+    title: 'AI کی مدد سے اپنے تھیسس کو ویڈیو کیسے بنائیں',
+    metaTitle:
+      'اپنے تھیسس یا ڈیفنس کی سلائیڈز کو AI کی مدد سے اپنی آواز میں ویڈیو بنائیں | cuttingfloor',
+    metaDescription:
+      'Kazi،‏ ChatGPT یا Claude کو اپنی سلائیڈز اور اپنی پریزنٹیشن کی ریکارڈنگ دیں، کسی بھی زبان میں۔ جس سلائیڈ کی آپ بات کر رہے ہوں وہی اسکرین پر آتی ہے، ہر حصے کا ٹائٹل کارڈ، سب ٹائٹلز اور ہلکی موسیقی لگتی ہے، اور آپ کی کمیٹی کے لیے ویڈیو تیار ہو جاتی ہے۔',
+    answer:
+      'cuttingfloor کو اپنے AI (Kazi،‏ ChatGPT یا Claude) سے جوڑیں اور اپنی سلائیڈز اور پریزنٹیشن کی ریکارڈنگ بھیجیں، کسی بھی زبان میں۔ جس سلائیڈ کی آپ بات کریں وہی اسکرین پر رہتی ہے، اور آپ کے بولتے ہی سلائیڈز میں جان آ جاتی ہے (اعداد بڑھتے ہیں، پوائنٹس نام لیتے ہی آتے ہیں)۔ ہر حصے کا کارڈ، فیلڈ ورک کی تصویریں، اردو یا انگریزی سب ٹائٹلز (اور SRT فائل) اور ہلکی موسیقی شامل ہوتی ہے، پھر ویڈیو ایکسپورٹ ہو جاتی ہے۔',
+    updated: '2026-12-25',
+    steps: [
+      {
+        title: 'ایک بار اپنا اسسٹنٹ جوڑیں',
+        body: 'Kazi کھولیں، جس میں cuttingfloor پہلے سے موجود ہے، یا اسے ChatGPT یا Claude میں شامل کریں (طریقہ نیچے ہے)۔ اس میں ایک منٹ لگتا ہے، اور سائن اِن صرف پہلی بار کرنا ہوتا ہے۔',
+      },
+      {
+        title: 'اپنی سلائیڈز اور ریکارڈنگ بھیجیں',
+        body: 'سلائیڈز کو تصویروں یا ویڈیو کی شکل میں ایکسپورٹ کریں، اور انہیں پیش کرتے ہوئے خود کو ریکارڈ کریں: فون یا لیپ ٹاپ کافی ہے، زبان کوئی بھی ہو۔ دونوں فائلیں اس اپ لوڈ باکس میں ڈالیں جو آپ کا اسسٹنٹ چیٹ میں دکھاتا ہے، یا اپنے اپ لوڈ پیج پر اپ لوڈ کریں، یا فائلوں کے لنک بھیج دیں۔',
+      },
+      {
+        title: 'بتائیں ویڈیو میں کیا چاہیے',
+        body: 'اسسٹنٹ سے کہیں کہ جس سلائیڈ کی آپ بات کریں وہ اسکرین پر رہے، ہر حصے (تعارف، طریقۂ کار، نتائج، اختتام) کا کارڈ ہو، کمیٹی کے لیے سب ٹائٹلز ہوں، اور آپ کی آواز کے نیچے ہلکی موسیقی ہو۔ یہ بھی کہیں کہ سلائیڈز آپ کے بولنے کے ساتھ حرکت کریں: اعداد گنتی کی طرح بڑھیں اور پوائنٹ تب آئیں جب آپ ان کا نام لیں۔ اپنے فیلڈ ورک کی تصویریں بھی بھیج دیں۔',
+      },
+      {
+        title: 'دیکھیں اور تبدیلیاں کروائیں',
+        body: 'آپ کو ویڈیو دکھانے سے پہلے آپ کا اسسٹنٹ فریمز دیکھتا ہے اور آواز کی سطح ناپتا ہے۔ تبدیلیاں اپنے الفاظ میں بتائیں (”نقشے پر تھوڑی دیر اور رکیں“، ”سب ٹائٹلز بڑے کریں“، ”نتائج والے حصے میں موسیقی نہ ہو“)۔ ہر ورژن محفوظ رہتا ہے۔',
+      },
+      {
+        title: 'اپنی فائلیں ڈاؤن لوڈ کریں',
+        body: 'آپ کو ملے گا: کمیٹی یا کانفرنس کے لیے MP4، سب ٹائٹلز کی SRT فائل، اور اگر چاہیں تو اپنے اہم نتیجے کا ایک چھوٹا ورٹیکل کلپ (ریلز یا شارٹس کے لیے)۔',
+      },
+    ],
+    prompt:
+      'یہ میرے تھیسس ڈیفنس کی سلائیڈز ہیں اور انہیں پیش کرتے ہوئے میری ریکارڈنگ، جو اردو میں ہے۔ ایک ویڈیو بنائیں: جس سلائیڈ کی بات چل رہی ہو وہ اسکرین پر رہے، ہر حصے (تعارف، طریقۂ کار، نتائج، اختتام) کا ٹائٹل کارڈ لگائیں، سلائیڈز میں جان ڈالیں تاکہ نمبر اور پوائنٹ تب آئیں جب میں انہیں بولوں، جہاں مناسب ہو میرے فیلڈ ورک کی تصویریں لگائیں، میری باتوں کے اردو سب ٹائٹلز لگائیں، اور میری آواز کے نیچے ہلکی پیانو موسیقی رکھیں۔ سب ٹائٹلز مجھے SRT فائل میں بھی دیں۔',
+    demos: [
+      'turn-your-thesis-into-a-narrated-video',
+      'make-a-motion-graphics-explainer-video',
+      'remove-pauses-and-restarts-from-a-talking-video',
+    ],
+    faqs: [
+      {
+        q: 'کیا پریزنٹیشن اپنی زبان میں ہو سکتی ہے؟',
+        a: 'جی ہاں۔ خود کو اردو میں یا جس زبان میں بھی آپ پریزنٹ کرتے ہیں، ریکارڈ کریں۔ ٹرانسکرپٹ بناتے وقت اسسٹنٹ کو بتا دیں کہ زبان اردو ہے، تو وہ ڈھونڈ لیتا ہے کہ آپ کی بات کا ہر حصہ کہاں سے شروع ہوتا ہے، اور سب ٹائٹلز اردو میں، انگریزی میں یا دونوں میں لکھ سکتا ہے۔',
+      },
+      {
+        q: 'کیا AI میری جگہ اردو میں بول سکتا ہے؟',
+        a: 'بلٹ اِن آواز انگریزی، ہسپانوی، فرانسیسی، ہندی، اطالوی، پرتگالی اور چینی (مینڈرن) بولتی ہے، اردو نہیں۔ اردو کے لیے خود ریکارڈ کریں (فون کافی ہے) یا اپنی کسی وائس سروس سے بنی نریشن فائل لے آئیں، اور آپ کا اسسٹنٹ سب کچھ اسی کے حساب سے ٹائم کر دیتا ہے۔',
+      },
+      {
+        q: 'میری سلائیڈز اور ریکارڈنگ آپس میں میچ نہیں کرتیں۔ کیا یہ مسئلہ ہے؟',
+        a: 'نہیں، یہی تو کام ہے۔ آپ کا اسسٹنٹ آپ کے وقفوں اور الفاظ سے پہچانتا ہے کہ بات کا ہر حصہ کہاں سے شروع ہوتا ہے، اور ہر سلائیڈ کو ٹھیک اتنی دیر اسکرین پر رکھتا ہے جتنی دیر آپ اس کی بات کرتے ہیں۔',
+      },
+      {
+        q: 'کیا یہ میری سلائیڈز کو اینیمیٹ کر سکتا ہے؟',
+        a: 'جی ہاں۔ یہ آپ کی سلائیڈ کو اسی لے آؤٹ اور الفاظ کے ساتھ دوبارہ بناتا ہے اور آپ کی آواز کے ساتھ حرکت دیتا ہے: اعداد گنتی کی طرح بڑھتے ہوئے اپنے اصل عدد تک پہنچتے ہیں، پوائنٹ اور باکس تب آتے ہیں جب آپ ان کا نام لیتے ہیں، بار آپ کے بیان کے ساتھ بڑھتے ہیں، اور ایک پوائنٹر اس نتیجے کی طرف اشارہ کرتا ہے جس کی آپ بات کر رہے ہوں۔ یہ ٹائٹل اور ہر حصے کے کارڈ بھی آپ کے رنگوں میں، صاف اردو رسم الخط میں ڈیزائن کرتا ہے۔',
+      },
+      {
+        q: 'کیا اسے اپنی کمیٹی یا کلاس کے ساتھ شیئر کیا جا سکتا ہے؟',
+        a: 'جی ہاں۔ اسے بات چیت کے لیے اپنی معاون دستاویزات کے ساتھ شیئر کریں: وہ ویڈیو دیکھ سکتے ہیں اور آپ کے تھیسس کے بارے میں Kazi سے سوال پوچھ سکتے ہیں۔ پریزنٹیشن ویڈیو والا پیج (انگریزی میں) طریقہ بتاتا ہے۔',
+      },
+      {
+        q: 'اس کی قیمت کتنی ہے؟',
+        a: `ویڈیو بنانا مفت ہے، کارڈ کی ضرورت نہیں: ہر ایڈیٹ، ہر ورژن اور ہر پریویو۔ ایکسپورٹ کی گئی ویڈیو پر cuttingfloor کا واٹرمارک ہوتا ہے، اور اسے چلایا اور شیئر کیا جا سکتا ہے؛ واٹرمارک ہٹانے پر ویڈیو کی لمبائی کے حساب سے کریڈٹس لگتے ہیں۔ نئے اکاؤنٹ کو سائن اپ پر ${FREE_CREDITS} کریڈٹس ملتے ہیں؛ اس کے بعد کریڈٹ پیک قیمتوں والے پیج (انگریزی میں) پر دستیاب ہیں، اور ان کی میعاد کبھی ختم نہیں ہوتی۔`,
+      },
+    ],
+  },
 ];
 
 /** A guide's address: /guides/<slug> in English, /<lang>/<slug> in any other language. */

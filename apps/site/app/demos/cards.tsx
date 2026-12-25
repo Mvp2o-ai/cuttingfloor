@@ -1,24 +1,32 @@
 import { type Demo, finished, lengths } from '../../content/demos.ts';
+import type { SiteLang } from '../../content/langs.ts';
+import { arrow } from '../live-card.tsx';
+import { siteText } from '../site-text.ts';
 import { Poster } from './poster.tsx';
 
-/** Demo cards, before and after, each linking to its watch page. */
-export function DemoCards({ demos }: { demos: Demo[] }) {
+/**
+ * Demo cards, before and after, each linking to its watch page. lang: the words around them; the
+ * demos' own titles and descriptions are English (content/demos.ts), marked so in another language.
+ */
+export function DemoCards({ demos, lang = 'en' }: { demos: Demo[]; lang?: SiteLang }) {
+  const t = siteText(lang).demos;
+  const en = lang === 'en' ? {} : ({ lang: 'en', dir: 'ltr' } as const);
   return (
     <ol className="wt-hub dm-hub">
       {demos.map((d) => (
         <li key={d.slug}>
           <a href={`/demos/${d.slug}`} data-track={`Demo: ${d.title}`}>
             <span className="dm-ba">
-              <Poster v={d.raw} tag="Before" />
+              <Poster v={d.raw} tag={t.before} />
               <span className="dm-arrow" aria-hidden="true">
-                →
+                {arrow(lang)}
               </span>
-              <Poster v={finished(d)} tag="After" />
+              <Poster v={finished(d)} tag={t.after} />
             </span>
-            <h3>{d.title}</h3>
-            <p>{d.description}</p>
+            <h3 {...en}>{d.title}</h3>
+            <p {...en}>{d.description}</p>
             <span className="wt-hub-meta">
-              {d.agent} · {lengths(d)}
+              {d.agent} · {lengths(d).replace('→', arrow(lang))}
             </span>
           </a>
         </li>
