@@ -238,6 +238,52 @@ a {
   display: inline-block;
   transform: scaleX(-1);
 }
+/* Menu words stay on one line. Translated menus run longer than English, so where space runs out
+   they drop the links the footer also carries: developers first, then features and MCP. */
+.nav-links a,
+.nav-cta,
+.nav-lang summary {
+  white-space: nowrap;
+}
+@media (max-width: 1240px) {
+  .nav .nav-dev {
+    display: none;
+  }
+}
+@media (max-width: 1120px) {
+  .nav .nav-more {
+    display: none;
+  }
+  .nav .nav-links {
+    gap: 18px;
+  }
+}
+/* French and Spanish run longest: they drop those links sooner, and all of them below 1000px. */
+@media (max-width: 1400px) {
+  .nav:is([lang="fr"], [lang="es"]) .nav-dev {
+    display: none;
+  }
+}
+@media (max-width: 1320px) {
+  .nav:is([lang="fr"], [lang="es"]) .nav-more {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  .nav:is([lang="fr"], [lang="es"]) .nav-links {
+    display: none;
+  }
+  .nav:is([lang="fr"], [lang="es"]) .nav-lang {
+    margin-inline-start: auto;
+  }
+}
+/* On a phone the button may take two lines rather than push the page wide. */
+@media (max-width: 600px) {
+  .nav-cta {
+    white-space: normal;
+    text-align: center;
+  }
+}
 /* The language switch beside the button, on phones too (the links hide there). */
 .nav-lang {
   position: relative;
@@ -1744,6 +1790,10 @@ h2.lede {
   font-size: clamp(20px, 1.8vw, 24px);
   white-space: normal;
 }
+/* The home page's problems wrap, so a longer title in another language fits a phone. */
+#problems .compare-table .tier {
+  white-space: normal;
+}
 .toolkit-table code {
   display: inline-block;
   margin-inline-end: 0.6em;
@@ -1987,6 +2037,11 @@ h2.lede {
     border: 0;
     padding: 4px 0;
   }
+  /* A longer price ("من 5 دولارات مقابل 25 وحدة رصيد") wraps instead of pushing the name off the row. */
+  .price-table td.amount {
+    max-width: 60vw;
+    white-space: normal;
+  }
   .price-table td.note {
     grid-column: 1 / -1;
   }
@@ -2013,6 +2068,10 @@ h2.lede {
   }
   .compare-table td.tools::before {
     content: "Tools: ";
+  }
+  /* A page in another language names the cell in its own words. */
+  .compare-table td.tools[data-label]::before {
+    content: attr(data-label);
   }
 }
 
@@ -2234,6 +2293,9 @@ button.link-big {
   content: "›";
   margin-inline-end: 10px;
   color: var(--rule);
+}
+[dir="rtl"] .crumbs li + li::before {
+  content: "‹";
 }
 .crumbs a {
   color: var(--ink);

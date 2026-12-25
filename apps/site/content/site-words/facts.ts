@@ -3,6 +3,8 @@
 // Every language's words are functions of these, so a price or a limit changes in one place.
 
 export type PricingFacts = {
+  /** No money, as the language writes a US-dollar price ("$0", "US$0", "0 $ US"). Every price below is written the same way, symbol included. */
+  zero: string;
   /** Credits a new account gets. */
   free: string;
   /** Under this many credits left, we email. */

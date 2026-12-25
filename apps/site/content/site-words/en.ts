@@ -9,7 +9,7 @@ import type { ConnectFacts, PricingFacts, WaysFacts } from './facts.ts';
 
 const pricing = (f: PricingFacts) => {
   const cleanPrice = `credits, priced by the video's length (a ${f.shortSeconds}-second Short is ${f.shortCredits} credit)`;
-  const fromPack = `$${f.smallest.price} for ${f.smallest.credits} credits`;
+  const fromPack = `${f.smallest.price} for ${f.smallest.credits} credits`;
   const marked =
     'Every video, GIF or image you export downloads free, at full quality, with a cuttingfloor watermark.';
   const neverMarked =
@@ -30,10 +30,10 @@ const pricing = (f: PricingFacts) => {
         note: 'Agents editing all day, for a team. Credits, seats and dedicated servers to suit.',
       },
     },
-    freePrice: '$0',
+    freePrice: f.zero,
     freePer: 'no card',
     contactPrice: 'Talk to us',
-    packPrice: `From $${f.smallest.price}`,
+    packPrice: `From ${f.smallest.price}`,
     packPer: `for ${f.smallest.credits} credits`,
     selfHosted: {
       name: 'Self-hosted',
@@ -48,8 +48,8 @@ const pricing = (f: PricingFacts) => {
       price: {
         label: 'Price',
         selfHosted: 'Free',
-        free: '$0, no card',
-        packs: `Packs from ${fromPack} to $${f.largest.price} for ${f.largest.credits}. No subscription`,
+        free: `${f.zero}, no card`,
+        packs: `Packs from ${fromPack} to ${f.largest.price} for ${f.largest.credits}. No subscription`,
       },
       agreed: 'Agreed with us',
       making: {
@@ -151,7 +151,7 @@ const pricing = (f: PricingFacts) => {
       },
       {
         q: 'How much do credits cost?',
-        a: `${f.packs.map((p) => `$${p.price} for ${p.credits} credits (${p.perCredit} each)`).join(', ')}. Bigger packs cost less a credit. Bought credits never expire.`,
+        a: `${f.packs.map((p) => `${p.price} for ${p.credits} credits (${p.perCredit} each)`).join(', ')}. Bigger packs cost less a credit. Bought credits never expire.`,
       },
       {
         q: 'What is a credit?',

@@ -62,7 +62,7 @@ const TEXT: Record<
     label: 'Conecta tu agente ya',
     paste: 'Pega esta dirección en tu app como conector y luego inicia sesión.',
     steps: 'Pasos para cada app',
-    newTo: '¿Nuevo en MCP?',
+    newTo: '¿Primera vez con MCP?',
     what: 'Aquí te explicamos qué es',
   },
   ar: {
@@ -70,17 +70,17 @@ const TEXT: Record<
     paste: 'الصق هذا العنوان في تطبيقك كموصّل، ثم سجّل الدخول.',
     steps: 'الخطوات لكل تطبيق',
     newTo: 'جديد على MCP؟',
-    what: 'إليك ما هو',
+    what: 'إليك شرحاً بسيطاً',
   },
   fr: {
     label: 'Connectez votre assistant maintenant',
     paste: 'Collez cette adresse dans votre app comme connecteur, puis connectez-vous.',
     steps: 'Les étapes pour chaque app',
-    newTo: 'Vous découvrez MCP ?',
+    newTo: 'Vous découvrez le MCP ?',
     what: 'Voici ce que c’est',
   },
   pt: {
-    label: 'Conecte seu agente agora',
+    label: 'Conecte seu assistente agora',
     paste: 'Cole este endereço no seu app como conector e depois entre na conta.',
     steps: 'Passo a passo para cada app',
     newTo: 'Novo no MCP?',
@@ -88,7 +88,7 @@ const TEXT: Record<
   },
   th: {
     label: 'เชื่อมต่อเอเจนต์ของคุณตอนนี้',
-    paste: 'วางที่อยู่นี้ในแอปของคุณเป็นคอนเนกเตอร์ แล้วล็อกอิน',
+    paste: 'วางลิงก์นี้ในแอปของคุณเป็นคอนเนกเตอร์ แล้วล็อกอิน',
     steps: 'ขั้นตอนสำหรับทุกแอป',
     newTo: 'เพิ่งรู้จัก MCP ใช่ไหม',
     what: 'ดูว่ามันคืออะไร',

@@ -3,10 +3,10 @@ import type { Metadata } from 'next';
 import { LOCAL_ADDRESS, REPO_URL, SELF_HOST_STEPS } from '../../content/facts.ts';
 import { LANGS, pageLanguages, type SiteLang, sitePath } from '../../content/langs.ts';
 import { LiveCard } from '../live-card.tsx';
-import { PACK_ROWS } from '../pricing.ts';
+import { money, numberLocale, PACK_ROWS } from '../pricing.ts';
 import { DOCS_URL, SITE_URL } from '../seo.ts';
 import { Breadcrumbs, Footer, JsonLd, Nav, SIGN_UP } from '../shell.tsx';
-import { langPath, numberLocale, siteText } from '../site-text.ts';
+import { langPath, siteText } from '../site-text.ts';
 
 // /pricing in every site language (English at /pricing, the others at /<lang>/pricing): every
 // fact a person or an agent needs to choose, in the server-rendered HTML. The same data builds
@@ -137,9 +137,9 @@ export function PricingView({ lang }: { lang: SiteLang }) {
             <tbody>
               {PACK_ROWS.map((r) => (
                 <tr key={r.id}>
-                  <td className="amount">${r.price}</td>
+                  <td className="amount">{money(lang, r.price)}</td>
                   <td className="tier">{t.packs.credits(credits(r.credits))}</td>
-                  <td className="note">{r.per_credit}</td>
+                  <td className="note">{money(lang, r.price / r.credits)}</td>
                 </tr>
               ))}
             </tbody>

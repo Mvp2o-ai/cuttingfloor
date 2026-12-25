@@ -32,7 +32,13 @@ export const SITE_LANGS = (Object.keys(LANGS) as Lang[]).filter((l) => LANGS[l].
  * language lives at /<lang><path> (home is /<lang>). A page joins this list in the change that
  * gives it its words in every language of SITE_LANGS.
  */
-export const SITE_PAGES: readonly string[] = [];
+export const SITE_PAGES: readonly string[] = [
+  '/',
+  '/pricing',
+  '/connect',
+  '/how-to-connect',
+  '/demos',
+];
 
 /** Where `path` lives in `lang`: its translation when the page has one, else the English page. */
 export function sitePath(path: string, lang: Lang): string {

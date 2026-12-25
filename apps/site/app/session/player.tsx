@@ -1,13 +1,31 @@
 'use client';
 
 import { useEffect, useRef, useState } from 'react';
+import type { SiteLang } from '../../content/langs.ts';
 import type { Driver } from './driver.ts';
 import type { SessionData } from './types.ts';
 
 // Plays the session the server rendered. The driver is fetched when the session comes within a
 // screen of view and runs only while a third of it shows; under reduced motion it never loads and
 // the finished session stays as it is. Linking to #<id> replays it.
-export function Player({ id, data }: { id: string; data: SessionData }) {
+const REPLAY: Record<SiteLang, string> = {
+  en: 'Replay',
+  es: 'Repetir',
+  ar: 'إعادة التشغيل',
+  fr: 'Revoir',
+  pt: 'Ver de novo',
+  th: 'เล่นอีกครั้ง',
+};
+
+export function Player({
+  id,
+  data,
+  lang = 'en',
+}: {
+  id: string;
+  data: SessionData;
+  lang?: SiteLang;
+}) {
   const ref = useRef<HTMLSpanElement>(null);
   const driver = useRef<Driver | null>(null);
   const loader = useRef<(() => Promise<Driver>) | null>(null);
@@ -75,7 +93,7 @@ export function Player({ id, data }: { id: string; data: SessionData }) {
           className="replay"
           onClick={() => loader.current?.().then((d) => d.replay())}
         >
-          ↻ Replay
+          ↻ {REPLAY[lang]}
         </button>
       )}
     </span>

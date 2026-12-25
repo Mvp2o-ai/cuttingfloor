@@ -465,7 +465,12 @@ function Languages({
   if (others.length === 0) return null;
   return (
     <details className="nav-lang">
-      <summary aria-label={NAV[lang].language}>{LANGS[current].name}</summary>
+      <summary
+        aria-label={`${NAV[lang].language}: ${LANGS[current].name}`}
+        title={LANGS[current].name}
+      >
+        {current.toUpperCase()}
+      </summary>
       <ul>
         {others.map((l) => (
           <li key={l}>
@@ -517,10 +522,16 @@ export function Nav({
           </a>
           <a href={`${at('/')}#session`}>{t.how}</a>
           <a href={at('/demos')}>{t.demos}</a>
-          <a href={at('/features')}>{t.features}</a>
-          <a href={at('/mcp')}>{t.mcp}</a>
+          <a className="nav-more" href={at('/features')}>
+            {t.features}
+          </a>
+          <a className="nav-more" href={at('/mcp')}>
+            {t.mcp}
+          </a>
           <a href={at('/connect')}>{t.connect}</a>
-          <a href={at('/how-to-connect#builders')}>{t.developers}</a>
+          <a className="nav-dev" href={at('/how-to-connect#builders')}>
+            {t.developers}
+          </a>
           <a href={at('/pricing')}>{t.pricing}</a>
           <NavSignIn href={SIGN_IN} label={t.signIn} />
         </nav>
