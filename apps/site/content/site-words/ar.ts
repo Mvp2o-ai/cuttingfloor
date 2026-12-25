@@ -285,11 +285,11 @@ const connect = (f: ConnectFacts) => ({
     },
     {
       q: 'هل يوجد خادم MCP لمونتاج الفيديو يعمل مع Codex؟',
-      a: `نعم، cuttingfloor. شغّل codex mcp add cuttingfloor --url ${f.mcpUrl}، ثم codex mcp login cuttingfloor لتسجيل الدخول. واجهة Codex في الطرفية، وإضافة المحرر، وتطبيق ChatGPT على الحاسوب تتشارك الإعدادات نفسها، فإضافته مرة واحدة تكفي للثلاثة.`,
+      a: `نعم، cuttingfloor. شغّل codex mcp add cuttingfloor --url ${f.mcpUrl}، ثم codex mcp login cuttingfloor لتسجيل الدخول. واجهة Codex في الطرفية، وإضافة المحرر، وتطبيق ChatGPT على الكمبيوتر تتشارك الإعدادات نفسها، فإضافته مرة واحدة تكفي للثلاثة.`,
     },
     {
       q: 'هل عليّ تثبيت أي شيء؟',
-      a: 'لا. المونتاج والرندر يعملان على خوادمنا، ومساعدك يتصل بعنوان واحد. وإن فضّلت تشغيله على حاسوبك، فهو مجاني ومفتوح المصدر: راجع «شغّله بنفسك».',
+      a: 'لا. المونتاج والرندر يعملان على خوادمنا، ومساعدك يتصل بعنوان واحد. وإن فضّلت تشغيله على كمبيوترك، فهو مجاني ومفتوح المصدر: راجع «شغّله بنفسك».',
     },
     {
       q: 'هل يستطيع سكربت أن يستخدمه دون تسجيل دخول من المتصفح؟',
@@ -312,7 +312,7 @@ const connect = (f: ConnectFacts) => ({
   },
   allow: {
     note: (name: string) =>
-      `يسجّل ${name} الدخول عبر localhost على حاسوبك، لذلك تعرض صفحة تسجيل الدخول تحذيراً أصفر قبل أن تعيدك إلى ${name}. اضغط Allow access لإكمال الربط.`,
+      `يسجّل ${name} الدخول عبر localhost على كمبيوترك، لذلك تعرض صفحة تسجيل الدخول تحذيراً أصفر قبل أن تعيدك إلى ${name}. اضغط Allow access لإكمال الربط.`,
     why: 'لماذا؟',
     more: 'يمكنك قراءة المزيد في',
     spec: 'مواصفات MCP',
@@ -322,7 +322,7 @@ const connect = (f: ConnectFacts) => ({
       'صفحة تسجيل الدخول لـ Codex: ما يمكنه الوصول إليه، ومربع أصفر يقول إن عنوان إعادة التوجيه يشير إلى تطبيق غير موثّق يعمل على جهازك، وزر Allow access.',
   },
   videoInChat: 'أرفق الفيديو في المحادثة. ChatGPT يسلّمه إلى cuttingfloor.',
-  videoInLink: 'يعطيك مساعد الذكاء الاصطناعي رابطاً ترسل منه الفيديو من هاتفك أو حاسوبك.',
+  videoInLink: 'يعطيك مساعد الذكاء الاصطناعي رابطاً ترسل منه الفيديو من هاتفك أو كمبيوترك.',
 });
 
 const ways = (f: WaysFacts) => ({
@@ -333,7 +333,7 @@ const ways = (f: WaysFacts) => ({
     kazi: {
       name: 'Kazi',
       tag: 'أسرع بداية',
-      text: 'مساعدنا الذكي، على هاتفك أو حاسوبك. يبدأ معك بمقطع تجريبي ويعدّله على cuttingfloor، بلا أي إعداد.',
+      text: 'مساعدنا الذكي، على هاتفك أو كمبيوترك. يبدأ معك بمقطع تجريبي ويعدّله على cuttingfloor، بلا أي إعداد.',
       links: ['جرّبه مباشرة، مجاناً', 'كيف يعمل'],
     },
     chatgpt: {
@@ -498,13 +498,13 @@ const clients = {
     steps: [
       'افتح Kazi على app.apifunnel.ai وسجّل الدخول.',
       'cuttingfloor مدمج في Kazi أصلاً: لا شيء تحتاج إلى ربطه ولا عنوان تلصقه. عنوان الخادم مخصص فقط للتطبيقات الأخرى مثل ChatGPT وClaude.',
-      'اطلب التعديل. يعطيك Kazi رابطاً ترسل منه الفيديو من هاتفك أو حاسوبك.',
+      'اطلب التعديل. يعطيك Kazi رابطاً ترسل منه الفيديو من هاتفك أو كمبيوترك.',
     ],
     snippets: ['افتح Kazi'],
     docsLabel: 'عن Kazi',
   },
   claude: {
-    where: 'claude.ai على الويب وتطبيق الحاسوب',
+    where: 'claude.ai على الويب وتطبيق الكمبيوتر',
     steps: [
       'على claude.ai، افتح Plugins (claude.ai/plugins) واضغط Add في أعلى الصفحة.',
       'اختر Add custom connector.',
@@ -532,7 +532,7 @@ const clients = {
     ],
   },
   'claude-cowork': {
-    where: 'تطبيق Claude على الحاسوب والويب وChrome',
+    where: 'تطبيق Claude على الكمبيوتر والويب وChrome',
     steps: [
       'أضف cuttingfloor موصّلاً في Claude، كما في الخطوات السابقة. يستخدم Cowork الموصّلات نفسها الموجودة في حسابك على Claude.',
       'ابدأ مهمة Cowork واطلب التعديل. يستدعي أدوات cuttingfloor أثناء عمله.',
@@ -578,7 +578,7 @@ const clients = {
     ],
   },
   'chatgpt-work': {
-    where: 'ChatGPT على الويب وتطبيق الحاسوب',
+    where: 'ChatGPT على الويب وتطبيق الكمبيوتر',
     steps: [
       'أضف cuttingfloor كإضافة (plugin) في ChatGPT، كما في الخطوات السابقة.',
       'ابدأ مهمة Work واكتب @cuttingfloor مع التعديل الذي تريده.',
@@ -587,20 +587,20 @@ const clients = {
     notes: ['مسؤولو مساحة العمل يختارون الإضافات التي يستطيع Work استخدامها.'],
   },
   codex: {
-    where: 'الطرفية وإضافة المحرر وتطبيق ChatGPT على الحاسوب',
+    where: 'الطرفية وإضافة المحرر وتطبيق ChatGPT على الكمبيوتر',
     steps: [
       'شغّل الأمر الأول أدناه لإضافة cuttingfloor.',
       'شغّل codex mcp login cuttingfloor وسجّل الدخول في متصفحك.',
       'في إضافة المحرر: افتح قائمة الترس، ثم MCP servers، ثم add، ثم Restart extension.',
-      'في تطبيق الحاسوب: افتح Settings، ثم MCP servers، ثم Add server، واختر Streamable HTTP، والصق العنوان، ثم Save and Restart، ثم اضغط Authenticate.',
+      'في تطبيق الكمبيوتر: افتح Settings، ثم MCP servers، ثم Add server، واختر Streamable HTTP، والصق العنوان، ثم Save and Restart، ثم اضغط Authenticate.',
     ],
     snippets: ['شغّله في الطرفية', '~/.codex/config.toml'],
     notes: [
-      'واجهة الطرفية وإضافة المحرر وتطبيق الحاسوب تتشارك ملف ~/.codex/config.toml، فإضافته مرة واحدة تكفي للثلاثة.',
+      'واجهة الطرفية وإضافة المحرر وتطبيق الكمبيوتر تتشارك ملف ~/.codex/config.toml، فإضافته مرة واحدة تكفي للثلاثة.',
     ],
   },
   cursor: {
-    where: 'محرر على الحاسوب',
+    where: 'محرر على الكمبيوتر',
     steps: [
       'اضغط Add to Cursor أدناه، أو الصق الإعداد في ~/.cursor/mcp.json (أو .cursor/mcp.json داخل مشروع).',
       'يفتح Cursor صفحة تسجيل الدخول في أول مرة يستخدم فيها أداة.',
@@ -632,7 +632,7 @@ const clients = {
     notes: ['حلّ Antigravity CLI محل Gemini CLI في يونيو 2026. ويستخدم serverUrl، لا httpUrl.'],
   },
   zed: {
-    where: 'محرر على الحاسوب',
+    where: 'محرر على الكمبيوتر',
     steps: [
       'افتح Settings، ثم AI، ثم MCP Servers، ثم Add Server، ثم Add Remote Server، والصق العنوان.',
       'أو أضف الأسطر أدناه إلى ملف settings.json.',
@@ -641,9 +641,9 @@ const clients = {
     snippets: ['settings.json'],
   },
   goose: {
-    where: 'تطبيق على الحاسوب وواجهة طرفية',
+    where: 'تطبيق على الكمبيوتر وواجهة طرفية',
     steps: [
-      'اضغط Add to Goose أدناه، أو افتح في تطبيق الحاسوب Extensions، ثم Add custom extension.',
+      'اضغط Add to Goose أدناه، أو افتح في تطبيق الكمبيوتر Extensions، ثم Add custom extension.',
       'في الطرفية، شغّل goose configure، ثم Add Extension، ثم Remote Extension (Streamable HTTP)، والصق العنوان.',
       'يفتح لك Goose صفحة تسجيل الدخول.',
     ],

@@ -72,8 +72,17 @@ export function money(lang: SiteLang, amount: number): string {
       return `US$ ${a}`;
     case 'fr':
       return `${a} $ US`;
-    case 'ar':
-      return `${a} ${Number.isInteger(amount) && amount >= 3 && amount <= 10 ? 'دولارات' : 'دولار'}`;
+    case 'ar': {
+      // The noun after a number: plural for 3–10, accusative singular for 11–99, else singular.
+      const whole = Number.isInteger(amount);
+      const noun =
+        whole && amount >= 3 && amount <= 10
+          ? 'دولارات'
+          : whole && amount >= 11 && amount <= 99
+            ? 'دولاراً'
+            : 'دولار';
+      return `${a} ${noun}`;
+    }
   }
 }
 

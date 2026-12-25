@@ -233,9 +233,9 @@ const VIDEO_IN_LINK = 'AI ของคุณจะให้ลิงก์สำ
 const connect = (f: ConnectFacts) => ({
   title: 'เชื่อมต่อ cuttingfloor กับ Kazi, Claude, ChatGPT, Codex, Cursor และแอปอื่น ๆ',
   description:
-    'cuttingfloor เพิ่มเครื่องมือตัดต่อวิดีโอจริง ๆ ให้เอเจนต์ AI ที่คุณใช้อยู่แล้ว ใช้ Kazi, Claude, ChatGPT, Codex, Cursor หรือแอป MCP ไหนก็ได้ ใช้ต่อได้เลย แค่เพิ่มที่อยู่เซิร์ฟเวอร์เดียวแล้วล็อกอิน พร้อมขั้นตอนสำหรับแต่ละแอป',
-  lead: 'cuttingfloor ไม่ใช่โปรแกรมตัดต่ออีกตัวที่มี AI อยู่ข้างใน แต่ให้เครื่องมือตัดต่อวิดีโอกับ AI ที่คุณใช้อยู่แล้ว ใช้แอปเดิมต่อไป แค่เพิ่มที่อยู่เซิร์ฟเวอร์เดียวแล้วล็อกอิน',
-  leadEm: 'ที่อยู่เดียวใช้ได้กับทุกแอปด้านล่าง และแอปของคุณจะเปิดหน้าล็อกอินให้เอง',
+    'cuttingfloor เพิ่มเครื่องมือตัดต่อวิดีโอจริง ๆ ให้เอเจนต์ AI ที่คุณใช้อยู่แล้ว ใช้ Kazi, Claude, ChatGPT, Codex, Cursor หรือแอป MCP ไหนก็ได้ ใช้ต่อได้เลย แค่เพิ่มลิงก์เซิร์ฟเวอร์เดียวแล้วล็อกอิน พร้อมขั้นตอนสำหรับแต่ละแอป',
+  lead: 'cuttingfloor ไม่ใช่โปรแกรมตัดต่ออีกตัวที่มี AI อยู่ข้างใน แต่ให้เครื่องมือตัดต่อวิดีโอกับ AI ที่คุณใช้อยู่แล้ว ใช้แอปเดิมต่อไป แค่เพิ่มลิงก์เซิร์ฟเวอร์เดียวแล้วล็อกอิน',
+  leadEm: 'ลิงก์เดียวใช้ได้กับทุกแอปด้านล่าง และแอปของคุณจะเปิดหน้าล็อกอินให้เอง',
   crumb: 'เชื่อมต่อ',
   label: 'เชื่อมต่อเอเจนต์ของคุณ',
   h1: 'ใช้ AI ตัวเดิม เพิ่มการตัดต่อ',
@@ -282,11 +282,11 @@ const connect = (f: ConnectFacts) => ({
     },
     {
       q: 'ต้องติดตั้งอะไรไหม',
-      a: 'ไม่ต้อง การตัดต่อและเรนเดอร์ทำบนเซิร์ฟเวอร์ของเรา และ AI ของคุณเชื่อมต่อที่อยู่เดียว ถ้าอยากรันบนคอมพิวเตอร์ของตัวเอง ก็ทำได้ฟรีเพราะเป็นโอเพนซอร์ส ดูที่หน้า “รันเอง”',
+      a: 'ไม่ต้อง การตัดต่อและเรนเดอร์ทำบนเซิร์ฟเวอร์ของเรา และ AI ของคุณเชื่อมต่อลิงก์เดียว ถ้าอยากรันบนคอมพิวเตอร์ของตัวเอง ก็ทำได้ฟรีเพราะเป็นโอเพนซอร์ส ดูที่หน้า “รันเอง”',
     },
     {
       q: 'สคริปต์ใช้ได้โดยไม่ต้องล็อกอินผ่านเบราว์เซอร์ไหม',
-      a: 'ได้ สร้างคีย์ในหน้าบัญชี (ขึ้นต้นด้วย cf_) แล้วให้สคริปต์ส่งเป็น Authorization: Bearer cf_… ไปที่ที่อยู่เดียวกัน',
+      a: 'ได้ สร้างคีย์ในหน้าบัญชี (ขึ้นต้นด้วย cf_) แล้วให้สคริปต์ส่งเป็น Authorization: Bearer cf_… ไปที่ลิงก์เดียวกัน',
     },
     {
       q: 'มี REST API และ OpenAPI spec ไหม',
@@ -344,9 +344,9 @@ const ways = (f: WaysFacts) => ({
     },
     'your-app': {
       name: 'แอป AI ของคุณเอง',
-      text: 'Claude, Cursor, VS Code, Goose หรือแอปไหนก็ได้ที่รองรับเซิร์ฟเวอร์ MCP วางที่อยู่เดียว แล้วแอปจะเปิดหน้าล็อกอินให้เอง',
+      text: 'Claude, Cursor, VS Code, Goose หรือแอปไหนก็ได้ที่รองรับเซิร์ฟเวอร์ MCP วางลิงก์เดียว แล้วแอปจะเปิดหน้าล็อกอินให้เอง',
       links: ['เลือกแอปของคุณ'],
-      snippet: 'ที่อยู่',
+      snippet: 'ลิงก์',
     },
     rest: {
       name: 'REST API ในแอปของคุณ',
@@ -481,7 +481,7 @@ const clients = {
     where: 'เว็บ มือถือ ข้อความ และการประชุม',
     steps: [
       'เปิด Kazi ที่ app.apifunnel.ai แล้วล็อกอิน',
-      'cuttingfloor มีอยู่ใน Kazi แล้ว ไม่ต้องเชื่อมต่ออะไรและไม่ต้องวางที่อยู่ ที่อยู่เซิร์ฟเวอร์ใช้กับแอปอื่นเท่านั้น เช่น ChatGPT และ Claude',
+      'cuttingfloor มีอยู่ใน Kazi แล้ว ไม่ต้องเชื่อมต่ออะไรและไม่ต้องวางลิงก์ ลิงก์เซิร์ฟเวอร์ใช้กับแอปอื่นเท่านั้น เช่น ChatGPT และ Claude',
       'สั่งตัดต่อได้เลย Kazi จะให้ลิงก์สำหรับอัปโหลดวิดีโอจากมือถือหรือคอมพิวเตอร์',
     ],
     snippets: ['เปิด Kazi'],
@@ -502,12 +502,12 @@ const clients = {
     shots: {
       0: 'มุมขวาบนของหน้า Plugins บน claude.ai ปุ่ม Add ถูกไฮไลต์',
       1: 'เมนู Add ที่ Add custom connector ถูกไฮไลต์',
-      2: 'หน้า Add custom connector มีที่อยู่ cuttingfloor ในช่อง Server URL และปุ่ม Continue ถูกไฮไลต์',
+      2: 'หน้า Add custom connector มีลิงก์ cuttingfloor ในช่อง Server URL และปุ่ม Continue ถูกไฮไลต์',
       3: 'รายการ Sign-in method ตั้งเป็น No sign-in (Detected) และ OAuth ถูกไฮไลต์',
       4: 'Sign-in method ตั้งเป็น OAuth และปุ่ม … ใต้ Other options ซึ่งมี Sign in when needed อยู่ ถูกไฮไลต์',
       5: 'Your plugins บน claude.ai มี CuttingfloorAI ขึ้นเป็น Active',
     },
-    snippets: ['ที่อยู่สำหรับวาง'],
+    snippets: ['ลิงก์สำหรับวาง'],
     notes: [
       SIGN_IN_REQUIRED,
       'ใช้ได้กับ Free, Pro, Max, Ultra, Team และ Enterprise บัญชี Free เพิ่มคอนเนกเตอร์แบบกำหนดเองได้หนึ่งตัว',
@@ -521,7 +521,7 @@ const clients = {
       'เพิ่ม cuttingfloor เป็นคอนเนกเตอร์ใน Claude ตามด้านบน Cowork ใช้คอนเนกเตอร์ชุดเดียวกับบัญชี Claude ของคุณ',
       'เริ่มงาน Cowork แล้วสั่งตัดต่อ มันจะเรียกใช้เครื่องมือของ cuttingfloor ระหว่างทำงาน',
     ],
-    snippets: ['ที่อยู่สำหรับวาง'],
+    snippets: ['ลิงก์สำหรับวาง'],
     notes: [
       'Cowork มีใน Pro, Max, Ultra, Team และ Enterprise',
       'บน Team และ Enterprise นั้น Cowork จะขอให้คุณอนุมัติทุกขั้นตอนที่เปลี่ยนแปลงอะไร เว้นแต่แอดมินเปิด “Allow ‘Always allow’ for connector tools”',
@@ -576,7 +576,7 @@ const clients = {
       'รันคำสั่งแรกด้านล่างเพื่อเพิ่ม cuttingfloor',
       'รัน codex mcp login cuttingfloor แล้วล็อกอินในเบราว์เซอร์',
       'ในส่วนขยาย IDE: เมนูรูปเฟือง → MCP servers → add แล้วกด Restart extension',
-      'ในแอปเดสก์ท็อป: Settings → MCP servers → Add server เลือก Streamable HTTP วางที่อยู่ กด Save และ Restart แล้วกด Authenticate',
+      'ในแอปเดสก์ท็อป: Settings → MCP servers → Add server เลือก Streamable HTTP วางลิงก์ กด Save และ Restart แล้วกด Authenticate',
     ],
     snippets: ['รันในเทอร์มินัล', '~/.codex/config.toml'],
     notes: ['CLI, ส่วนขยาย IDE และแอปเดสก์ท็อปใช้ ~/.codex/config.toml ร่วมกัน เพิ่มครั้งเดียวจึงใช้ได้ทั้งสามที่'],
@@ -595,7 +595,7 @@ const clients = {
     where: 'VS Code กับ Copilot',
     steps: [
       'เปิด Command Palette แล้วรัน MCP: Add Server',
-      'เลือก HTTP วางที่อยู่ ตั้งชื่อว่า cuttingfloor แล้วเลือก Global',
+      'เลือก HTTP วางลิงก์ ตั้งชื่อว่า cuttingfloor แล้วเลือก Global',
       'เริ่มเซิร์ฟเวอร์ แล้วล็อกอินเมื่อ VS Code ถาม',
     ],
     snippets: ['หรือรันในเทอร์มินัล', '.vscode/mcp.json'],
@@ -616,7 +616,7 @@ const clients = {
   zed: {
     where: 'โปรแกรมเขียนโค้ดบนเดสก์ท็อป',
     steps: [
-      'เปิด Settings → AI → MCP Servers → Add Server → Add Remote Server แล้ววางที่อยู่',
+      'เปิด Settings → AI → MCP Servers → Add Server → Add Remote Server แล้ววางลิงก์',
       'หรือเพิ่มบรรทัดด้านล่างลงใน settings.json',
       'Zed จะเปิดหน้าล็อกอินให้เอง',
     ],
@@ -626,7 +626,7 @@ const clients = {
     where: 'แอปเดสก์ท็อปและ CLI',
     steps: [
       'กด Add to Goose ด้านล่าง หรือในแอปเดสก์ท็อปเปิด Extensions → Add custom extension',
-      'ใน CLI รัน goose configure → Add Extension → Remote Extension (Streamable HTTP) แล้ววางที่อยู่',
+      'ใน CLI รัน goose configure → Add Extension → Remote Extension (Streamable HTTP) แล้ววางลิงก์',
       'Goose จะเปิดหน้าล็อกอินให้เอง',
     ],
     snippets: ['~/.config/goose/config.yaml'],

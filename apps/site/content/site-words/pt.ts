@@ -11,9 +11,9 @@ const pricing = (f: PricingFacts) => {
   const cleanPrice = `créditos, conforme a duração do vídeo (um Short de ${f.shortSeconds} segundos custa ${f.shortCredits} crédito)`;
   const fromPack = `${f.smallest.price} por ${f.smallest.credits} créditos`;
   const marked =
-    "Todo vídeo, GIF ou imagem que você exporta pode ser baixado de graça, em qualidade máxima, com a marca d'água do cuttingfloor.";
+    'Todo vídeo, GIF ou imagem que você exporta pode ser baixado de graça, em qualidade máxima, com a marca d’água do cuttingfloor.';
   const neverMarked =
-    "Áudio (WAV, MP3, narrações), legendas e transcrições, arquivos de projeto (SRT, VTT, FCPXML, OTIO, EDL) e os seus próprios uploads nunca levam marca d'água.";
+    'Áudio (WAV, MP3, narrações), legendas e transcrições, arquivos de projeto (SRT, VTT, FCPXML, OTIO, EDL) e os seus próprios uploads nunca levam marca d’água.';
   const kept = `Na versão hospedada, mídias e exportações ficam guardadas por ${f.keptDays} dias, e as timelines por ${f.timelineHours} horas, depois do último uso.`;
   return {
     cleanPrice,
@@ -37,7 +37,7 @@ const pricing = (f: PricingFacts) => {
     selfHosted: {
       name: 'Na sua máquina',
       price: 'Grátis',
-      note: `Código aberto sob ${f.licence}. A mesma imagem Docker que roda o serviço hospedado, na sua própria máquina: sem marca d'água, sem limites, sem créditos. Use suas próprias chaves quando algum recurso pedir.`,
+      note: `Código aberto sob ${f.licence}. A mesma imagem Docker que roda o serviço hospedado, na sua própria máquina: sem marca d’água, sem limites, sem créditos. Use suas próprias chaves quando algum recurso pedir.`,
       cta: 'Rode você mesmo',
     },
     startFree: 'Comece grátis',
@@ -58,11 +58,11 @@ const pricing = (f: PricingFacts) => {
       },
       downloads: {
         label: 'Downloads',
-        selfHosted: "Sem marca d'água",
-        hosted: "Grátis, com a marca d'água do cuttingfloor",
+        selfHosted: 'Sem marca d’água',
+        hosted: 'Grátis, com a marca d’água do cuttingfloor',
       },
       removing: {
-        label: "Remover a marca d'água",
+        label: 'Remover a marca d’água',
         selfHosted: 'Todo arquivo, sem créditos',
         hosted: `${cleanPrice}, uma vez por exportação`,
       },
@@ -123,23 +123,23 @@ const pricing = (f: PricingFacts) => {
       'Prévias e checagem de frames, para o seu assistente ver o próprio trabalho',
       'Exporte em MP4, ou leve para o Premiere, Final Cut ou Resolve',
     ],
-    everyPlanLead: `Toda conta, inclusive a grátis, tem todas as ${f.toolCount} ferramentas, e criar é grátis. Você só paga para remover a marca d'água.`,
+    everyPlanLead: `Toda conta, inclusive a grátis, tem todas as ${f.toolCount} ferramentas, e criar é grátis. Você só paga para remover a marca d’água.`,
     makingFree:
       'Criar é grátis: importar, editar, legendar, analisar, exportar e fazer motion graphics e narrações quanto quiser. Refazer não custa nada.',
     marked,
     neverMarked,
     credit: {
-      removing: `Remover a marca d'água custa ${cleanPrice}. O mínimo é ${f.stepCredits} crédito (o preço de uma imagem estática), e 4K custa o mesmo que HD. Você paga uma vez por exportação; os downloads seguintes saem sem marca d'água.`,
+      removing: `Remover a marca d’água custa ${cleanPrice}. O mínimo é ${f.stepCredits} crédito (o preço de uma imagem estática), e 4K custa o mesmo que HD. Você paga uma vez por exportação; os downloads seguintes saem sem marca d’água.`,
       signUp: `Uma conta nova ganha ${f.free} créditos grátis ao se cadastrar, sem cartão. Depois, compre créditos em pacotes quando precisar, a partir de ${fromPack}. Eles nunca expiram, e não há assinatura.`,
-      outOf: `Sem créditos, tudo continua funcionando: criar, prévias e downloads com marca d'água. Remover marcas d'água fica para quando você tiver créditos de novo. A gente te manda um e-mail quando restarem menos de ${f.low}. Se quiser, ative a recarga automática: a gente compra um pacote sempre que seus créditos estiverem acabando.`,
-      selfHosted: "Rodando na sua própria máquina, não há créditos nem marca d'água: sem limites.",
+      outOf: `Sem créditos, tudo continua funcionando: criar, prévias e downloads com marca d’água. Remover marcas d’água fica para quando você tiver créditos de novo. A gente te manda um e-mail quando restarem menos de ${f.low}. Se quiser, ative a recarga automática: a gente compra um pacote sempre que seus créditos estiverem acabando.`,
+      selfHosted: 'Rodando na sua própria máquina, não há créditos nem marca d’água: sem limites.',
     },
     keepFiles: `Baixe o que quiser guardar: os links de download duram ${f.keptDays} dias, e os arquivos ficam guardados por ${f.keptDays} dias depois do último uso.`,
     kept,
     faqs: [
       {
         q: 'Posso hospedar eu mesmo de graça?',
-        a: `Pode. O cuttingfloor é código aberto sob ${f.licence} e roda numa imagem Docker, a mesma que roda o serviço hospedado. Clone o repositório e rode docker compose up -d; seu assistente se conecta em ${f.localAddress}. Na sua própria máquina não há créditos, marca d'água nem limites. A sincronia labial precisa da sua própria chave da sync. labs e a avaliação visual precisa de uma chave da TypeSafe; todo o resto roda na imagem sem chave.`,
+        a: `Pode. O cuttingfloor é código aberto sob ${f.licence} e roda numa imagem Docker, a mesma que roda o serviço hospedado. Clone o repositório e rode docker compose up -d; seu assistente se conecta em ${f.localAddress}. Na sua própria máquina não há créditos, marca d’água nem limites. A sincronia labial precisa da sua própria chave da sync. labs e a avaliação visual precisa de uma chave da TypeSafe; todo o resto roda na imagem sem chave.`,
       },
       {
         q: 'Preciso das minhas próprias chaves de IA?',
@@ -147,7 +147,7 @@ const pricing = (f: PricingFacts) => {
       },
       {
         q: 'O que acontece quando os créditos acabam?',
-        a: `Nada deixa de funcionar. Criar, prévias e downloads continuam funcionando, e você continua baixando suas exportações de graça, com a marca d'água do cuttingfloor. Remover marcas d'água fica para quando você tiver créditos de novo; compre mais na página da sua conta. Você nunca é cobrado por nada além dos pacotes que compra. A gente te manda um e-mail quando restarem menos de ${f.low} créditos; ative a recarga automática, e a gente compra o pacote que você escolher quando seus créditos estiverem acabando.`,
+        a: `Nada deixa de funcionar. Criar, prévias e downloads continuam funcionando, e você continua baixando suas exportações de graça, com a marca d’água do cuttingfloor. Remover marcas d’água fica para quando você tiver créditos de novo; compre mais na página da sua conta. Você nunca é cobrado por nada além dos pacotes que compra. A gente te manda um e-mail quando restarem menos de ${f.low} créditos; ative a recarga automática, e a gente compra o pacote que você escolher quando seus créditos estiverem acabando.`,
       },
       {
         q: 'Quanto custam os créditos?',
@@ -155,11 +155,11 @@ const pricing = (f: PricingFacts) => {
       },
       {
         q: 'O que é um crédito?',
-        a: `Os créditos removem a marca d'água de uma exportação. O preço depende da duração do vídeo e aparece em cada vídeo antes de você pagar: um Short de ${f.shortSeconds} segundos custa ${f.shortCredits} crédito, uma imagem estática ${f.stepCredits}, e 4K custa o mesmo que HD. Você paga uma vez por exportação; os downloads seguintes saem sem marca d'água. Criar o vídeo não custa nada.`,
+        a: `Os créditos removem a marca d’água de uma exportação. O preço depende da duração do vídeo e aparece em cada vídeo antes de você pagar: um Short de ${f.shortSeconds} segundos custa ${f.shortCredits} crédito, uma imagem estática ${f.stepCredits}, e 4K custa o mesmo que HD. Você paga uma vez por exportação; os downloads seguintes saem sem marca d’água. Criar o vídeo não custa nada.`,
       },
       {
-        q: "Como é a marca d'água do cuttingfloor?",
-        a: `${marked} A marca d'água é o nosso nome e algumas formas que aparecem e somem pela tela; dá para assistir, conferir e compartilhar o vídeo normalmente. ${neverMarked}`,
+        q: 'Como é a marca d’água do cuttingfloor?',
+        a: `${marked} A marca d’água é o nosso nome e algumas formas que aparecem e somem pela tela; dá para assistir, conferir e compartilhar o vídeo normalmente. ${neverMarked}`,
       },
       {
         q: 'Tem alguma assinatura para cancelar?',
@@ -167,22 +167,22 @@ const pricing = (f: PricingFacts) => {
       },
       {
         q: 'Dá para testar de graça?',
-        a: `Dá. Criar é grátis em toda conta, sem cartão: todas as ferramentas, exportações de até ${f.freeShortSide}p e ${f.freeStorageGb} GB de armazenamento, e toda exportação pode ser baixada de graça, com a marca d'água do cuttingfloor. Uma conta nova ganha ${f.free} créditos ao se cadastrar, para remover marcas d'água. Ou veja a demo ao vivo antes, sem cadastro.`,
+        a: `Dá. Criar é grátis em toda conta, sem cartão: todas as ferramentas, exportações de até ${f.freeShortSide}p e ${f.freeStorageGb} GB de armazenamento, e toda exportação pode ser baixada de graça, com a marca d’água do cuttingfloor. Uma conta nova ganha ${f.free} créditos ao se cadastrar, para remover marcas d’água. Ou veja a demo ao vivo antes, sem cadastro.`,
       },
     ],
     page: {
-      title: "Preços: crie grátis, pague só para remover a marca d'água, sem assinatura",
-      description: `cuttingfloor, o servidor MCP de edição de vídeo: criar é grátis, todas as ferramentas, sem cartão, e toda exportação pode ser baixada de graça, com a marca d'água do cuttingfloor. Remover a marca d'água custa ${cleanPrice}; os pacotes de créditos, a partir de ${fromPack}, nunca expiram, sem assinatura. Empresarial sob consulta; grátis para rodar você mesmo, sem marca d'água (código aberto, ${f.licence}).`,
+      title: 'Preços: crie grátis, pague só para remover a marca d’água, sem assinatura',
+      description: `cuttingfloor, o servidor MCP de edição de vídeo: criar é grátis, todas as ferramentas, sem cartão, e toda exportação pode ser baixada de graça, com a marca d’água do cuttingfloor. Remover a marca d’água custa ${cleanPrice}; os pacotes de créditos, a partir de ${fromPack}, nunca expiram, sem assinatura. Empresarial sob consulta; grátis para rodar você mesmo, sem marca d’água (código aberto, ${f.licence}).`,
       crumb: 'Preços',
       label: 'Preços',
-      h1: "Crie grátis. Pague só para remover a marca d'água.",
-      lede: `Edição, exportações, gráficos e narrações não custam nada, e você pode refazer quantas vezes quiser. Toda exportação pode ser baixada de graça, com a marca d'água do cuttingfloor; remover a marca d'água custa ${cleanPrice}.`,
-      ledeEm: `${f.free} créditos ao se cadastrar, depois pacotes a partir de ${fromPack}. Eles nunca expiram e não há assinatura. Ou rode você mesmo, grátis, sem marca d'água.`,
+      h1: 'Crie grátis. Pague só para remover a marca d’água.',
+      lede: `Edição, exportações, gráficos e narrações não custam nada, e você pode refazer quantas vezes quiser. Toda exportação pode ser baixada de graça, com a marca d’água do cuttingfloor; remover a marca d’água custa ${cleanPrice}.`,
+      ledeEm: `${f.free} créditos ao se cadastrar, depois pacotes a partir de ${fromPack}. Eles nunca expiram e não há assinatura. Ou rode você mesmo, grátis, sem marca d’água.`,
       selfCta: 'Rode você mesmo, grátis',
       packs: {
         label: '01 / Créditos',
         h2: 'Compre só o que for usar.',
-        lede: "Os créditos removem a marca d'água, com preço conforme a duração de cada vídeo. Vendidos em pacotes, na página da sua conta. Pacotes maiores saem mais baratos por crédito. Ative a recarga automática e seus créditos nunca acabam.",
+        lede: 'Os créditos removem a marca d’água, com preço conforme a duração de cada vídeo. Vendidos em pacotes, na página da sua conta. Pacotes maiores saem mais baratos por crédito. Ative a recarga automática e seus créditos nunca acabam.',
         cols: ['Pacote', 'Créditos', 'Por crédito'],
         credits: (n: string) => `${n} créditos`,
       },
@@ -200,7 +200,7 @@ const pricing = (f: PricingFacts) => {
       compare: {
         label: '04 / Limites',
         h2: 'O que muda.',
-        lede: "A marca d'água, os créditos, o tamanho da exportação e o armazenamento. Seu primeiro pacote aumenta o limite de armazenamento do plano grátis. Preços em dólares americanos (US$).",
+        lede: 'A marca d’água, os créditos, o tamanho da exportação e o armazenamento. Seu primeiro pacote aumenta o limite de armazenamento do plano grátis. Preços em dólares americanos (US$).',
         caption:
           'O que cada opção inclui. Rodar na sua máquina é grátis; preços da versão hospedada em dólares americanos (US$).',
         feature: 'Recurso',
@@ -218,7 +218,7 @@ const pricing = (f: PricingFacts) => {
       self: {
         label: '07 / Na sua máquina',
         h2: 'Na sua máquina · Grátis',
-        body: `O cuttingfloor é código aberto sob ${f.licence}. Ele roda numa imagem Docker (${f.image}), a mesma que roda o serviço hospedado. Você roda na sua própria máquina, sem marca d'água, sem limites e sem créditos, e usa suas próprias chaves para a sincronia labial e a avaliação visual (veja a tabela acima).`,
+        body: `O cuttingfloor é código aberto sob ${f.licence}. Ele roda numa imagem Docker (${f.image}), a mesma que roda o serviço hospedado. Você roda na sua própria máquina, sem marca d’água, sem limites e sem créditos, e usa suas próprias chaves para a sincronia labial e a avaliação visual (veja a tabela acima).`,
         connects: 'Seu assistente então se conecta em',
         setup: 'A configuração completa:',
         setupLink: 'Rode você mesmo',
@@ -387,7 +387,7 @@ const ways = (f: WaysFacts) => ({
     },
     {
       q: 'Posso criar meu próprio app usando o cuttingfloor?',
-      a: "Pode. Seu backend chama a API REST com uma chave da página da sua conta, então seus usuários nunca precisam de uma conta no cuttingfloor. Toda chamada age como a sua conta e usa os créditos dela. Editar é grátis; uma exportação pronta vem em duas cópias: uma de revisão, com marca d'água, e uma limpa, que só gasta créditos na primeira vez que é aberta ou quando é liberada com export.release.",
+      a: 'Pode. Seu backend chama a API REST com uma chave da página da sua conta, então seus usuários nunca precisam de uma conta no cuttingfloor. Toda chamada age como a sua conta e usa os créditos dela. Editar é grátis; uma exportação pronta vem em duas cópias: uma de revisão, com marca d’água, e uma limpa, que só gasta créditos na primeira vez que é aberta ou quando é liberada com export.release.',
     },
     {
       q: 'Um LLM pode chamar pela execução de código?',

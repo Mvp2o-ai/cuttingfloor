@@ -49,6 +49,7 @@ describe('site words', () => {
     expect(money('pt', 0.2)).toBe('US$ 0,20');
     expect(money('fr', 5)).toBe('5 $ US');
     expect(money('ar', 5)).toBe('5 دولارات');
+    expect(money('ar', 25)).toBe('25 دولاراً');
     expect(money('ar', 100)).toBe('100 دولار');
   });
 

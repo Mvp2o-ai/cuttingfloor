@@ -20,7 +20,7 @@ const pricing = (f: PricingFacts) => {
       free: { name: 'Gratis', note: 'Todas las herramientas, sin tarjeta.' },
       credits: {
         name: 'Paga lo que usas',
-        note: 'Compra créditos cuando los necesites. No caducan.',
+        note: 'Compra créditos cuando los necesites. No vencen.',
       },
       enterprise: {
         name: 'Empresas',
@@ -68,7 +68,7 @@ const pricing = (f: PricingFacts) => {
         label: 'Créditos',
         selfHosted: 'No hacen falta',
         free: `${f.free} al registrarte`,
-        bought: 'Los que compres; no caducan',
+        bought: 'Los que compres; no vencen',
       },
       largest: {
         label: 'Tamaño máximo de exportación',
@@ -128,7 +128,7 @@ const pricing = (f: PricingFacts) => {
     neverMarked,
     credit: {
       removing: `Quitar la marca de agua cuesta ${cleanPrice}. El mínimo es ${f.stepCredits} créditos (lo que cuesta una imagen fija), y 4K cuesta lo mismo que HD. Pagas una vez por exportación; cada descarga posterior sale limpia.`,
-      signUp: `Recibes ${f.free} créditos gratis al registrarte, sin tarjeta. Después, compra créditos en paquetes cuando los necesites, desde ${fromPack}. No caducan y no hay suscripción.`,
+      signUp: `Recibes ${f.free} créditos gratis al registrarte, sin tarjeta. Después, compra créditos en paquetes cuando los necesites, desde ${fromPack}. No vencen y no hay suscripción.`,
       outOf: `Sin créditos, todo sigue funcionando: crear, las vistas previas y las descargas con marca de agua. Para quitar marcas de agua, necesitas volver a tener créditos. Te mandamos un correo cuando te quedan menos de ${f.low}, y puedes activar la recarga automática para que se compre un paquete por ti.`,
       selfHosted:
         'En tu propio servidor no hay créditos ni marca de agua: sin límites, en tu propia máquina.',
@@ -150,7 +150,7 @@ const pricing = (f: PricingFacts) => {
       },
       {
         q: '¿Cuánto cuestan los créditos?',
-        a: `${f.packs.map((p) => `${p.price} por ${p.credits} créditos (${p.perCredit} cada uno)`).join(', ')}. Los paquetes más grandes salen más baratos por crédito. Los créditos comprados no caducan.`,
+        a: `${f.packs.map((p) => `${p.price} por ${p.credits} créditos (${p.perCredit} cada uno)`).join(', ')}. Los paquetes más grandes salen más baratos por crédito. Los créditos comprados no vencen.`,
       },
       {
         q: '¿Qué es un crédito?',
@@ -171,12 +171,12 @@ const pricing = (f: PricingFacts) => {
     ],
     page: {
       title: 'Precios: crea gratis, paga solo por quitar la marca de agua, sin suscripción',
-      description: `cuttingfloor, el servidor MCP de edición de video: crear es gratis, todas las herramientas, sin tarjeta, y cada exportación se descarga gratis con la marca de agua de cuttingfloor. Quitar la marca de agua cuesta ${cleanPrice}; los paquetes de créditos desde ${fromPack} no caducan, sin suscripción. Planes para empresas a convenir; gratis en tu propio servidor, sin marca de agua (código abierto, ${f.licence}).`,
+      description: `cuttingfloor, el servidor MCP de edición de video: crear es gratis, todas las herramientas, sin tarjeta, y cada exportación se descarga gratis con la marca de agua de cuttingfloor. Quitar la marca de agua cuesta ${cleanPrice}; los paquetes de créditos desde ${fromPack} no vencen, sin suscripción. Planes para empresas a convenir; gratis en tu propio servidor, sin marca de agua (código abierto, ${f.licence}).`,
       crumb: 'Precios',
       label: 'Precios',
       h1: 'Crea gratis. Paga solo por quitar la marca de agua.',
       lede: `Editar, exportar, los gráficos y las voces en off no cuestan nada, reintentos incluidos. Cada exportación se descarga gratis con la marca de agua de cuttingfloor; quitar la marca de agua cuesta ${cleanPrice}.`,
-      ledeEm: `${f.free} créditos al registrarte, y luego paquetes desde ${fromPack}. No caducan y no hay suscripción. O alójalo tú mismo, gratis, sin marca de agua.`,
+      ledeEm: `${f.free} créditos al registrarte, y luego paquetes desde ${fromPack}. No vencen y no hay suscripción. O alójalo tú mismo, gratis, sin marca de agua.`,
       selfCta: 'Alójalo tú mismo, gratis',
       packs: {
         label: '01 / Créditos',
@@ -320,7 +320,7 @@ const connect = (f: ConnectFacts) => ({
       'La página de inicio de sesión para Codex: a qué puede acceder, un recuadro amarillo que dice que la redirección apunta a una aplicación no verificada que corre en tu máquina, y el botón Allow access.',
   },
   videoInChat: 'Adjunta tu video en el chat. ChatGPT se lo pasa a cuttingfloor.',
-  videoInLink: 'Tu IA te da un enlace para mandar el video desde tu teléfono o tu computadora.',
+  videoInLink: 'Tu IA te da un enlace para mandar el video desde tu celular o tu computadora.',
 });
 
 const ways = (f: WaysFacts) => ({
@@ -331,7 +331,7 @@ const ways = (f: WaysFacts) => ({
     kazi: {
       name: 'Kazi',
       tag: 'La forma más rápida de empezar',
-      text: 'Nuestro propio agente de IA, en tu teléfono o tu computadora. Empiezas con un clip de muestra y Kazi lo edita con cuttingfloor. Nada que configurar.',
+      text: 'Nuestro propio agente de IA, en tu celular o tu computadora. Empiezas con un clip de muestra y Kazi lo edita con cuttingfloor. Nada que configurar.',
       links: ['Pruébalo en vivo, gratis', 'Cómo funciona'],
     },
     chatgpt: {
@@ -491,11 +491,11 @@ const CHATGPT_PLANS =
 
 const clients: Record<string, ClientWords> = {
   kazi: {
-    where: 'Web, teléfono, mensajes y reuniones',
+    where: 'Web, celular, mensajes y reuniones',
     steps: [
       'Abre Kazi en app.apifunnel.ai e inicia sesión.',
       'cuttingfloor ya viene integrado en Kazi: no hay nada que conectar ni dirección que pegar. La dirección del servidor es solo para otras apps, como ChatGPT y Claude.',
-      'Pide la edición. Kazi te da un enlace para mandar tu video desde tu teléfono o tu computadora.',
+      'Pide la edición. Kazi te da un enlace para mandar tu video desde tu celular o tu computadora.',
     ],
     snippets: ['Abrir Kazi'],
     docsLabel: 'Acerca de Kazi',
@@ -525,7 +525,7 @@ const clients: Record<string, ClientWords> = {
       SIGN_IN_REQUIRED,
       'Funciona en Free, Pro, Max, Ultra, Team y Enterprise. Las cuentas Free permiten un solo conector personalizado.',
       'En Team y Enterprise, primero un propietario lo agrega en Organization settings → Connectors → Add → Custom → Web. Luego cada persona hace clic en Connect en Customize → Connectors.',
-      'Las apps de Claude para teléfono usan los conectores que agregaste en la web, pero no pueden agregarlos.',
+      'Las apps de Claude para celular usan los conectores que agregaste en la web, pero no pueden agregarlos.',
     ],
   },
   'claude-cowork': {
