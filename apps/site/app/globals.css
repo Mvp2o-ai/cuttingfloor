@@ -238,6 +238,45 @@ a {
   display: inline-block;
   transform: scaleX(-1);
 }
+/* Menu words stay on one line. Translated menus run longer than English, so where space runs out
+   they drop the links the footer also carries: developers first, then features and MCP. */
+.nav-links a,
+.nav-cta,
+.nav-lang summary {
+  white-space: nowrap;
+}
+@media (max-width: 1240px) {
+  .nav .nav-dev {
+    display: none;
+  }
+}
+@media (max-width: 1120px) {
+  .nav .nav-more {
+    display: none;
+  }
+  .nav .nav-links {
+    gap: 18px;
+  }
+}
+/* French and Spanish run longest: they drop those links sooner, and all of them below 1000px. */
+@media (max-width: 1400px) {
+  .nav:is([lang="fr"], [lang="es"]) .nav-dev {
+    display: none;
+  }
+}
+@media (max-width: 1320px) {
+  .nav:is([lang="fr"], [lang="es"]) .nav-more {
+    display: none;
+  }
+}
+@media (max-width: 1000px) {
+  .nav:is([lang="fr"], [lang="es"]) .nav-links {
+    display: none;
+  }
+  .nav:is([lang="fr"], [lang="es"]) .nav-lang {
+    margin-inline-start: auto;
+  }
+}
 /* The language switch beside the button, on phones too (the links hide there). */
 .nav-lang {
   position: relative;
