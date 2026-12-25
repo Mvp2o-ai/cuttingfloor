@@ -78,6 +78,9 @@ export type DemoShare = {
     /** The document open beside the chat: a short excerpt, its key line marked. */
     open: { file: string; heading: string; body: DemoAnswer[] };
   }[];
+  /** The same share, explained: the animation recorded with a presenter timed to it. When set, the
+   *  section plays it in place of the animation. */
+  video?: DemoVideo;
 };
 
 export type Demo = {
@@ -626,6 +629,14 @@ const THESIS: Demo = {
     name: 'Heat and the Street',
     frame: '/demo/thesis-share/frame.jpg',
     pageFrame: '/demo/thesis-share/page-frame.jpg',
+    video: {
+      src: '/demo/thesis-share/explainer.mp4',
+      poster: '/demo/thesis-share/explainer.jpg',
+      label: 'Share for discussion, explained · 1:03',
+      seconds: 62.7,
+      wide: true,
+      captions: '/demo/thesis-share/explainer.vtt',
+    },
     groups: [
       {
         role: 'Supervisor',
