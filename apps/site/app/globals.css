@@ -2235,6 +2235,9 @@ button.link-big {
   margin-inline-end: 10px;
   color: var(--rule);
 }
+[dir="rtl"] .crumbs li + li::before {
+  content: "‹";
+}
 .crumbs a {
   color: var(--ink);
   text-decoration: none;
