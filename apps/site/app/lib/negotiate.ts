@@ -50,6 +50,10 @@ export const SECTIONS = [
   'fixes',
   'es',
   'ar',
+  'fr',
+  'pt',
+  'th',
+  'ur',
   'compare',
 ] as const;
 export type Section = (typeof SECTIONS)[number];

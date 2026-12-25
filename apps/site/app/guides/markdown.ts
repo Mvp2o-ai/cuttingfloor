@@ -33,6 +33,34 @@ const HEAD: Record<
     agents: 'استخدمه من مساعدك',
     demos: 'أمثلة',
   },
+  fr: {
+    steps: 'Comment',
+    say: 'Quoi écrire',
+    clip: 'Un clip pour essayer',
+    agents: 'Depuis votre assistant',
+    demos: 'Exemples',
+  },
+  pt: {
+    steps: 'Como',
+    say: 'O que escrever',
+    clip: 'Um clipe para testar',
+    agents: 'Faça pelo seu assistente',
+    demos: 'Exemplos',
+  },
+  th: {
+    steps: 'วิธีทำ',
+    say: 'ข้อความที่ใช้',
+    clip: 'คลิปสำหรับลอง',
+    agents: 'ทำจากผู้ช่วย AI ของคุณ',
+    demos: 'ตัวอย่าง',
+  },
+  ur: {
+    steps: 'طریقہ',
+    say: 'کیا لکھیں',
+    clip: 'آزمانے کے لیے ایک کلپ',
+    agents: 'اپنے اسسٹنٹ سے کریں',
+    demos: 'مثالیں',
+  },
 };
 
 export const guideMarkdown = (lang: Lang) => (slug: string) => {

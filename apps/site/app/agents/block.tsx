@@ -32,6 +32,33 @@ const HOW: Record<Exclude<Lang, 'en'>, Record<string, string>> = {
     chatgpt:
       'افتح chatgpt.com/plugins، ثم Add، ثم Add custom MCP server. الصق العنوان (المصادقة OAuth مضبوطة مسبقاً)، ثم اضغط Create as a plugin.',
   },
+  fr: {
+    kazi: 'cuttingfloor est intégré à Kazi, il n’y a rien à connecter : ouvrez Kazi (app.apifunnel.ai) et demandez le montage. L’adresse du serveur ne sert qu’aux autres apps, comme ChatGPT et Claude.',
+    claude:
+      'Plugins → Add → Add custom connector. Collez l’adresse, choisissez OAuth, puis cliquez sur Sign in quand c’est demandé.',
+    chatgpt:
+      'chatgpt.com/plugins → Add → Add custom MCP server. Collez l’adresse (l’authentification est déjà OAuth), puis Create as a plugin.',
+  },
+  pt: {
+    kazi: 'O cuttingfloor já vem integrado ao Kazi: não há nada para conectar. Abra o Kazi (app.apifunnel.ai) e peça a edição. O endereço do servidor é só para outros apps, como ChatGPT e Claude.',
+    claude:
+      'Plugins → Add → Add custom connector. Cole o endereço, escolha OAuth e clique em Sign in quando pedir.',
+    chatgpt:
+      'chatgpt.com/plugins → Add → Add custom MCP server. Cole o endereço (a autenticação já é OAuth) e depois Create as a plugin.',
+  },
+  th: {
+    kazi: 'cuttingfloor มีอยู่ใน Kazi แล้ว ไม่ต้องเชื่อมต่ออะไร เปิด Kazi (app.apifunnel.ai) แล้วบอกสิ่งที่อยากให้ตัดต่อ ที่อยู่เซิร์ฟเวอร์ใช้กับแอปอื่นเท่านั้น เช่น ChatGPT และ Claude',
+    claude: 'Plugins → Add → Add custom connector วางที่อยู่ เลือก OAuth แล้วกด Sign in เมื่อระบบถาม',
+    chatgpt:
+      'chatgpt.com/plugins → Add → Add custom MCP server วางที่อยู่ (การยืนยันตัวตนเป็น OAuth อยู่แล้ว) แล้วกด Create as a plugin',
+  },
+  ur: {
+    kazi: 'cuttingfloor پہلے سے Kazi میں موجود ہے، کچھ جوڑنے کی ضرورت نہیں: Kazi (app.apifunnel.ai) کھولیں اور ایڈیٹنگ کا کہیں۔ سرور کا پتہ صرف دوسری ایپس کے لیے ہے، جیسے ChatGPT اور Claude۔',
+    claude:
+      'Plugins کھولیں، پھر Add، پھر Add custom connector۔ پتہ پیسٹ کریں، OAuth چنیں، اور ضرورت ہو تو Sign in دبائیں۔',
+    chatgpt:
+      'chatgpt.com/plugins کھولیں، پھر Add، پھر Add custom MCP server۔ پتہ پیسٹ کریں (تصدیق پہلے سے OAuth ہے)، پھر Create as a plugin دبائیں۔',
+  },
 };
 
 const TEXT: Record<
@@ -71,6 +98,42 @@ const TEXT: Record<
       'ثم أرسل الفيديو: أرفقه في المحادثة في ChatGPT، أو يعطيك مساعدك رابطاً ترفع منه الفيديو من هاتفك أو حاسوبك.',
     more: 'Claude Code وCodex وCursor وأي تطبيق آخر يدعم MCP:',
     connect: 'كل طرق الإعداد',
+  },
+  fr: {
+    label: 'Depuis votre assistant',
+    heading: 'Kazi, ChatGPT ou Claude.',
+    page: (name: string) => `Monter avec ${name} (en anglais)`,
+    video:
+      'Puis envoyez votre vidéo : joignez-la dans la conversation sur ChatGPT, ou votre assistant vous donne un lien pour l’envoyer depuis votre téléphone ou votre ordinateur.',
+    more: 'Claude Code, Codex, Cursor et toute autre app compatible MCP :',
+    connect: 'toutes les configurations',
+  },
+  pt: {
+    label: 'Faça pelo seu assistente',
+    heading: 'Kazi, ChatGPT ou Claude.',
+    page: (name: string) => `Editar com ${name} (em inglês)`,
+    video:
+      'Depois mande seu vídeo: anexe na conversa no ChatGPT, ou seu assistente te dá um link para enviar do celular ou do computador.',
+    more: 'Claude Code, Codex, Cursor e qualquer outro app com MCP:',
+    connect: 'todas as configurações',
+  },
+  th: {
+    label: 'ทำจากผู้ช่วย AI ของคุณ',
+    heading: 'Kazi, ChatGPT หรือ Claude',
+    page: (name: string) => `ตัดต่อด้วย ${name} (ภาษาอังกฤษ)`,
+    video:
+      'จากนั้นส่งวิดีโอของคุณ แนบไฟล์ในแชทของ ChatGPT หรือผู้ช่วยของคุณจะให้ลิงก์สำหรับอัปโหลดจากมือถือหรือคอมพิวเตอร์',
+    more: 'Claude Code, Codex, Cursor และแอปอื่นที่รองรับ MCP:',
+    connect: 'วิธีเชื่อมต่อทั้งหมด',
+  },
+  ur: {
+    label: 'اپنے اسسٹنٹ سے کریں',
+    heading: 'Kazi، ChatGPT یا Claude۔',
+    page: (name: string) => `${name} کے ساتھ ایڈٹ کریں (انگریزی میں)`,
+    video:
+      'پھر اپنی ویڈیو بھیجیں: ChatGPT میں اسے چیٹ میں اٹیچ کریں، یا آپ کا اسسٹنٹ آپ کو ایک لنک دے گا جس سے آپ فون یا کمپیوٹر سے ویڈیو اپ لوڈ کر سکتے ہیں۔',
+    more: 'Claude Code، Codex، Cursor اور MCP والی کوئی بھی دوسری ایپ:',
+    connect: 'سیٹ اپ کے تمام طریقے',
   },
 };
 

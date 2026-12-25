@@ -23,16 +23,26 @@ function useSignedIn() {
 }
 
 /** The public nav's button: sign-up for visitors, their account once signed in. */
-export function NavCta({ cta, signUp, account }: { cta: string; signUp: string; account: string }) {
+export function NavCta({
+  cta,
+  signUp,
+  account,
+  accountLabel = 'Your account',
+}: {
+  cta: string;
+  signUp: string;
+  account: string;
+  accountLabel?: string;
+}) {
   const signedIn = useSignedIn();
   return (
     <a className="nav-cta" href={signedIn ? account : signUp}>
-      {signedIn ? 'Your account' : cta}
+      {signedIn ? accountLabel : cta}
     </a>
   );
 }
 
 /** The public nav's Sign in link, left out once signed in (the button leads there). */
-export function NavSignIn({ href }: { href: string }) {
-  return useSignedIn() ? null : <a href={href}>Sign in</a>;
+export function NavSignIn({ href, label = 'Sign in' }: { href: string; label?: string }) {
+  return useSignedIn() ? null : <a href={href}>{label}</a>;
 }
