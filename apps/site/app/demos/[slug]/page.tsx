@@ -12,6 +12,7 @@ import {
 import { FIXES, fixPath } from '../../../content/fixes.ts';
 import { guide, guidePath } from '../../../content/guides.ts';
 import { skill } from '../../../content/skills.ts';
+import { CaptionedVideo } from '../../captioned-video.tsx';
 import { demoPlace, TryKazi } from '../../kazi.tsx';
 import { LiveCard } from '../../live-card.tsx';
 import { Breadcrumbs, Footer, JsonLd, Nav } from '../../shell.tsx';
@@ -252,24 +253,5 @@ export default async function DemoPage({ params }: Props) {
 
 function Clip({ v, id }: { v: DemoVideo; id?: string }) {
   if (v.youtube) return <YouTube v={v} />;
-  return (
-    <video
-      id={id}
-      src={v.src}
-      poster={v.poster}
-      width={v.wide ? 960 : 540}
-      height={v.wide ? 540 : 960}
-      controls
-      playsInline
-      preload="none"
-    >
-      <track
-        kind="captions"
-        srcLang={v.lang ?? 'en'}
-        label={new Intl.DisplayNames([v.lang ?? 'en'], { type: 'language' }).of(v.lang ?? 'en')}
-        src={v.captions}
-        default
-      />
-    </video>
-  );
+  return <CaptionedVideo v={v} lang="en" id={id} />;
 }

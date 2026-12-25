@@ -134,7 +134,7 @@ export const es: HomeText = {
     label: '07 / Precios',
     head: 'Crea gratis. Paga solo por quitar la marca de agua.',
     lede: (f) =>
-      `Editar, exportar, los gráficos y las voces en off no cuestan nada, y volver a intentarlo es gratis. Cada exportación se descarga gratis con una marca de agua de cuttingfloor; quitarla cuesta ${cleanPrice(f)}. Los créditos vienen en paquetes desde ${fromPack(f)}: nunca vencen y no hay suscripción. Si lo alojas tú mismo, todo es gratis y sin marca de agua.`,
+      `La edición, las exportaciones, los gráficos y las voces en off no cuestan nada, y volver a intentarlo es gratis. Cada exportación se puede ver gratis con una marca de agua de cuttingfloor y compartir para recibir comentarios; quitar la marca para descargar el archivo cuesta ${cleanPrice(f)}. Los créditos vienen en paquetes desde ${fromPack(f)}: nunca vencen y no hay suscripción. Si lo alojas tú mismo, todo es gratis y sin marca de agua.`,
     prices: 'Ver los precios',
     runIt: 'Alójalo tú mismo',
   },
@@ -208,7 +208,7 @@ export const es: HomeText = {
       },
       {
         q: '¿Qué pasa cuando se me acaban los créditos?',
-        a: 'Nada se detiene: la edición, las vistas previas y las exportaciones siguen funcionando, y cada exportación se sigue descargando gratis con una marca de agua de cuttingfloor. Quitar la marca de agua queda pendiente hasta que compres más créditos en la página de tu cuenta. Los paquetes nunca vencen, nada se renueva y nunca se te cobra nada más. Te mandamos un correo cuando te queden pocos, y la recarga automática puede comprar un paquete por ti.',
+        a: 'Nada se detiene: la edición, las vistas previas y las exportaciones siguen funcionando, y puedes seguir viendo cada exportación y compartiéndola para recibir comentarios, con la marca de agua de cuttingfloor. Para quitar la marca de agua y descargar el archivo, compra más créditos en la página de tu cuenta. Los paquetes nunca vencen, nada se renueva y nunca se te cobra nada más. Te mandamos un correo cuando te queden pocos, y la recarga automática puede comprar un paquete por ti.',
       },
       {
         q: '¿Puedo alojarlo yo mismo gratis?',

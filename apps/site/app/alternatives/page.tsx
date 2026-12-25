@@ -95,7 +95,7 @@ const FAQS = [
   },
   {
     q: 'What does it cost?',
-    a: `Making is free, with no card: editing, exports, graphics and voiceovers, as much as you like. Every export downloads free with a cuttingfloor watermark; removing the watermark costs ${CLEAN_PRICE}, from credit packs that never expire, with no subscription. See the pricing page.`,
+    a: `Making is free, with no card: editing, exports, graphics and voiceovers, as much as you like. Every export plays and is shared for discussion free with a cuttingfloor watermark; removing the watermark, for the file to download, costs ${CLEAN_PRICE}, from credit packs that never expire, with no subscription. See the pricing page.`,
   },
 ];
 

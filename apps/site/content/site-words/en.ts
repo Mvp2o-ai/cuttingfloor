@@ -11,7 +11,7 @@ const pricing = (f: PricingFacts) => {
   const cleanPrice = `credits, priced by the video's length (a ${f.shortSeconds}-second Short is ${f.shortCredits} credit)`;
   const fromPack = `${f.smallest.price} for ${f.smallest.credits} credits`;
   const marked =
-    'Every video, GIF or image you export downloads free, at full quality, with a cuttingfloor watermark.';
+    'Every video, GIF or image you export is free with a cuttingfloor watermark: you watch it in the player beside your chat and on its own page, where you can share it for discussion. It downloads once the watermark is removed.';
   const neverMarked =
     'Audio (WAV, MP3, voiceovers), captions and transcripts, project files (SRT, VTT, FCPXML, OTIO, EDL) and your own uploads are never watermarked.';
   const kept = `On the hosted server, media and exports are kept ${f.keptDays} days, timelines ${f.timelineHours} hours after last use.`;
@@ -58,9 +58,10 @@ const pricing = (f: PricingFacts) => {
         hosted: 'Free, as much as you like',
       },
       downloads: {
-        label: 'Downloads',
-        selfHosted: 'Unmarked',
-        hosted: 'Free, with a cuttingfloor watermark',
+        label: 'Exports',
+        selfHosted: 'Unmarked, to download',
+        hosted:
+          'Watched and shared free with a cuttingfloor watermark; downloaded once it is removed',
       },
       removing: {
         label: 'Removing the watermark',
@@ -129,9 +130,9 @@ const pricing = (f: PricingFacts) => {
     neverMarked,
     /** The rest of the ledger of what a credit is, after making-free, marked and never-marked. */
     credit: {
-      removing: `Removing the watermark costs ${cleanPrice}. The least is ${f.stepCredits} credit, a still image is ${f.stepCredits}, and 4K costs the same as HD. You pay once per export; every later download of it is clean.`,
+      removing: `Removing the watermark costs ${cleanPrice} and gives you the file to download. The least is ${f.stepCredits} credit, a still image is ${f.stepCredits}, and 4K costs the same as HD. You pay once per export; every later download of it is clean.`,
       signUp: `A new account gets ${f.free} free credits when you sign up, with no card. After that, buy credits in packs when you need them, from ${fromPack}. They never expire, and there is no subscription.`,
-      outOf: `Out of credits, everything keeps working: making, previews and watermarked downloads. Removing watermarks waits until you have credits again. We email you when you have fewer than ${f.low} left, and you can turn on automatic top-up so a pack is bought for you.`,
+      outOf: `Out of credits, everything keeps working: making, previews, and watching and sharing your exports with the watermark. Removing watermarks waits until you have credits again. We email you when you have fewer than ${f.low} left, and you can turn on automatic top-up so a pack is bought for you.`,
       selfHosted: 'Self-hosted has no credits and no watermark: no limits, on your own machine.',
     },
     keepFiles: `Download what you want to keep: download links last ${f.keptDays} days, and files are kept ${f.keptDays} days after you last use them.`,
@@ -147,7 +148,7 @@ const pricing = (f: PricingFacts) => {
       },
       {
         q: 'What happens when credits run out?',
-        a: `Nothing stops. Making, previews and downloads keep working, and your exports still download free with a cuttingfloor watermark. Removing watermarks waits until you have credits again; buy more on your account page. You are never charged for anything but the packs you buy. We email you when you have fewer than ${f.low} credits left; turn on automatic top-up and a pack of your choice is bought for you instead.`,
+        a: `Nothing stops. Making, previews and exports keep working, and you can still watch your exports and share them for discussion with the cuttingfloor watermark. Removing watermarks, and downloading the clean file, waits until you have credits again; buy more on your account page. You are never charged for anything but the packs you buy. We email you when you have fewer than ${f.low} credits left; turn on automatic top-up and a pack of your choice is bought for you instead.`,
       },
       {
         q: 'How much do credits cost?',
@@ -159,7 +160,7 @@ const pricing = (f: PricingFacts) => {
       },
       {
         q: 'What does the cuttingfloor watermark look like?',
-        a: `${marked} The watermark is our name and shapes that fade in and out across the picture, so the video stays watchable to check and share. ${neverMarked}`,
+        a: `${marked} The watermark is a light "Cutting Floor AI" that stays in the top corner, so the video is easy to watch, check and share; a video also ends on a few seconds of our end card, with a code that opens its page. ${neverMarked}`,
       },
       {
         q: 'Is there a subscription to cancel?',
@@ -167,39 +168,45 @@ const pricing = (f: PricingFacts) => {
       },
       {
         q: 'Is it free to try?',
-        a: `Yes. Making is free on every account, with no card: every tool, exports up to ${f.freeShortSide}p and ${f.freeStorageGb} GB of storage, and every export downloads free with a cuttingfloor watermark. A new account gets ${f.free} credits when you sign up, for removing watermarks. Or watch the live demo first, with no sign-up.`,
+        a: `Yes. Making is free on every account, with no card: every tool, exports up to ${f.freeShortSide}p and ${f.freeStorageGb} GB of storage, and every export, with a cuttingfloor watermark, to watch and share for discussion. A new account gets ${f.free} credits when you sign up, for removing watermarks. Or watch the live demo first, with no sign-up.`,
       },
     ],
     /** The /pricing page's own words. */
     page: {
       title: 'Pricing: make for free, pay only to remove the watermark, no subscription',
-      description: `cuttingfloor, the video editing MCP server: making is free, every tool, no card, and every export downloads free with a cuttingfloor watermark. Removing the watermark costs ${cleanPrice}; credit packs from ${fromPack} never expire, with no subscription. Enterprise by agreement; free to self-host, with no watermark (open source, ${f.licence}).`,
+      description: `cuttingfloor, the video editing MCP server: making is free, every tool, no card, and every export plays and is shared for discussion free with a cuttingfloor watermark. Removing the watermark, for the file to download, costs ${cleanPrice}; credit packs from ${fromPack} never expire, with no subscription. Enterprise by agreement; free to self-host, with no watermark (open source, ${f.licence}).`,
       crumb: 'Pricing',
       label: 'Pricing',
       h1: 'Make for free. Pay only to remove the watermark.',
-      lede: `Editing, exports, graphics and voiceovers cost nothing, retries included. Every export downloads free with a cuttingfloor watermark; removing the watermark costs ${cleanPrice}.`,
+      lede: `Editing, exports, graphics and voiceovers cost nothing, retries included. Every export plays free with a cuttingfloor watermark, and you can share it for discussion; removing the watermark, for the file to download, costs ${cleanPrice}.`,
       ledeEm: `${f.free} credits when you sign up, then packs from ${fromPack}. They never expire and there is no subscription. Or run it yourself, free, with no watermark.`,
       selfCta: 'Run it yourself, free',
+      share: {
+        label: '01 / Share',
+        h2: 'Share it before you pay.',
+        lede: 'Send the watermarked copy to the people whose say you need, with the documents behind it, free. They watch it on its page, and Kazi, an AI that has watched your video and read your files, answers their questions, even when you are not there.',
+        caption: 'Share for discussion, explained · 1:03',
+      },
       packs: {
-        label: '01 / Credits',
+        label: '02 / Credits',
         h2: 'Buy what you take.',
         lede: "Credits remove the watermark, priced by each video's length. Packs, bought on your account page. Bigger packs cost less a credit. Turn on automatic top-up and you never run out.",
         cols: ['Pack', 'Credits', 'A credit'],
         credits: (n: string) => `${n} credits`,
       },
       plans: {
-        label: '02 / Ways to run it',
+        label: '03 / Ways to run it',
         h2: 'Pick one.',
         cols: ['Option', 'Price', 'For', 'Start'],
       },
       every: {
-        label: '03 / Everyone',
+        label: '04 / Everyone',
         h2: 'What you get.',
         foot: 'All of it, tool by tool:',
         features: 'Features',
       },
       compare: {
-        label: '04 / Limits',
+        label: '05 / Limits',
         h2: 'What differs.',
         lede: 'The watermark, credits, size and storage. Your first pack lifts the free storage limit. Prices in US dollars.',
         caption: 'What each option includes. Self-hosted is free; hosted prices in USD.',
@@ -208,15 +215,15 @@ const pricing = (f: PricingFacts) => {
         terms: 'Terms',
         refunds: 'Refunds',
       },
-      credits: { label: '05 / Credits', h2: 'What a credit is.' },
+      credits: { label: '06 / Credits', h2: 'What a credit is.' },
       keys: {
-        label: '06 / Keys',
+        label: '07 / Keys',
         h2: 'What needs your own key.',
         lede: 'Only these. Everything else runs on the server with no key, hosted or self-hosted.',
         cols: ['Feature', 'Tools', 'Hosted', 'Self-hosted'],
       },
       self: {
-        label: '07 / Self-hosted',
+        label: '08 / Self-hosted',
         h2: 'Self-hosted · Free',
         body: `cuttingfloor is open source under ${f.licence}. It runs in one Docker image (${f.image}), the same image the hosted service runs. You run it on your own machine, with no watermark, no limits and no credits, and bring your own keys for lip-sync and visual judgment (the table above).`,
         connects: 'Your agent then connects to',
@@ -225,7 +232,7 @@ const pricing = (f: PricingFacts) => {
         source: 'Source:',
       },
       faq: {
-        label: '08 / Questions',
+        label: '09 / Questions',
         h2: 'Asked.',
         more: 'Something else?',
         asPage: 'This page as',

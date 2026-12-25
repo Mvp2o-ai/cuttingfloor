@@ -104,7 +104,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: 'What does it cost?',
-        a: `Making is free, no card: every edit and export, as many times as you like. Exports download free with a cuttingfloor watermark; removing the watermark costs credits, priced by the video's length, and a new account gets ${FREE_CREDITS} credits when you sign up. After that, credit packs that never expire, on the pricing page.`,
+        a: `Making is free, no card: every edit and export, as many times as you like. Exports play and are shared for discussion free with a cuttingfloor watermark, with no download until it is removed; removing the watermark costs credits, priced by the video's length, and a new account gets ${FREE_CREDITS} credits when you sign up. After that, credit packs that never expire, on the pricing page.`,
       },
     ],
   },
@@ -167,7 +167,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: '¿Cuánto cuesta?',
-        a: `Crear es gratis, sin tarjeta: cada edición y cada exportación, las veces que quieras. Las exportaciones se descargan gratis con la marca de cuttingfloor; una copia limpia cuesta 1 crédito por minuto terminado, y una cuenta nueva recibe ${FREE_CREDITS} créditos al activarla. Después, paquetes de créditos que no caducan, en la página de precios (en inglés).`,
+        a: `Crear es gratis, sin tarjeta: cada edición y cada exportación, las veces que quieras. Las exportaciones se ven y se comparten gratis para recibir comentarios con la marca de agua de cuttingfloor, y no se descargan hasta quitarla; quitar la marca de agua cuesta créditos según la duración del video, y una cuenta nueva recibe ${FREE_CREDITS} créditos al activarla. Después, paquetes de créditos que no caducan, en la página de precios.`,
       },
     ],
   },
@@ -225,7 +225,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: '¿Cuánto cuesta?',
-        a: `Crear es gratis, sin tarjeta: cada edición y cada exportación, las veces que quieras. Las exportaciones se descargan gratis con la marca de cuttingfloor; una copia limpia cuesta 1 crédito por minuto terminado, y una cuenta nueva recibe ${FREE_CREDITS} créditos al activarla. Después, paquetes de créditos que no caducan, en la página de precios (en inglés).`,
+        a: `Crear es gratis, sin tarjeta: cada edición y cada exportación, las veces que quieras. Las exportaciones se ven y se comparten gratis para recibir comentarios con la marca de agua de cuttingfloor, y no se descargan hasta quitarla; quitar la marca de agua cuesta créditos según la duración del video, y una cuenta nueva recibe ${FREE_CREDITS} créditos al activarla. Después, paquetes de créditos que no caducan, en la página de precios.`,
       },
     ],
   },
@@ -303,7 +303,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: 'What does it cost?',
-        a: `Making is free, no card: importing, analysing, editing and exporting every Short cost nothing, retries included. Exports download free with a cuttingfloor watermark; removing the watermark costs credits, priced by length: a 40-second Short is 0.75 credit. A new account gets ${FREE_CREDITS} credits when you sign up; after that, credit packs that never expire, on the pricing page.`,
+        a: `Making is free, no card: importing, analysing, editing and exporting every Short cost nothing, retries included. Exports play and are shared for discussion free with a cuttingfloor watermark, with no download until it is removed; removing the watermark costs credits, priced by length: a 40-second Short is 0.75 credit. A new account gets ${FREE_CREDITS} credits when you sign up; after that, credit packs that never expire, on the pricing page.`,
       },
     ],
   },
@@ -465,7 +465,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: 'What does it cost?',
-        a: `Making is free, no card: every edit and export, as many times as you like. Exports download free with a cuttingfloor watermark; removing the watermark costs credits, priced by the video's length, and a new account gets ${FREE_CREDITS} credits when you sign up. After that, credit packs that never expire, on the pricing page.`,
+        a: `Making is free, no card: every edit and export, as many times as you like. Exports play and are shared for discussion free with a cuttingfloor watermark, with no download until it is removed; removing the watermark costs credits, priced by the video's length, and a new account gets ${FREE_CREDITS} credits when you sign up. After that, credit packs that never expire, on the pricing page.`,
       },
     ],
   },
@@ -904,7 +904,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: 'What does it cost?',
-        a: `Making is free, no card: every edit and export, as many times as you like. Exports download free with a cuttingfloor watermark; removing the watermark costs credits, priced by the video’s length, and a new account gets ${FREE_CREDITS} credits when you sign up. After that, credit packs that never expire, on the pricing page.`,
+        a: `Making is free, no card: every edit and export, as many times as you like. Exports play and are shared for discussion free with a cuttingfloor watermark, with no download until it is removed; removing the watermark costs credits, priced by the video’s length, and a new account gets ${FREE_CREDITS} credits when you sign up. After that, credit packs that never expire, on the pricing page.`,
       },
     ],
   },
@@ -936,7 +936,7 @@ export const GUIDES: Guide[] = [
       },
       {
         title: 'Export and hand it back',
-        body: 'export.video answers with a job_id; job.get waits for it and gives a download link and a watch page. The review copy carries a cuttingfloor watermark and is free; the clean copy spends credits once, priced by length. Store the files you keep: links last 7 days.',
+        body: 'export.video answers with a job_id; job.get waits for it and gives its page. The review copy carries a cuttingfloor watermark and is free: it plays and is shared there, with no download. The clean copy spends credits once, priced by length, and comes with its download link. Store the files you keep: links last 7 days.',
       },
     ],
     prompt: `Add video editing to my app with the cuttingfloor REST API (OpenAPI spec: ${API_URL}/openapi.json). Read the key from CUTTINGFLOOR_KEY, on the server only. Let a user upload a video from the browser (media.upload, PUT the file to its url, then media.import with the upload_id), add captions from the transcript, make it vertical, export an MP4 and show them the download link.`,
@@ -1169,7 +1169,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: 'What does it cost?',
-        a: `Making is free, no card: every edit and export, as many times as you like. Exports download free with a cuttingfloor watermark; removing the watermark costs credits, priced by length: a 45-second reel is 0.75 credit. A new account gets ${FREE_CREDITS} credits when you sign up; after that, credit packs that never expire, on the pricing page.`,
+        a: `Making is free, no card: every edit and export, as many times as you like. Exports play and are shared for discussion free with a cuttingfloor watermark, with no download until it is removed; removing the watermark costs credits, priced by length: a 45-second reel is 0.75 credit. A new account gets ${FREE_CREDITS} credits when you sign up; after that, credit packs that never expire, on the pricing page.`,
       },
     ],
   },
@@ -1251,7 +1251,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: 'What does it cost?',
-        a: `Making is free, no card: every edit and export, as many times as you like. Exports download free with a cuttingfloor watermark; removing the watermark costs credits, priced by length: a four-minute video is 4 credits. A new account gets ${FREE_CREDITS} credits when you sign up; after that, credit packs that never expire, on the pricing page.`,
+        a: `Making is free, no card: every edit and export, as many times as you like. Exports play and are shared for discussion free with a cuttingfloor watermark, with no download until it is removed; removing the watermark costs credits, priced by length: a four-minute video is 4 credits. A new account gets ${FREE_CREDITS} credits when you sign up; after that, credit packs that never expire, on the pricing page.`,
       },
     ],
   },
@@ -1443,7 +1443,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: 'What does it cost?',
-        a: `Making is free, no card: every edit, version and preview. Exports download free with a cuttingfloor watermark; removing it costs ${CLEAN_PRICE}. A new account gets ${FREE_CREDITS} credits when you sign up; after that, credit packs that never expire, on the pricing page.`,
+        a: `Making is free, no card: every edit, version and preview. Exports play and are shared for discussion free with a cuttingfloor watermark, with no download until it is removed; removing it costs ${CLEAN_PRICE}. A new account gets ${FREE_CREDITS} credits when you sign up; after that, credit packs that never expire, on the pricing page.`,
       },
     ],
   },
@@ -1507,7 +1507,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: '¿Cuánto cuesta?',
-        a: `Crear es gratis, sin tarjeta: cada edición, versión y vista previa. Las exportaciones se descargan gratis con la marca de cuttingfloor; quitarla cuesta créditos según la duración del video. Una cuenta nueva recibe ${FREE_CREDITS} créditos al registrarse; después, paquetes de créditos que no caducan, en la página de precios (en inglés).`,
+        a: `Crear es gratis, sin tarjeta: cada edición, versión y vista previa. Las exportaciones se ven y se comparten gratis para recibir comentarios con la marca de agua de cuttingfloor, y no se descargan hasta quitarla; quitarla cuesta créditos según la duración del video. Una cuenta nueva recibe ${FREE_CREDITS} créditos al registrarse; después, paquetes de créditos que no caducan, en la página de precios (en inglés).`,
       },
     ],
   },
@@ -1574,7 +1574,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: 'كم يكلّف؟',
-        a: `صنع الفيديو وتعديله مجاني، دون بطاقة دفع: كل تعديل ونسخة ومعاينة. الفيديو المصدَّر يحمل علامة cuttingfloor المائية، وإزالتها تُخصم من رصيدك حسب مدة الفيديو. يحصل كل حساب جديد على ${FREE_CREDITS} من وحدات الرصيد عند التسجيل، ثم يمكنك شراء باقات رصيد لا تنتهي صلاحيتها من صفحة الأسعار (بالإنجليزية).`,
+        a: `صنع الفيديو وتعديله مجاني، دون بطاقة دفع: كل تعديل ونسخة ومعاينة. الفيديو المصدَّر يحمل علامة cuttingfloor المائية، وتشاهده وتشاركه للنقاش مجاناً، ولا يُحمَّل حتى تُزال العلامة؛ وإزالتها تُخصم من رصيدك حسب مدة الفيديو. يحصل كل حساب جديد على ${FREE_CREDITS} من وحدات الرصيد عند التسجيل، ثم يمكنك شراء باقات رصيد لا تنتهي صلاحيتها من صفحة الأسعار (بالإنجليزية).`,
       },
     ],
   },
@@ -1776,7 +1776,7 @@ export const GUIDES: Guide[] = [
       },
       {
         q: 'มีค่าใช้จ่ายเท่าไร',
-        a: `สร้างและแก้วิดีโอได้ฟรี ไม่ต้องผูกบัตรเครดิต ทั้งการแก้ไข ทุกเวอร์ชัน และการพรีวิว วิดีโอที่ส่งออกจะมีลายน้ำ cuttingfloor ซึ่งเปิดดูและแชร์ได้เลย ถ้าจะลบลายน้ำจะหักเครดิตตามความยาวของวิดีโอ บัญชีใหม่ได้รับ ${FREE_CREDITS} เครดิตตอนสมัคร หลังจากนั้นซื้อแพ็กเครดิตที่ไม่มีวันหมดอายุได้ในหน้าราคา (ภาษาอังกฤษ)`,
+        a: `สร้างและแก้วิดีโอได้ฟรี ไม่ต้องผูกบัตรเครดิต ทั้งการแก้ไข ทุกเวอร์ชัน และการพรีวิว วิดีโอที่ส่งออกจะมีลายน้ำ cuttingfloor ซึ่งเปิดดูและแชร์ได้เลย แต่ยังดาวน์โหลดไม่ได้จนกว่าจะลบลายน้ำ ถ้าจะลบลายน้ำจะหักเครดิตตามความยาวของวิดีโอ บัญชีใหม่ได้รับ ${FREE_CREDITS} เครดิตตอนสมัคร หลังจากนั้นซื้อแพ็กเครดิตที่ไม่มีวันหมดอายุได้ในหน้าราคา (ภาษาอังกฤษ)`,
       },
     ],
   },

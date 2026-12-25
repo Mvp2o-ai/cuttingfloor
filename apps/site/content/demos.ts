@@ -11,6 +11,8 @@ export type DemoVideo = {
   seconds: number;
   /** WebVTT of what is said, in this video's own times. */
   captions?: string;
+  /** Languages the captions are also translated into, each beside them: x.vtt → x.th.vtt. */
+  captionLangs?: string[];
   /** The language spoken, when it isn't English (BCP 47, e.g. "th"). */
   lang?: string;
   /** 16:9 rather than the default 9:16. */
@@ -515,6 +517,20 @@ const LISTING: Demo = {
   ],
 };
 
+/**
+ * Share for discussion, explained: the share animation with a presenter timed to it. The thesis
+ * demo's share act, and the home page's and /pricing's showcase of sharing before paying.
+ */
+export const SHARE_EXPLAINER: DemoVideo = {
+  src: '/demo/thesis-share/explainer.mp4',
+  poster: '/demo/thesis-share/explainer.jpg',
+  label: 'Share for discussion, explained · 1:03',
+  seconds: 62.7,
+  wide: true,
+  captions: '/demo/thesis-share/explainer.vtt',
+  captionLangs: ['es', 'ar', 'fr', 'pt', 'th'],
+};
+
 // A PhD candidate's defense deck and her own recording of the talk in Urdu, which don't line up
 // (a fictional thesis with illustrative data; slides made as her deck, the narration generated as
 // her recording), made into a narrated video for real by cuttingfloor.
@@ -629,14 +645,7 @@ const THESIS: Demo = {
     name: 'Heat and the Street',
     frame: '/demo/thesis-share/frame.jpg',
     pageFrame: '/demo/thesis-share/page-frame.jpg',
-    video: {
-      src: '/demo/thesis-share/explainer.mp4',
-      poster: '/demo/thesis-share/explainer.jpg',
-      label: 'Share for discussion, explained · 1:03',
-      seconds: 62.7,
-      wide: true,
-      captions: '/demo/thesis-share/explainer.vtt',
-    },
+    video: SHARE_EXPLAINER,
     groups: [
       {
         role: 'Supervisor',
