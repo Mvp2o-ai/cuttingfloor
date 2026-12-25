@@ -261,6 +261,11 @@ describe("Kazi's view of the server version", () => {
       }),
     );
     expect(legacy.getServerVersion()?.version).toBe(discovered);
+    // Stateless, so it never sends a list-changed notification, and says so; a list changes only
+    // with the version.
+    const never = { tools: { listChanged: false }, resources: { listChanged: false } };
+    expect(legacy.getServerCapabilities()).toMatchObject(never);
+    expect(discover.capabilities).toMatchObject(never);
     // Listed differently (no Kazi credits text), so another version.
     expect(versionOf(await modern('tools/list', {}))).not.toBe(discovered);
   });

@@ -122,6 +122,13 @@ export function createServer(deps: ServerDeps): McpServer {
   }
   // The SDK holds this object as the server's identity, so initialize answers with the digest.
   info.version = `${SERVER_VERSION}+${listing()}`;
+  // Stateless: no session outlives a request, so no list-changed notification is ever sent; a
+  // list changes only with the version. After registering, which declares `true` (and before
+  // that would set the SDK's handlers ahead of logToolCalls).
+  server.server.registerCapabilities({
+    tools: { listChanged: false },
+    resources: { listChanged: false },
+  });
   return server;
 }
 
