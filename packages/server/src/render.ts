@@ -5,6 +5,7 @@ import {
   betweenFrames,
   betweenPicture,
   betweenStart,
+  charactersWithoutOutline,
   clipPasses,
   fontsCovering,
   type ImageFormat,
@@ -440,9 +441,20 @@ export function textsIn(value: unknown, out: string[] = []): string[] {
 /**
  * Refuses a font family the image doesn't have, which would otherwise render in the default
  * font without a word. Skipped where fontconfig can't list fonts. `text` is what the edit shows:
- * the families that have all its characters are named first.
+ * the families that have all its characters are named first. Also refuses characters no installed
+ * outline font has (emoji), which text would draw as boxes; an imported font may have them.
  */
-export async function assertFonts(names: string[], text = ''): Promise<void> {
+export async function assertFonts(names: string[], text = '', imported = false): Promise<void> {
+  const boxes = imported ? [] : await charactersWithoutOutline(text);
+  if (boxes.length) {
+    throw new CfError(
+      'bad_request',
+      `Text is drawn in one colour, and no installed font draws ${boxes.join(' ')} that way, so they would show as empty boxes (colour emoji included)`,
+      {
+        hint: 'Leave them out of the text, or show them as a picture: create.still or create.motion draws colour emoji (Noto Color Emoji is installed there), placed as a clip on a track. An imported font (font_media_id) that has them also works',
+      },
+    );
+  }
   if (!names.length) return;
   const installed = await installedFonts();
   if (!installed.length) return;

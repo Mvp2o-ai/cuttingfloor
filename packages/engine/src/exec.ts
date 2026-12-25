@@ -398,18 +398,49 @@ export function installedFonts(): Promise<string[]> {
  * family has), from fontconfig's own coverage; [] when the text is all ASCII or nothing covers it.
  */
 export async function fontsCovering(text: string): Promise<string[]> {
-  const points = [...new Set(Array.from(text, (c) => c.codePointAt(0) ?? 0))]
-    .filter((p) => p > 0x7e && !/\s/u.test(String.fromCodePoint(p)))
-    .slice(0, 256);
+  return familiesCovering(beyondAscii(text).slice(0, 256), '');
+}
+
+/**
+ * Characters of `text` that no installed outline font has. Text (libass) is drawn in one colour,
+ * so a character only a colour font has (an emoji in Noto Color Emoji) shows as an empty box.
+ * [] when fontconfig can't answer.
+ */
+export async function charactersWithoutOutline(text: string): Promise<string[]> {
+  // Joiners and variation selectors are invisible: they shape their neighbours.
+  const points = beyondAscii(text)
+    .filter((p) => p !== 0x200d && (p < 0xfe00 || p > 0xfe0f))
+    .slice(0, 64);
   if (!points.length) return [];
-  return run(BIN.fcList, [`:charset=${points.map((p) => p.toString(16)).join(' ')}`, 'family'], {
-    timeoutMs: 30_000,
-  })
+  if ((await familiesCovering(points, ':color=false', true)).length) return [];
+  const each = await Promise.all(
+    points.map(async (p) =>
+      (await familiesCovering([p], ':color=false', true)).length ? [] : [p],
+    ),
+  );
+  return each.flat().map((p) => String.fromCodePoint(p));
+}
+
+function beyondAscii(text: string): number[] {
+  return [...new Set(Array.from(text, (c) => c.codePointAt(0) ?? 0))].filter(
+    (p) => p > 0x7e && !/\s/u.test(String.fromCodePoint(p)),
+  );
+}
+
+async function familiesCovering(points: number[], pattern: string, failOpen = false) {
+  if (!points.length) return [];
+  return run(
+    BIN.fcList,
+    [`:charset=${points.map((p) => p.toString(16)).join(' ')}${pattern}`, 'family'],
+    {
+      timeoutMs: 30_000,
+    },
+  )
     .then(({ stdout }) =>
       [...new Set(stdout.split('\n').flatMap((l) => l.split(',')[0]?.trim() || []))]
         // fontconfig's hidden last-resort family has a box for everything.
         .filter((f) => !f.startsWith('.'))
         .sort(),
     )
-    .catch(() => []);
+    .catch(() => (failOpen ? ['?'] : []));
 }

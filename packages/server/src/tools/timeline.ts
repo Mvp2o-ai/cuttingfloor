@@ -350,7 +350,11 @@ async function applyAndReply(
   const rt = deps.runtime;
   const owner = deps.owner();
   const base = await rt.timelines.get(owner, baseId);
-  await assertFonts(fontsIn(ops), textsIn(ops).join(''));
+  await assertFonts(
+    fontsIn(ops),
+    textsIn(ops).join(''),
+    JSON.stringify(ops).includes('"font_media_id"'),
+  );
   const media = await mediaResolver(rt, owner, mediaIdsIn(ops));
   const nestable = await timelineResolver(rt, owner, nestedIdsIn(ops));
   // Word-range clips and captions read the transcript media.analyze found, and speed changes
