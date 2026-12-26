@@ -3371,8 +3371,100 @@ const ROMAN: Demo = {
   ],
 };
 
+// Twelve hip hop Christmas songs, their official videos from YouTube (played from there, not copied
+// here), made for real by cuttingfloor into one 36-minute set with no stops: every change matched to
+// the beat and the videos blended at the same moments. The page plays 90 seconds around the set's peak.
+const MIX: Demo = {
+  id: 'mix',
+  slug: 'make-a-music-video-mix-for-a-party',
+  title: 'Make a nonstop music video mix for your party',
+  description:
+    'Claude is asked for a hip hop Christmas mix to put on the TV at a party: 12 songs, about 35 minutes, the music videos blending into each other like a DJ set with no stops. cuttingfloor measures every song’s tempo and shape, orders them so the energy climbs, matches each change to the beat, and dissolves the videos at the same moment the music changes.',
+  steps: [
+    'Followed the continuous video mix skill, with the beatmatching skill for each change.',
+    'Gathered 18 official music videos from YouTube, twice what the set needed, so every song could earn its place.',
+    'Split each song into the voice and the music, measured its tempo to a hundredth of a beat a minute, and mapped where the rapping is and where the beat plays alone.',
+    'Dropped the songs that can’t be mixed cleanly: a live band that drifts, a video that’s only a still picture.',
+    'Ordered 12 by tempo and energy: a laid-back start with OutKast, a climb through the ’90s classics, the Mariah Carey remix as the peak, Gucci Mane’s half-time beat as a breather, and Lil Nas X to finish.',
+    'Sped each pair to a shared tempo, each song moving 6% or less and easing back to its own speed over eight bars, so nothing jumps.',
+    'Laid each new song’s beat on the last song’s beat, and handed the bass over on the beat so only one bass line plays at a time. Every change lands within 4 thousandths of a second.',
+    'Dissolved the videos at the same moment the music changes, with a small credit for each song once it takes over.',
+    'Levelled every song to the same loudness, then a tracklist rolls over the last song’s ending.',
+    'Checked every change as a short clip before exporting the whole 36-minute set, with chapters for each song.',
+  ],
+  uploaded: '2026-12-25',
+  skill: 'make-a-continuous-video-mix',
+  moments: [
+    { name: 'Tyler, The Creator — I Am The Grinch', start: 0, end: 50 },
+    {
+      name: 'Into Mariah Carey — All I Want for Christmas Is You (So So Def Remix)',
+      start: 50,
+      end: 90,
+    },
+  ],
+  agent: 'Claude',
+  raw: {
+    src: 'https://www.youtube.com/watch?v=vFofKGKlWo4',
+    youtube: 'vFofKGKlWo4',
+    poster: 'https://i.ytimg.com/vi/vFofKGKlWo4/maxresdefault.jpg',
+    label: 'OutKast — Player’s Ball, the first of 12 official videos on YouTube · 3:59',
+    seconds: 239,
+    wide: true,
+    sound: true,
+  },
+  transcript: [
+    { text: 'OutKast — Player’s Ball' },
+    { text: 'Run-DMC — Christmas in Hollis' },
+    { text: 'TLC — Sleigh Ride' },
+    { text: 'Rev Run & friends — Santa Baby' },
+    { text: 'Destiny’s Child — 8 Days of Christmas' },
+    { text: 'Lil Jon ft. Kool-Aid Man — All I Really Want for Christmas' },
+    { text: 'Busta Rhymes — Grinch 2000' },
+    { text: 'Run-DMC — Christmas Is' },
+    { text: 'Tyler, The Creator — I Am The Grinch' },
+    { text: 'Mariah Carey — All I Want for Christmas Is You (So So Def Remix)' },
+    { text: 'Gucci Mane — Jingle Bales' },
+    { text: 'Lil Nas X — HOLIDAY' },
+  ],
+  turns: [
+    {
+      prompt:
+        'Make me a hip hop Christmas mix for our party tonight. 12 songs, around 35 minutes, the music videos blending into each other like a DJ, no stops. I’m putting it on the TV.',
+      reply:
+        'I’ll pull the official videos, measure every song’s tempo and where its beat plays alone, put them in an order that builds, and match each change to the beat so the music and the picture change together.',
+      calls: [
+        { fn: 'skills.get', note: 'continuous video mix, and beatmatching' },
+        { fn: 'media.upload', note: '18 official videos, pulled from YouTube' },
+        { fn: 'create.stems', note: 'each song’s voice apart from its music' },
+        { fn: 'media.analyze', note: 'every beat, and where the rapping is' },
+        { fn: 'media.analyze', note: 'loudness of each song' },
+        { fn: 'timeline.create', note: '1080p, 60 frames a second, so every beat lands' },
+        {
+          fn: 'edit.batch',
+          note: 'one call per song: pieces, speed changes, the bass handover, the dissolve',
+        },
+        { fn: 'timeline.get', note: 'where each song landed, to place the next on its beat' },
+        { fn: 'create.motion', note: 'the tracklist roll' },
+        { fn: 'export.video', note: 'each change as a short clip to check' },
+        { fn: 'export.video', note: 'the whole set, 36:03' },
+      ],
+      status: 'Measuring the songs and matching the beats…',
+      done: 'Here’s your 36-minute mix: 12 songs with no stops, from OutKast to Lil Nas X. Every change is matched to the beat and the videos blend at the same moment, with each song credited as it comes in and a tracklist at the end. Chapters for each song are in the description. Want a shorter version for the start of the night?',
+      video: {
+        src: '/demo/mix/cut.mp4',
+        poster: '/demo/mix/cut.jpg',
+        label: 'hip-hop-christmas-mix.mp4, the peak of the 36-minute set · 1:30',
+        seconds: 90,
+        wide: true,
+        sound: true,
+      },
+    },
+  ],
+};
+
 export const DEMOS: Demo[] = [
   HOLIDAY,
+  MIX,
   THESIS,
   SHORTS,
   LAYERS,
