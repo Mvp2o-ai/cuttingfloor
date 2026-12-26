@@ -218,7 +218,10 @@ async function openPage(
       '--force-color-profile=srgb',
       '--font-render-hinting=none',
       '--disable-dev-shm-usage',
-      '--disable-gpu',
+      // No GPU here: WebGL (three.js, canvas pages) comes from SwiftShader, Chromium's software
+      // renderer, which recent Chromium only uses when asked.
+      '--use-angle=swiftshader',
+      '--enable-unsafe-swiftshader',
       '--hide-scrollbars',
       '--mute-audio',
       '--autoplay-policy=no-user-gesture-required',
