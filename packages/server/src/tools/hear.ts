@@ -116,8 +116,8 @@ export function registerHearTools(server: ToolHost, deps: ServerDeps): void {
           const heard = await withSound(rt, owner, ref, { signal }, async (sound) => {
             const dir = await mkdtemp(join(tmpdir(), 'cf-hear-'));
             try {
-              // MP3 at 32 kbps, mono 16 kHz: the model listens at 16 kHz anyway, and 20 minutes
-              // stays about 5 MB, well inside one inline request.
+              // MP3 at 48 kbps, mono 16 kHz: the model listens at 16 kHz anyway, and 20 minutes
+              // stays about 7 MB, well inside one inline request.
               const out = join(dir, 'sound.mp3');
               progress(0.05, 'hear: preparing the sound');
               await run(
@@ -139,7 +139,7 @@ export function registerHearTools(server: ToolHost, deps: ServerDeps): void {
                   '-c:a',
                   'libmp3lame',
                   '-b:a',
-                  '32k',
+                  '48k',
                   out,
                 ],
                 { signal },
