@@ -194,6 +194,22 @@ try {
   });
   expect(Boolean(anim.media_id), `create.motion ${JSON.stringify(anim.error ?? '')}`);
 
+  step('WebGL draws, in software (the sandbox has no GPU)');
+  // A black page whose WebGL canvas clears to white: white only if a WebGL context was made.
+  const gl = await create('create.still', {
+    html: `<body style="margin:0;background:#000"><canvas id="c" width="320" height="180"></canvas><script>
+const g = document.getElementById('c').getContext('webgl');
+if (g) { g.clearColor(1, 1, 1, 1); g.clear(g.COLOR_BUFFER_BIT); }
+</script></body>`,
+    width: 320,
+    height: 180,
+    transparent: false,
+  });
+  expect(
+    Boolean(gl.media_id) && (await columns(gl.media_id ?? '', 1))[0] === 'white',
+    `a WebGL canvas clears to white ${JSON.stringify(gl.error ?? '')}`,
+  );
+
   step('agent HTML reaches nothing');
   const mainIp = docker(
     'inspect',
