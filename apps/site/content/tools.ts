@@ -445,6 +445,12 @@ export const TOOLS: ToolEntry[] = [
     longRunning: 'always',
   },
   {
+    name: 'media.hear',
+    title: 'Hear a sound and answer questions about it',
+    readOnly: false,
+    longRunning: 'always',
+  },
+  {
     name: 'sounds.list',
     title: 'List and search sound effects',
     readOnly: true,

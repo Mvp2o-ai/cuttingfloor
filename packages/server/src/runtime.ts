@@ -195,6 +195,8 @@ export interface RuntimeConfig {
   typesafeUrl?: string;
   /** sync. labs' API, for create.lipsync. Default: api.sync.so. */
   syncUrl?: string;
+  /** Google's Gemini API, for media.hear. Default: generativelanguage.googleapis.com. */
+  geminiUrl?: string;
   /** Hosted: the account page where users save their own provider keys (named in errors). */
   keysUrl?: string;
   /** Hosted: the account page's file drop, where users send files (named in hints). */
@@ -370,6 +372,9 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): RuntimeConf
       ? { typesafeUrl: env.CUTTINGFLOOR_TYPESAFE_URL.replace(/\/$/, '') }
       : {}),
     ...(env.CUTTINGFLOOR_SYNC_URL ? { syncUrl: env.CUTTINGFLOOR_SYNC_URL.replace(/\/$/, '') } : {}),
+    ...(env.CUTTINGFLOOR_GEMINI_URL
+      ? { geminiUrl: env.CUTTINGFLOOR_GEMINI_URL.replace(/\/$/, '') }
+      : {}),
     ...(mode === 'hosted' && env.CUTTINGFLOOR_KEY_SECRET ? { keysUrl: `${account}#keys` } : {}),
     // The site's upload page: files only (the account page also sells credits).
     ...(mode === 'hosted' ? { uploadPage: new URL('/upload', account).href } : {}),

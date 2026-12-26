@@ -194,7 +194,11 @@ export function retryAfterMs(header: string | null): number | null {
 }
 
 /** Waits before another attempt: what the service asked for, else 0.5 s doubling each time. */
-function pause(attempt: number, signal: AbortSignal, asked: number | null = null): Promise<void> {
+export function pause(
+  attempt: number,
+  signal: AbortSignal,
+  asked: number | null = null,
+): Promise<void> {
   return new Promise((resolve, reject) => {
     const t = setTimeout(resolve, asked ?? 500 * 2 ** attempt);
     signal.addEventListener(
