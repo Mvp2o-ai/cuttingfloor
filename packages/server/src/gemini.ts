@@ -12,7 +12,7 @@ export const GEMINI_URL = 'https://generativelanguage.googleapis.com';
 export interface HearRequest {
   base: string;
   key: string;
-  /** The sound, encoded small enough to send inline (mono FLAC). */
+  /** The sound, encoded small enough to send inline (mono MP3). */
   audio: Buffer;
   mimeType: string;
   seconds: number;
@@ -35,9 +35,19 @@ export function hearPrompt(seconds: number, questions: Record<string, string>): 
   ].join('\n');
 }
 
+/** The most audio one call sends inline: Gemini takes up to 20 MB a request, base64 included. */
+export const INLINE_AUDIO_BYTES = 14 * 1024 ** 2;
+
 /** Asks every question about one stretch of sound in one call; retries rate limits and overload. */
 export async function askHear(req: HearRequest): Promise<HearReply> {
   const names = Object.keys(req.questions);
+  if (req.audio.length > INLINE_AUDIO_BYTES) {
+    throw new CfError(
+      'limit_exceeded',
+      `This stretch encodes to ${Math.round(req.audio.length / 1024 ** 2)} MB; one hearing sends up to ${INLINE_AUDIO_BYTES / 1024 ** 2} MB`,
+      { hint: 'Name a shorter stretch with start_seconds and end_seconds' },
+    );
+  }
   const body = JSON.stringify({
     contents: [
       {
@@ -81,23 +91,37 @@ export async function askHear(req: HearRequest): Promise<HearReply> {
     if (res.ok) {
       const json = (await res.json()) as {
         modelVersion?: string;
-        candidates?: Array<{ content?: { parts?: Array<{ text?: string }> } }>;
+        promptFeedback?: { blockReason?: string };
+        candidates?: Array<{
+          finishReason?: string;
+          content?: { parts?: Array<{ text?: string }> };
+        }>;
       };
-      const text = json.candidates?.[0]?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
-      let parsed: Record<string, unknown> = {};
+      const first = json.candidates?.[0];
+      const text = first?.content?.parts?.map((p) => p.text ?? '').join('') ?? '';
+      let parsed: Record<string, unknown> | undefined;
       try {
         parsed = JSON.parse(text) as Record<string, unknown>;
       } catch {
-        // An answer that is not the JSON asked for is no answer: said per question below.
+        parsed = undefined;
+      }
+      const missing = names.filter((n) => typeof parsed?.[n] !== 'string');
+      // Nothing heard is a failure, never a result that looks like an answer.
+      if (missing.length) {
+        const why =
+          json.promptFeedback?.blockReason ?? first?.finishReason ?? (first ? 'STOP' : 'none');
+        throw new CfError(
+          'engine_error',
+          `The hearing model gave no answer to ${missing.join(', ')} (finish reason ${why})`,
+          {
+            detail: { provider: 'google', finish_reason: why },
+            hint: 'Ask again; fewer questions or a shorter stretch can help',
+          },
+        );
       }
       return {
         model: json.modelVersion ?? HEAR_MODEL,
-        answers: Object.fromEntries(
-          names.map((n) => [
-            n,
-            typeof parsed[n] === 'string' ? (parsed[n] as string) : '(no answer came back)',
-          ]),
-        ),
+        answers: Object.fromEntries(names.map((n) => [n, parsed?.[n] as string])),
       };
     }
     const detail = await res.text().catch(() => '');
@@ -110,6 +134,13 @@ export async function askHear(req: HearRequest): Promise<HearReply> {
         detail: { provider: 'google' },
         hint: 'Set a valid GOOGLE_API_KEY (Google AI Studio) and restart the server',
       });
+    }
+    if (res.status === 400 || res.status === 413) {
+      throw new CfError(
+        'bad_request',
+        `The hearing model refused the request (HTTP ${res.status}): ${detail.slice(0, 300)}`,
+        { hint: 'The stretch may be too long or its sound unreadable: name a shorter stretch' },
+      );
     }
     throw new CfError(
       'engine_error',

@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { writeFile } from 'node:fs/promises';
 import { createServer as createPlainServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { join } from 'node:path';
@@ -30,7 +31,7 @@ const strict = MediaHearResult.strict();
 let gemini: Server;
 type Seen = { url: string; headers: Record<string, unknown>; body: Record<string, unknown> };
 const seen: Seen[] = [];
-let mode: 'answer' | 'refuse' = 'answer';
+let mode: 'answer' | 'refuse' | 'empty' | 'bad' = 'answer';
 
 beforeAll(async () => {
   gemini = createPlainServer(async (req, res) => {
@@ -40,6 +41,13 @@ beforeAll(async () => {
     seen.push({ url: req.url ?? '', headers: req.headers, body });
     if (mode === 'refuse' || req.headers['x-goog-api-key'] !== KEY) {
       return res.writeHead(403).end('{"error":{"code":403,"status":"PERMISSION_DENIED"}}');
+    }
+    if (mode === 'bad') {
+      return res.writeHead(400).end('{"error":{"code":400,"status":"INVALID_ARGUMENT"}}');
+    }
+    if (mode === 'empty') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      return res.end(JSON.stringify({ candidates: [{ finishReason: 'SAFETY' }] }));
     }
     const schema = (body.generationConfig as { responseSchema: { required: string[] } })
       .responseSchema;
@@ -59,6 +67,27 @@ beforeEach(() => {
   mode = 'answer';
   seen.length = 0;
 });
+
+/** What FFmpeg reads in a file sent to the stand-in: codec, rate, channels, seconds. */
+async function probeSent(dir: string, bytes: Buffer) {
+  const file = join(dir, `sent-${seen.length}.bin`);
+  await writeFile(file, bytes);
+  const { stdout } = await exec('ffprobe', [
+    ...['-v', 'error', '-select_streams', 'a:0', '-of', 'json'],
+    ...['-show_entries', 'stream=codec_name,sample_rate,channels:format=duration', file],
+  ]);
+  const j = JSON.parse(stdout) as {
+    streams: Array<{ codec_name: string; sample_rate: string; channels: number }>;
+    format: { duration: string };
+  };
+  const s0 = j.streams[0];
+  return {
+    codec: s0?.codec_name,
+    rate: Number(s0?.sample_rate),
+    channels: s0?.channels,
+    seconds: Number(j.format.duration),
+  };
+}
 
 /** The audio part of the last request to the stand-in, decoded. */
 function lastAudio(): { mimeType: string; bytes: Buffer; text: string } {
@@ -138,7 +167,7 @@ describe.skipIf(!ffmpeg)('media.hear', () => {
     media_id = started.media_id;
   });
 
-  it('sends the stretch asked for as mono 16 kHz FLAC with every question, and maps the answers', async () => {
+  it('sends the stretch asked for as mono 16 kHz MP3 with every question, and maps the answers', async () => {
     const got = await hear({
       media_id,
       start_seconds: 1,
@@ -161,16 +190,10 @@ describe.skipIf(!ffmpeg)('media.hear', () => {
     expect(JSON.stringify(req.body)).not.toContain(KEY);
     expect(JSON.stringify(got.structured)).not.toContain(KEY);
     const audio = lastAudio();
-    expect(audio.mimeType).toBe('audio/flac');
-    expect(audio.bytes.subarray(0, 4).toString('latin1')).toBe('fLaC');
-    // FLAC's STREAMINFO: sample rate (20 bits), channels - 1 (3 bits) and total samples.
-    const info = audio.bytes.subarray(18, 26);
-    const rate = (info.readUInt32BE(0) >>> 12) & 0xfffff;
-    const channels = ((info.readUInt8(2) >>> 1) & 0x7) + 1;
-    const samples = (info.readUInt8(3) & 0xf) * 2 ** 32 + info.readUInt32BE(4);
-    expect(rate).toBe(16_000);
-    expect(channels).toBe(1);
-    expect(Math.abs(samples / rate - 1.5)).toBeLessThan(0.05);
+    expect(audio.mimeType).toBe('audio/mp3');
+    const sent = await probeSent(env.dir, audio.bytes);
+    expect(sent).toMatchObject({ codec: 'mp3', rate: 16_000, channels: 1 });
+    expect(Math.abs(sent.seconds - 1.5)).toBeLessThan(0.1);
     expect(audio.text).toContain('hum: Is there a hum?');
     expect(audio.text).toContain('rhythm: Is there a rhythm?');
     expect(audio.text).toContain('1.5 seconds long');
@@ -182,6 +205,21 @@ describe.skipIf(!ffmpeg)('media.hear', () => {
     expect(got.isError).toBe(true);
     expect(JSON.stringify(got.structured)).toMatch(/credential_invalid/);
     expect(JSON.stringify(got.structured)).not.toContain(KEY);
+  });
+
+  it('fails, naming why, when the model answers nothing, rather than returning empty answers', async () => {
+    mode = 'empty';
+    const got = await hear({ media_id, questions: { hum: 'Is there a hum?' } });
+    expect(got.isError).toBe(true);
+    expect(JSON.stringify(got.structured)).toMatch(/no answer to hum.*SAFETY/);
+  });
+
+  it('says a refused request is the request, not a moment to wait', async () => {
+    mode = 'bad';
+    const got = await hear({ media_id, questions: { hum: 'Is there a hum?' } });
+    expect(got.isError).toBe(true);
+    expect(JSON.stringify(got.structured)).toMatch(/bad_request/);
+    expect(JSON.stringify(got.structured)).toMatch(/shorter stretch/);
   });
 
   it.skipIf(!melt)("hears an edit's mix over a timeline range, in timeline seconds", async () => {
@@ -209,9 +247,7 @@ describe.skipIf(!ffmpeg)('media.hear', () => {
       end_seconds: 5,
       answers: { hum: 'heard hum' },
     });
-    const audio = lastAudio();
-    const info = audio.bytes.subarray(18, 26);
-    const samples = (info.readUInt8(3) & 0xf) * 2 ** 32 + info.readUInt32BE(4);
-    expect(Math.abs(samples / 16_000 - 3)).toBeLessThan(0.1);
+    const sent = await probeSent(env.dir, lastAudio().bytes);
+    expect(Math.abs(sent.seconds - 3)).toBeLessThan(0.15);
   });
 });

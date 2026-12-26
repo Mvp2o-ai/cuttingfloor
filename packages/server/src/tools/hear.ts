@@ -116,7 +116,9 @@ export function registerHearTools(server: ToolHost, deps: ServerDeps): void {
           const heard = await withSound(rt, owner, ref, { signal }, async (sound) => {
             const dir = await mkdtemp(join(tmpdir(), 'cf-hear-'));
             try {
-              const out = join(dir, 'sound.flac');
+              // MP3 at 32 kbps, mono 16 kHz: the model listens at 16 kHz anyway, and 20 minutes
+              // stays about 5 MB, well inside one inline request.
+              const out = join(dir, 'sound.mp3');
               progress(0.05, 'hear: preparing the sound');
               await run(
                 BIN.ffmpeg,
@@ -135,7 +137,9 @@ export function registerHearTools(server: ToolHost, deps: ServerDeps): void {
                   '-ar',
                   '16000',
                   '-c:a',
-                  'flac',
+                  'libmp3lame',
+                  '-b:a',
+                  '32k',
                   out,
                 ],
                 { signal },
@@ -147,7 +151,7 @@ export function registerHearTools(server: ToolHost, deps: ServerDeps): void {
                 base: rt.config.geminiUrl ?? GEMINI_URL,
                 key,
                 audio: await readFile(out),
-                mimeType: 'audio/flac',
+                mimeType: 'audio/mp3',
                 seconds: r3(seconds),
                 questions: args.questions,
                 signal,
