@@ -392,6 +392,12 @@ export async function exportTimeline(
       };
     }
     const rate = fps as number;
+    // The second pass reports its own frames, so a long file keeps moving past melt's share
+    // (a silent pass looks stalled and is stopped).
+    const outFrames = Math.max(
+      1,
+      Math.round((total * rate * doc.sequence.fps.den) / doc.sequence.fps.num),
+    );
     const vf = spec.gif
       ? `fps=${rate},split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`
       : `fps=${rate}`;
@@ -402,6 +408,9 @@ export async function exportTimeline(
         '-nostdin',
         '-v',
         'error',
+        '-nostats',
+        '-progress',
+        'pipe:2',
         '-y',
         '-i',
         first,
@@ -414,6 +423,11 @@ export async function exportTimeline(
         heavy: true,
         ...(options.signal ? { signal: options.signal } : {}),
         timeoutMs: 4 * 60 * 60_000,
+        onLine: (line) => {
+          const m = /^frame=(\d+)/.exec(line);
+          if (m && options.onProgress)
+            options.onProgress(share + (1 - share) * Math.min(1, Number(m[1]) / outFrames));
+        },
       },
     );
     options.onProgress?.(1);

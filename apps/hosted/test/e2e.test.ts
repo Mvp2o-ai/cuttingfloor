@@ -1688,6 +1688,44 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       expect(seen.some((p) => p > 0 && p < 1)).toBe(true);
     }, 240_000);
 
+    it('keeps reporting progress through the frame-rate pass of an export with a new fps', async () => {
+      // 48 s at 1080p, so the FFmpeg pass outlasts job.get's one write a second.
+      // melt's share ends at 0.8 of the render (0.784 of the job); a long file whose FFmpeg pass
+      // said nothing was stopped as stalled there, whatever its length.
+      const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {
+        name: 'rate pass',
+        sequence: { width: 1920, height: 1080, fps: { num: 25, den: 1 } },
+      });
+      const slow = await ok<{ timeline_id: string }>(client, 'edit.batch', {
+        timeline_id,
+        preview: 'none',
+        ops: [
+          { tool: 'clip.add', args: { track_id: 't1', media_id: media.av } },
+          { tool: 'clip.add', args: { track_id: 't1', media_id: media.av } },
+          { tool: 'clip.add', args: { track_id: 't1', media_id: media.av } },
+          { tool: 'clip.add', args: { track_id: 't1', media_id: media.av } },
+          { tool: 'clip.add', args: { track_id: 't1', media_id: media.av } },
+          { tool: 'clip.add', args: { track_id: 't1', media_id: media.av } },
+        ],
+      });
+      const started = await ok<{ job_id: string }>(client, 'export.video', {
+        timeline_id: slow.timeline_id,
+        preset: 'mp4_h264',
+        overrides: { fps: 24 },
+        filename: 'rate-pass-progress',
+      });
+      const seen: number[] = [];
+      for (;;) {
+        const view = await ok<{ status: string; progress?: number }>(client, 'job.get', {
+          job_id: started.job_id,
+        });
+        if (view.progress !== undefined) seen.push(view.progress);
+        if (view.status !== 'working') break;
+        await new Promise((r) => setTimeout(r, 50));
+      }
+      expect(seen.some((p) => p > 0.785 && p < 0.98)).toBe(true);
+    }, 240_000);
+
     it('renders a small review of a range that reads back as video for a model to watch', async () => {
       const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {
         name: 'review',
