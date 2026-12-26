@@ -91,6 +91,10 @@ export const LINES: Record<string, Line> = {
     group: 'audio',
     say: 'Find when a sound you describe can be heard: laughter, a cough, applause.',
   },
+  'media.hear': {
+    group: 'audio',
+    say: 'Ask how something sounds and get an answer from the sound itself: a rhythm, a hum, a room, a noise.',
+  },
   'sounds.list': {
     group: 'audio',
     say: 'Search a library of free sound effects by describing the sound: footsteps, rain, a roar.',

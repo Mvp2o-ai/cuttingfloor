@@ -2103,6 +2103,59 @@ export const MediaListenResult = z.object({
     ),
 });
 
+/** Limits that protect the server on media.hear. */
+export const HEAR_LIMITS = {
+  /** Questions in one call, all answered from one hearing. */
+  questions: 16,
+  /** Characters in one question. */
+  questionChars: 2000,
+  /** Seconds of sound one call hears. */
+  seconds: 20 * 60,
+} as const;
+
+export const MediaHearInput = z
+  .object({
+    media_id: MediaId.optional().describe('Hear imported media (video or audio)'),
+    timeline_id: TimelineId.optional().describe(
+      'Hear an edit as it plays: its mix, with cuts, gaps, levels and effects',
+    ),
+    questions: z
+      .record(JudgeName, z.string().min(1).max(HEAR_LIMITS.questionChars))
+      .describe(
+        `Name (yours) to a question in words about how it sounds ("How often does the burner light, and does it ever drop out?", "Is there a hum under the voice?"). Up to ${HEAR_LIMITS.questions}, all answered from one hearing`,
+      ),
+    start_seconds: z
+      .number()
+      .min(0)
+      .optional()
+      .describe('Start hearing here (media or timeline seconds). Default 0'),
+    end_seconds: z
+      .number()
+      .min(0)
+      .optional()
+      .describe(`Stop here. Default: the end. At most ${HEAR_LIMITS.seconds / 60} minutes a call`),
+    idempotency_key: z.string().min(1).max(200).optional(),
+  })
+  .refine((v) => Boolean(v.media_id) !== Boolean(v.timeline_id), {
+    message: 'Give exactly one of media_id or timeline_id',
+  });
+
+export const MediaHearResult = z.object({
+  media_id: MediaId.optional(),
+  timeline_id: TimelineId.optional(),
+  model: z.string().describe('The model that heard it'),
+  start_seconds: z
+    .number()
+    .describe(
+      'Where the sound it heard starts (media or timeline seconds); its times count from here',
+    ),
+  end_seconds: z.number().describe('Where the sound it heard ends'),
+  answers: z
+    .record(z.string(), z.string())
+    .describe("Per question: the model's answer in words, from the sound itself"),
+  note: z.string().describe('What the model hears and how to read its answers'),
+});
+
 // Create: new media from a recipe. Always a job; the result is a media_id for clip.add.
 const createCommon = {
   name: z.string().min(1).max(200).optional(),
