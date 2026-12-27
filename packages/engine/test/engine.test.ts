@@ -228,6 +228,48 @@ describe('MLT compiler', () => {
   const compile = (d: typeof doc, source = pic) =>
     compileMlt(d, { width: 640, height: 360, sources: new Map([[id, source]]) });
 
+  it('lays a chain of cross-faded clips on as many sub-tracks as play at once', () => {
+    // MLT keeps two sources open per track of its busiest tractor: a sub-track per cut kept
+    // every source of a long chain open to the end of the render.
+    const { doc: chain } = runEdits(
+      newTimeline('chain', seq, { video: 1, audio: 0 }),
+      'tl_chain',
+      [
+        ...Array.from({ length: 6 }, () => ({
+          tool: 'clip.add',
+          args: { track_id: 't1', media_id: id, source_in_seconds: 0.4, source_out_seconds: 2 },
+        })),
+        ...[0, 1, 2, 3, 4].map((i) => ({
+          tool: 'transition.add',
+          args: {
+            clip_id: { $ref: `ops[${i}].clip_id` },
+            kind: 'dissolve',
+            duration_seconds: 0.4,
+            mode: 'handles',
+          },
+        })),
+      ] as never,
+      () => media,
+      { tool: 'x', args: null },
+    );
+    expect(chain.tracks.map((t) => [t.kind, t.clips.length, t.transitions?.length])).toEqual([
+      ['video', 6, 5],
+      ['audio', 6, 5],
+    ]);
+    const xml = compile(chain);
+    // The background, then two sub-tracks for the pictures and two for the linked sound (not six
+    // each), the clips alternating between them.
+    expect(xml.match(/<playlist id="[^"]+"/g)).toEqual([
+      '<playlist id="bg"',
+      '<playlist id="track0"',
+      '<playlist id="track0_1"',
+      '<playlist id="track1"',
+      '<playlist id="track1_1"',
+    ]);
+    const pictures = [...xml.matchAll(/<transition in="\d+" out="\d+">.*?b_track">(\d+)</g)];
+    expect(pictures.map((m) => m[1])).toEqual(['1', '2', '1', '2', '1', '2']);
+  });
+
   it('plays the cleaned sound of a voice_denoise clip, made before the render', () => {
     const audio = doc.tracks[1]?.clips[0]?.id as string;
     const cleaned = edit([

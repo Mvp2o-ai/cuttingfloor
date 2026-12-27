@@ -4,7 +4,7 @@ import type { StoredTrack, TransitionKind } from '@cuttingfloor/schema';
 // Transitions in the compiler. A transition is centred on a cut: for its length both clips
 // play, the one before running past its end and the one after starting early. So each clip
 // gets a render span (its frames plus `head` before and `tail` after), clips that overlap sit
-// on separate MLT sub-tracks (the clip after the cut always above), and the transition itself
+// on separate MLT sub-tracks (the clip after the cut composited after the one before), and the transition itself
 // is a set of per-frame changes to the clips' opacity, position, scale, rotation, masks and
 // gain: the same compositing every clip already uses.
 
@@ -79,17 +79,23 @@ export function planTrack(track: StoredTrack, tpf: number): TrackPlan {
       });
     }
   }
-  // The clip after a cut sits one level above the clip before it.
-  let levels = 1;
+  // Each clip takes the lowest sub-track free over its render span, so a track has as many
+  // sub-tracks as clips play at once (two at a cut), not one per cut. MLT keeps two sources open
+  // per track of the busiest tractor, so a sub-track per cut kept every source of a long chain
+  // open to the end. Which clip is drawn over which follows the order of the compositing
+  // transitions, which is the clips' order, not the sub-track's.
+  const ends: number[] = [];
   for (const c of [...track.clips].sort((x, y) => x.start - y.start)) {
-    const into = track.transitions?.find((t) => t.b === c.id);
-    const below = into ? clips.get(into.a) : undefined;
-    if (below) {
-      plan(c.id).level = below.level + 1;
-      levels = Math.max(levels, below.level + 2);
-    }
+    const p = clips.get(c.id) ?? NONE;
+    const from = frame(c.start) - p.head;
+    const to = frame(c.start + c.duration) + p.tail;
+    if (to <= from + p.head + p.tail || !c.enabled || c.type === 'adjustment') continue;
+    let level = ends.findIndex((end) => end <= from);
+    if (level < 0) level = ends.push(to) - 1;
+    else ends[level] = to;
+    if (level) plan(c.id).level = level;
   }
-  return { clips, levels: levels + (dips.length ? 1 : 0), dips };
+  return { clips, levels: Math.max(1, ends.length) + (dips.length ? 1 : 0), dips };
 }
 
 export function clipPlan(plan: TrackPlan, clipId: string): ClipPlan {
