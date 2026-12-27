@@ -8,7 +8,7 @@ import { AccessCheck } from './access.ts';
 import { ADMIN_KEYS, AdminApi } from './admin-api.ts';
 import { AppsSeen } from './apps-seen.ts';
 import { recordDownload } from './downloads.ts';
-import { Mailer, ResendProvider } from './email.ts';
+import { ResendProvider } from './email.ts';
 import { recordSignInStep } from './funnel.ts';
 import { createHttpServer, type HttpOptions, parseApiKeys, toolDeps } from './http.ts';
 import { Kazi, type VideoShare } from './kazi.ts';
@@ -21,6 +21,7 @@ import { paddleFromEnv } from './paddle-credits.ts';
 import { HetznerProvider } from './pool/hetzner.ts';
 import { poolRoutes } from './pool/routes.ts';
 import { Scaler } from './pool/scaler.ts';
+import { smsAlerts } from './pool/sms.ts';
 import { poolReplay } from './pool-replay.ts';
 import { ProviderKeys } from './provider-keys.ts';
 import { Rights } from './rights.ts';
@@ -347,10 +348,8 @@ if (config.pool?.role === 'api' && !poolToken && !standby) {
   process.exit(1);
 }
 const poolRoute = poolRoutes({ records, env: process.env });
-// Alerts reach Ken through a sender of their own, so account email can stay off meanwhile.
-const alertKey = process.env.CUTTINGFLOOR_ALERT_EMAIL_KEY;
-const alertTo = process.env.CUTTINGFLOOR_ALERT_TO;
-const alertMailer = alertKey && alertTo && !standby ? new Mailer(alertKey) : undefined;
+// Alerts reach Ken by text message (Twilio), as one-mcp's model alerts do.
+const alertSms = standby ? undefined : smsAlerts(process.env);
 const scaler =
   poolToken && publicUrl && !standby
     ? new Scaler({
@@ -361,17 +360,12 @@ const scaler =
           location: process.env.CUTTINGFLOOR_POOL_LOCATION ?? 'fsn1',
         }),
         envUrl: `${publicUrl}/pool/env`,
-        ...(alertMailer && alertTo
-          ? {
-              alert: (a) =>
-                alertMailer.send({ to: alertTo, subject: a.subject, lines: a.lines, key: a.key }),
-            }
-          : {}),
+        ...(alertSms ? { alert: alertSms } : {}),
       })
     : undefined;
-if (poolToken && !alertMailer)
+if (poolToken && !alertSms)
   process.stderr.write(
-    'pool: CUTTINGFLOOR_ALERT_EMAIL_KEY or CUTTINGFLOOR_ALERT_TO unset; alerts are logged only\n',
+    'pool: TWILIO_ACCOUNT_SID, TWILIO_AUTH_TOKEN, TWILIO_MESSAGING_FROM or CUTTINGFLOOR_ALERT_SMS_TO unset; alerts are logged only\n',
   );
 scaler?.start();
 const adminApi =
