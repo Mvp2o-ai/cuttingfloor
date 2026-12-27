@@ -63,6 +63,25 @@ export const POOL_RELEASE = defineCollection<{ release: string; at: string }>({
   fs: { dir: 'pool-release' },
 });
 
+/**
+ * The scaler's last failed try at starting a render node (id `current`): the provider refused,
+ * failed or had none. Until `until`, when the scaler tries again, API nodes take long work too,
+ * so nothing waits on a pool that can't grow. The day's node-hours are no failure: long work
+ * waits for them.
+ */
+export interface PoolStartFailure {
+  at: string;
+  /** The provider's error code. */
+  code: string;
+  until: string;
+}
+
+export const POOL_START_FAILURE = defineCollection<PoolStartFailure>({
+  name: 'pool_start_failure',
+  scope: 'global',
+  fs: { dir: 'pool-start-failure' },
+});
+
 /** A render node not heard from for this long has no room, whatever it last said. */
 export const NODE_SEEN_MS = 45_000;
 

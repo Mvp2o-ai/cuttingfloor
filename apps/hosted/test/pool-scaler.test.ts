@@ -8,6 +8,7 @@ import {
   JOB_QUEUE,
   POOL_NODES,
   POOL_RELEASE,
+  POOL_START_FAILURE,
   type QueueEntry,
   WORKER_ENV,
 } from '@cuttingfloor/jobs';
@@ -321,6 +322,45 @@ describe('starting render nodes', () => {
     expect(hetzner.creates.length).toBeGreaterThan(1);
     // One alert a day for the limit.
     expect(alerts.filter((a) => a.key.startsWith('limit'))).toHaveLength(1);
+  });
+
+  it('waits 15 minutes after any other failed start, alerts once a day, and tells the API nodes', async () => {
+    const failure = () => records.collection(POOL_START_FAILURE).get('current');
+    // Every reserved address taken (lost, or held by servers made elsewhere).
+    for (const ip of hetzner.ips) ip.assignee_id ??= 1;
+    await queue(1);
+    await scaler.tick();
+    expect(await failure()).toMatchObject({
+      code: 'address',
+      until: new Date(T0 + 15 * MIN).toISOString(),
+    });
+    expect(alerts.map((a) => a.key)).toEqual(['start-address-2026-12-27']);
+    for (const ip of hetzner.ips) if (ip.assignee_id === 1) ip.assignee_id = null;
+    // The provider's API fails: no other try until the wait is over.
+    hetzner.refuse.set('cpx62', 'server_error');
+    clock += 14 * MIN;
+    await scaler.tick();
+    expect(hetzner.creates).toHaveLength(0);
+    clock += 2 * MIN;
+    await scaler.tick();
+    expect(hetzner.creates.map((c) => c.type)).toEqual(['cpx62']);
+    expect(await failure()).toMatchObject({
+      code: 'other',
+      until: new Date(T0 + 31 * MIN).toISOString(),
+    });
+    clock += 16 * MIN;
+    await scaler.tick();
+    expect(hetzner.creates).toHaveLength(2);
+    expect(alerts.map((a) => a.key)).toEqual([
+      'start-address-2026-12-27',
+      'start-other-2026-12-27',
+    ]);
+    hetzner.refuse.clear();
+    clock += 16 * MIN;
+    await scaler.tick();
+    expect((await live()).map((e) => e.value.state)).toEqual(['booting']);
+    // A record for each of the three failed tries and the node: none for the ticks between.
+    expect((await records.collection(POOL_NODES).find()).length).toBe(4);
   });
 
   it('stops at 36 node-hours a day, and alerts at 50% and 100% once each', async () => {

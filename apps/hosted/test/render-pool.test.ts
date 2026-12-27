@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalCredentialStore } from '@cuttingfloor/credentials';
-import { JOB_QUEUE, type Job, POOL_NODES } from '@cuttingfloor/jobs';
+import { JOB_QUEUE, type Job, POOL_NODES, WAITING_FOR_NODE } from '@cuttingfloor/jobs';
 import { createServer, Runtime, type RuntimeConfig } from '@cuttingfloor/server';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
@@ -110,6 +110,35 @@ describe('the render pool', () => {
     expect(got.structuredContent).toMatchObject({ status: 'completed' });
     expect(JSON.stringify(got.structuredContent)).toContain('.otio');
     await until(async () => (await queue.get(jobId)) === undefined);
+    await client.close();
+  });
+
+  it('runs a still on the API node at once when no render node is up', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'cf-render-pool-'));
+    cleanup.push(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
+    const api = await server(join(dir, 'data'), 'api-1', 'api');
+    await api.jobs.startPool();
+    const mcp = createServer({
+      runtime: api,
+      credentials: new LocalCredentialStore({}, false),
+      owner: () => OWNER,
+    });
+    const [serverSide, clientSide] = InMemoryTransport.createLinkedPair();
+    await mcp.connect(serverSide);
+    const client = new Client({ name: 'pool', version: '0.0.0' });
+    await client.connect(clientSide);
+    const started = (await client.callTool({
+      name: 'create.still',
+      arguments: { html: '<h1>Title</h1>', width: 640, height: 360 },
+    })) as { structuredContent?: Record<string, unknown> };
+    const jobId = started.structuredContent?.job_id as string;
+    expect(jobId).toBeTruthy();
+    // Short work: it never waits for a render server (this server has no sandbox, so it fails
+    // here, which is enough to show where it ran).
+    await until(async () => (await api.jobs.store.get(jobId, OWNER))?.status === 'completed');
+    const done = (await api.jobs.store.get(jobId, OWNER)) as Job;
+    expect(done.statusMessage).not.toBe(WAITING_FOR_NODE);
+    expect(done.node ?? 'api-1').toBe('api-1');
     await client.close();
   });
 });
