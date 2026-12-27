@@ -2,7 +2,7 @@ import { mkdir, rename, rm, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { type InBetween, inBetween } from '@cuttingfloor/core';
-import type { FrameRate, StoredClip, StoredEffect } from '@cuttingfloor/schema';
+import { CfError, type FrameRate, type StoredClip, type StoredEffect } from '@cuttingfloor/schema';
 import { tapsFor } from './dereverb.ts';
 import { BIN, run } from './exec.ts';
 import { selectionPass } from './selection.ts';
@@ -83,9 +83,10 @@ export function sourceKey(
   return passes.length ? `${c.media_id}#${passes.map((p) => p.id).join('+')}` : c.media_id;
 }
 
-// v2: copies made before it stopped a fraction of the way through their source.
+// v2: copies made before it stopped a fraction of the way through their source. v3 (blend):
+// copies FFmpeg made empty at rates its framerate filter could not time (BETWEEN_FILTER).
 const betweenId = (b: InBetween) =>
-  `v2-${b.mode}-${b.fps}-at${Math.round(b.sequence * 1000) / 1000}-${b.from}-${b.to}`;
+  `${b.mode === 'blend' ? 'v3' : 'v2'}-${b.mode}-${b.fps}-at${Math.round(b.sequence * 1000) / 1000}-${b.from}-${b.to}`;
 
 const making = new Map<string, Promise<string>>();
 const LONG = { heavy: true, timeoutMs: 60 * 60_000 } as const;
@@ -242,10 +243,61 @@ export function passedAudio(
 // by blending neighbouring frames (FFmpeg framerate) or from the motion between them (FFmpeg
 // minterpolate). Both need the frames either side, which MLT does not give a filter.
 
-const BETWEEN_FILTER: Record<InBetween['mode'], (fps: number) => string> = {
-  blend: (fps) => `framerate=fps=${fps}:interp_start=0:interp_end=255`,
+// framerate times its frames in a time base made from the input's and the new rate's: a rate to
+// the thousandth (54.491 fps, 29.97 at 0.55) against a camera file's 1/90000 s overflows it,
+// and FFmpeg then makes no frames and exits cleanly. There the input is timed in a multiple of
+// the rate's numerator (at least 1/90000 s), which keeps it exact. Only there: FFmpeg 9 repeats
+// the first frame after settb.
+const BETWEEN_FILTER: Record<
+  InBetween['mode'],
+  (fps: number, input: FrameRate | undefined) => string
+> = {
+  blend: (fps, input) => {
+    const { num, den } = fraction(fps);
+    const retime = input && !exactTimeBase(input, { num, den });
+    const tb = num * Math.ceil(90_000 / num);
+    return `${retime ? `settb=1/${tb},` : ''}framerate=fps=${num}/${den}:interp_start=0:interp_end=255`;
+  },
   motion: (fps) => `minterpolate=fps=${fps}:mi_mode=mci:mc_mode=aobmc:me_mode=bidir:vsbmc=1`,
 };
+
+/** Whether framerate can time frames at `rate` from a time base of `tb` (its config_output). */
+function exactTimeBase(tb: FrameRate, rate: FrameRate): boolean {
+  const gcd = (a: bigint, b: bigint): bigint => (b ? gcd(b, a % b) : a);
+  const g = gcd(BigInt(tb.num) * BigInt(rate.num), BigInt(tb.den) * BigInt(rate.den));
+  const d = BigInt(tb.den) * BigInt(rate.num);
+  const r = gcd(g, d);
+  return d / r <= 2_147_483_647n;
+}
+
+/** The time base of `input`'s first picture, or undefined when FFprobe can't tell. */
+async function timeBase(input: string, signal?: AbortSignal): Promise<FrameRate | undefined> {
+  const { stdout } = await run(
+    BIN.ffprobe,
+    [
+      '-v',
+      'error',
+      '-select_streams',
+      'v:0',
+      '-show_entries',
+      'stream=time_base',
+      '-of',
+      'csv=p=0',
+      input,
+    ],
+    { timeoutMs: 60_000, ...(signal ? { signal } : {}) },
+  ).catch(() => ({ stdout: '' }));
+  const m = /^(\d+)\/(\d+)/.exec(stdout.trim());
+  return m ? { num: Number(m[1]), den: Number(m[2]) } : undefined;
+}
+
+/** A frame rate to the thousandth as a fraction in lowest terms. */
+function fraction(fps: number): { num: number; den: number } {
+  const num = Math.round(fps * 1000);
+  let [a, b] = [num, 1000];
+  while (b) [a, b] = [b, a % b];
+  return { num: num / a, den: 1000 / a };
+}
 
 /** Seconds of source at the start of a copy over `from`: the first source frame from there. */
 export function betweenStart(between: InBetween, source: FrameRate): number {
@@ -313,6 +365,8 @@ export function betweenPicture(
       : options.purpose === 'preview'
         ? ['-c:v', 'mjpeg', '-q:v', '4', '-pix_fmt', 'yuvj422p']
         : ['-c:v', 'libx264', '-preset', 'fast', '-crf', '12', '-g', '24', '-pix_fmt', 'yuv420p'];
+    const tb = between.mode === 'blend' ? await timeBase(input, options.signal) : undefined;
+    let frames = 0;
     try {
       await run(
         BIN.ffmpeg,
@@ -330,7 +384,7 @@ export function betweenPicture(
           '0:v:0',
           '-an',
           '-vf',
-          `setpts=PTS-STARTPTS,${BETWEEN_FILTER[between.mode](between.fps)},setpts=N/(${between.sequence}*TB)`,
+          `setpts=PTS-STARTPTS,${BETWEEN_FILTER[between.mode](between.fps, tb)},setpts=N/(${between.sequence}*TB)`,
           '-r',
           String(between.sequence),
           '-progress',
@@ -349,10 +403,19 @@ export function betweenPicture(
           ...(options.signal ? { signal: options.signal } : {}),
           onLine: (line) => {
             const f = /^frame=(\d+)/.exec(line);
-            if (f) options.onProgress?.(Math.min(1, Number(f[1]) / total));
+            if (!f) return;
+            frames = Number(f[1]);
+            options.onProgress?.(Math.min(1, frames / total));
           },
         },
       );
+      // An empty copy would be kept and played as MLT's INVALID card.
+      if (frames === 0)
+        throw new CfError(
+          'render_failed',
+          `FFmpeg made no in-between frames (${between.mode} at ${between.fps} fps from ${offset} s)`,
+          { hint: 'Try a nearby rate, or interpolate none, and tell support which rate failed' },
+        );
       await rename(tmp, dest);
     } finally {
       await rm(tmp, { force: true });
