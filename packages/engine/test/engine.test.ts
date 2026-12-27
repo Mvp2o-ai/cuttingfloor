@@ -276,6 +276,57 @@ describe('MLT compiler', () => {
     expect(xml).toContain('<property name="rotation">90</property>');
   });
 
+  it('keeps every bend of a long keyframed curve, not only its ends', () => {
+    // 60 s at 25 fps: a 5 s rise, a hold to 20 s, a fall to 25 s, then hidden to the end. Each
+    // ramp is over 100 frames, where a point's distance from its neighbours' chord drops under
+    // the pruning tolerance.
+    const long = { ...media, duration: framesToTicks(1500, fps) };
+    const { doc: d } = runEdits(
+      newTimeline('t', seq, { video: 1, audio: 0 }),
+      'tl_x',
+      [
+        {
+          tool: 'clip.add',
+          args: { track_id: 't1', media_id: id, at_seconds: 0, av: 'video' },
+        },
+        {
+          tool: 'clip.set_transform',
+          args: {
+            clip_id: 'c2',
+            opacity: {
+              keyframes: [
+                { at_seconds: 0, value: 0 },
+                { at_seconds: 5, value: 1 },
+                { at_seconds: 20, value: 1 },
+                { at_seconds: 25, value: 0 },
+              ],
+            },
+          },
+        },
+      ] as never,
+      () => long,
+      { tool: 'x', args: null },
+    );
+    const rect = /<property name="rect">([^<]*)<\/property>/.exec(compile(d))?.[1] ?? '';
+    const keys = rect.split(';').map((k) => {
+      const [at, v] = k.split('=');
+      return [Number(at), Number(v?.split(' ')[4])] as const;
+    });
+    // The opacity MLT draws at frame `f`: linear between the keyframes it was given.
+    const drawn = (f: number) => {
+      const b = keys.findIndex(([at]) => at >= f);
+      const [t1, v1] = keys[b] as readonly [number, number];
+      const [t0, v0] = keys[Math.max(0, b - 1)] as readonly [number, number];
+      return t1 === t0 ? v1 : v0 + ((v1 - v0) * (f - t0)) / (t1 - t0);
+    };
+    const wanted = (f: number) =>
+      f <= 125 ? f / 125 : f <= 500 ? 1 : f <= 625 ? (625 - f) / 125 : 0;
+    for (let f = 0; f < 1500; f++)
+      expect(Math.abs(drawn(f) - wanted(f))).toBeLessThanOrEqual(0.011);
+    // Still only the bends, not every frame.
+    expect(keys.length).toBeLessThanOrEqual(6);
+  });
+
   it('fills and covers the frame', () => {
     const fill = compile(
       edit([{ tool: 'clip.set_transform', args: { clip_id: 'c4', fit: 'fill' } }]),

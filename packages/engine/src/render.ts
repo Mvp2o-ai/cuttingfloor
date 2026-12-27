@@ -1,7 +1,7 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, rm, stat, statfs, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { CfError, type TimelineDoc } from '@cuttingfloor/schema';
+import { CfError, serverBusy, type TimelineDoc } from '@cuttingfloor/schema';
 import { BIN, run } from './exec.ts';
 import { lengthFrames, type MltSource, scaledSize, writeMltProject } from './mlt.ts';
 import { ffmpegArgs, meltArgs, type Overrides, type PresetName, resolvePreset } from './presets.ts';
@@ -339,15 +339,17 @@ export async function exportTimeline(
     );
   }
   const fps = spec.gif ? (options.overrides?.fps ?? spec.gif.fps) : options.overrides?.fps;
-  // A second pass: melt writes a lossless file, FFmpeg makes the output from it.
+  // A second pass: melt streams a lossless picture through a pipe and FFmpeg makes the output as
+  // it comes. Nothing lossless lands on disk (an hour at 1080p60 would be about 80 GB).
   const twoPass = Boolean(spec.gif || fps);
+  await mkdir(join(dest, '..'), { recursive: true });
+  const disk = await diskGuard(join(dest, '..'), options.signal);
   const dir = await mkdtemp(join(tmpdir(), 'cf-export-'));
   try {
     const project = await writeMltProject(dir, doc, { width, height, sources, range });
-    await mkdir(join(dest, '..'), { recursive: true });
     const total = range.end - range.start;
-    const share = twoPass ? 0.8 : 1;
-    const first = twoPass ? join(dir, 'master.mkv') : dest;
+    const first = twoPass ? join(dir, 'master.fifo') : dest;
+    if (twoPass) await run(BIN.mkfifo, [first]);
     const consumer = twoPass
       ? meltArgs({
           vcodec: 'ffv1',
@@ -356,7 +358,15 @@ export async function exportTimeline(
           f: 'matroska',
         })
       : meltArgs({ ...settings, ...(spec.audioOnly ? { vn: '1' } : {}) });
-    await run(
+    // Either side failing stops the other, so neither waits on the pipe for ever.
+    const both = new AbortController();
+    if (disk.signal.aborted) both.abort();
+    disk.signal.addEventListener('abort', () => both.abort(), { once: true });
+    const stop = (error: unknown): never => {
+      both.abort();
+      throw error;
+    };
+    const melt = run(
       BIN.melt,
       [
         // Not -silent: it suppresses -progress too, and the job then shows no progress at all.
@@ -376,15 +386,16 @@ export async function exportTimeline(
       {
         cwd: dir,
         heavy: true,
-        ...(options.signal ? { signal: options.signal } : {}),
+        signal: both.signal,
+        // FFmpeg reads as melt writes, so melt's frames are the export's progress either way.
         onLine: (line) => {
           const m = /Current Frame:\s+(\d+)/.exec(line);
-          if (m && options.onProgress)
-            options.onProgress(share * Math.min(1, Number(m[1]) / total));
+          if (m && options.onProgress) options.onProgress(Math.min(1, Number(m[1]) / total));
         },
       },
-    );
+    ).catch(stop);
     if (!twoPass) {
+      await melt;
       return {
         frames: spec.audioOnly ? 0 : await countFrames(dest),
         width: spec.audioOnly ? null : width,
@@ -392,25 +403,18 @@ export async function exportTimeline(
       };
     }
     const rate = fps as number;
-    // The second pass reports its own frames, so a long file keeps moving past melt's share
-    // (a silent pass looks stalled and is stopped).
-    const outFrames = Math.max(
-      1,
-      Math.round((total * rate * doc.sequence.fps.den) / doc.sequence.fps.num),
-    );
     const vf = spec.gif
       ? `fps=${rate},split[a][b];[a]palettegen=stats_mode=diff[p];[b][p]paletteuse=dither=bayer:bayer_scale=4`
       : `fps=${rate}`;
-    await run(
+    // Not heavy: it runs in melt's render slot. Waiting for a slot of its own while melt holds
+    // one and waits for a reader would never end.
+    const encode = run(
       BIN.ffmpeg,
       [
         '-hide_banner',
         '-nostdin',
         '-v',
         'error',
-        '-nostats',
-        '-progress',
-        'pipe:2',
         '-y',
         '-i',
         first,
@@ -419,22 +423,72 @@ export async function exportTimeline(
           : ['-vf', vf, ...ffmpegArgs(settings)]),
         dest,
       ],
-      {
-        heavy: true,
-        ...(options.signal ? { signal: options.signal } : {}),
-        timeoutMs: 4 * 60 * 60_000,
-        onLine: (line) => {
-          const m = /^frame=(\d+)/.exec(line);
-          if (m && options.onProgress)
-            options.onProgress(share + (1 - share) * Math.min(1, Number(m[1]) / outFrames));
-        },
-      },
-    );
+      { signal: both.signal },
+    ).catch(stop);
+    await Promise.all([melt, encode]);
     options.onProgress?.(1);
     return { frames: await countFrames(dest), width, height };
+  } catch (error) {
+    if (!disk.short) throw error;
+    await rm(dest, { force: true });
+    throw disk.short;
   } finally {
+    disk.stop();
     await rm(dir, { recursive: true, force: true });
   }
+}
+
+/** Disk space an export leaves free where it writes: CUTTINGFLOOR_DISK_RESERVE_GB, else 10. */
+const diskReserve = () => (Number(process.env.CUTTINGFLOOR_DISK_RESERVE_GB) || 10) * 1e9;
+
+/**
+ * Watches the free space where an export writes, so one export can't fill the server's disk: it
+ * refuses to start below the reserve, and stops the render (its signal aborts, `short` says why)
+ * once the file eats into it.
+ */
+async function diskGuard(
+  dir: string,
+  signal: AbortSignal | undefined,
+): Promise<{ signal: AbortSignal; short: CfError | undefined; stop: () => void }> {
+  const reserve = diskReserve();
+  const free = async () => {
+    const s = await statfs(dir);
+    return s.bavail * s.bsize;
+  };
+  const gb = (n: number) => `${(n / 1e9).toFixed(1)} GB`;
+  const before = await free();
+  if (before < reserve) {
+    throw serverBusy(
+      `The server's disk is nearly full (${gb(before)} free), so it can't take an export now`,
+      'free disk space on the data root, or lower CUTTINGFLOOR_DISK_RESERVE_GB',
+    );
+  }
+  const stopper = new AbortController();
+  if (signal?.aborted) stopper.abort();
+  else signal?.addEventListener('abort', () => stopper.abort(), { once: true });
+  const timer = setInterval(() => {
+    free().then(
+      (left) => {
+        if (left >= reserve || guard.short) return;
+        guard.short = new CfError(
+          'limit_exceeded',
+          `The export was stopped before it filled the server's disk (${gb(before - left)} written, ${gb(left)} left)`,
+          {
+            hint: 'Export a shorter range (start_seconds, end_seconds), or a preset that makes smaller files (mp4_h264)',
+          },
+        );
+        stopper.abort();
+      },
+      () => undefined,
+    );
+  }, 5000);
+  timer.unref();
+  const guard = {
+    signal: stopper.signal,
+    short: undefined as CfError | undefined,
+    stop: () => clearInterval(timer),
+  };
+  return guard;
 }
 
 /** The video frames a rendered file holds, counted (packets, not the container's claim). */

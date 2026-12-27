@@ -1,5 +1,12 @@
 # cuttingfloor
 
+## 0.118.4
+
+### Patch Changes
+
+- 9c7caaa: An export with a new frame rate (or a GIF) no longer writes a lossless copy to disk first: it streams straight into the encoder, so a long one can't fill the server's disk. Every export also stops before the disk runs short (CUTTINGFLOOR_DISK_RESERVE_GB, 10 GB by default).
+- 9b83c15: Fix: keyframed opacity, position, scale and rotation over long ramps render as set. A fade that rose and fell (or any ramp longer than about 100 frames) could come out as a clip hidden for its whole length, or a fade spread over the whole clip.
+
 ## 0.118.3
 
 ### Patch Changes

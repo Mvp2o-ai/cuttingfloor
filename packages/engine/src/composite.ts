@@ -117,24 +117,45 @@ function fillsFrame(rect: number[], out: Frame): boolean {
 }
 
 /**
- * Drops interior points that lie on the straight line between their neighbours, so a linear
- * ramp baked per frame keeps only its ends. `pts` are [frame, ...values].
+ * Drops interior points that lie on the straight line between the points kept around them, so a
+ * linear ramp baked per frame keeps only its ends. Every dropped point stays within `eps` of the
+ * line MLT draws through the kept ones: for each value, the slopes from the last kept point that
+ * pass within `eps` of all points skipped since narrow to a window, and a point whose own slope
+ * falls outside it ends the run. `pts` are [frame, ...values].
  */
 function prune(pts: number[][], eps: number): number[][] {
   if (pts.length <= 2) return pts;
+  const dims = (pts[0] as number[]).length;
   const kept: number[][] = [pts[0] as number[]];
-  for (let i = 1; i < pts.length - 1; i++) {
-    const a = kept[kept.length - 1] as number[];
-    const b = pts[i] as number[];
-    const c = pts[i + 1] as number[];
-    const span = (c[0] as number) - (a[0] as number);
-    const f = ((b[0] as number) - (a[0] as number)) / span;
-    const straight = b.every(
-      (v, j) =>
-        j === 0 ||
-        Math.abs(v - ((a[j] as number) + ((c[j] as number) - (a[j] as number)) * f)) <= eps,
-    );
-    if (!straight) kept.push(b);
+  let a = pts[0] as number[];
+  let lo: number[] = [];
+  let hi: number[] = [];
+  const restart = () => {
+    lo = Array(dims).fill(-Infinity);
+    hi = Array(dims).fill(Infinity);
+  };
+  restart();
+  for (let i = 1; i < pts.length; i++) {
+    const c = pts[i] as number[];
+    let dt = (c[0] as number) - (a[0] as number);
+    const fits = (j: number) => {
+      const s = ((c[j] as number) - (a[j] as number)) / dt;
+      return s >= (lo[j] as number) && s <= (hi[j] as number);
+    };
+    let straight = true;
+    for (let j = 1; j < dims && straight; j++) straight = fits(j);
+    if (!straight) {
+      a = pts[i - 1] as number[];
+      kept.push(a);
+      restart();
+      dt = (c[0] as number) - (a[0] as number);
+    }
+    // `c` may be skipped later: the line from `a` must then pass within `eps` of it.
+    for (let j = 1; j < dims; j++) {
+      const d = (c[j] as number) - (a[j] as number);
+      lo[j] = Math.max(lo[j] as number, (d - eps) / dt);
+      hi[j] = Math.min(hi[j] as number, (d + eps) / dt);
+    }
   }
   kept.push(pts[pts.length - 1] as number[]);
   return kept;
