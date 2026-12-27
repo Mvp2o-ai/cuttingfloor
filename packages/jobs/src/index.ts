@@ -4,11 +4,37 @@ import {
   type Collection,
   defineCollection,
   floorChanged,
+  type JobCall,
   OUTPUTS,
+  outsideCall,
+  type Records,
   randomId,
+  replaying,
+  takeJobCall,
   type Workspace,
 } from '@cuttingfloor/core';
 import { CfError, KEEP_MS, type ToolError } from '@cuttingfloor/schema';
+import {
+  hasRoom,
+  JOB_QUEUE,
+  POOL_LANES,
+  POOL_NODES,
+  POOL_RELEASE,
+  type QueueEntry,
+} from './pool.ts';
+
+export {
+  hasRoom,
+  JOB_QUEUE,
+  NODE_SEEN_MS,
+  POOL_LANES,
+  POOL_NODES,
+  POOL_RELEASE,
+  type PoolNode,
+  poolDemand,
+  type QueueEntry,
+  WORKER_ENV,
+} from './pool.ts';
 
 /**
  * The durable job store. One record serves two surfaces: MCP Tasks
@@ -46,9 +72,37 @@ export interface Job {
   node?: string;
   /** When it left the queue and started its work. */
   startedAt?: string;
+  /** The tool call it comes from, so a render node can make it again (render pool). */
+  call?: JobCall;
+  /** Which run of it this is: a job whose server was lost runs again once, as attempt 2. */
+  attempt?: number;
 }
 
 export const JOB_TTL_MS = KEEP_MS.job;
+
+/**
+ * The meta key a job sets (JobContext.note) once an outside provider has taken a call it bills
+ * for, with what the provider calls it (`sync:<generation id>`).
+ */
+export const PAID_CALL = 'paid_call';
+
+/** What calling again does for a job that ended without its result. */
+function callAgain(job: Job): string {
+  const paid = job.meta?.[PAID_CALL];
+  return paid
+    ? `The provider had already taken this call (${paid}) and bills it: the same idempotency_key answers this result again, and a new idempotency_key (or none) pays the provider a second time`
+    : 'Call the tool again; with the same idempotency_key it starts a fresh job';
+}
+
+/** An error a job ends with, saying so when a retry with its key would answer it again. */
+function endingError(job: Job, error: CfError): CfError {
+  const paid = job.meta?.[PAID_CALL];
+  if (!paid) return error;
+  return new CfError(error.code, error.message, {
+    hint: [error.hint, callAgain(job)].filter(Boolean).join('. '),
+    detail: { ...error.detail, [PAID_CALL]: paid },
+  });
+}
 
 /** A job's record: `owners/{owner}/jobs/{job_id}.json` on the filesystem. */
 export const JOBS = defineCollection<Job>({
@@ -74,6 +128,9 @@ export const JOB_KEYS = defineCollection<{ job_id: string }>({
   db: { ttlMs: JOB_TTL_MS },
 });
 
+/** The largest call kept on a job's record (a render node makes it again from there). */
+const CALL_MAX_CHARS = 1_000_000;
+
 function keyId(tool: string, key: string): string {
   return createHash('sha256').update(`${tool}\0${key}`).digest('hex').slice(0, 40);
 }
@@ -84,6 +141,11 @@ export class FileJobStore {
 
   constructor(ws: Workspace) {
     this.#ws = ws;
+  }
+
+  /** The record store jobs are kept in (the render pool's queue is kept there too). */
+  get records(): Records {
+    return this.#ws.records;
   }
 
   #jobs(owner: string): Collection<Job> {
@@ -124,7 +186,18 @@ export class FileJobStore {
     meta?: Record<string, string>;
     statusMessage?: string;
   }): Promise<Job> {
+    // A call made again for its job (on a render node) writes no new record: it is that job.
+    const from = takeJobCall(input.tool);
+    if (from && 'replay' in from) {
+      const job = await this.get(from.replay, input.owner);
+      if (job) return job;
+    }
     const now = new Date().toISOString();
+    // Kept only while small: a call that carried a file inline (a data: URI) runs where it was made.
+    const call =
+      from && 'call' in from && JSON.stringify(from.call).length <= CALL_MAX_CHARS
+        ? from.call
+        : undefined;
     const job: Job = {
       id: randomId('j_'),
       owner: input.owner,
@@ -136,6 +209,7 @@ export class FileJobStore {
       ...(input.statusMessage ? { statusMessage: input.statusMessage } : {}),
       ...(input.idempotencyKey ? { idempotencyKey: input.idempotencyKey } : {}),
       ...(input.meta ? { meta: input.meta } : {}),
+      ...(call ? { call } : {}),
     };
     await this.#jobs(job.owner).put(job.id, job);
     if (input.idempotencyKey) {
@@ -146,23 +220,20 @@ export class FileJobStore {
   }
 
   /**
-   * The job a repeat call with the same idempotency key should return: the earlier one, unless
-   * it ended interrupted, busy, failed or cancelled, in which case the caller starts a fresh job.
+   * The job a repeat call with the same idempotency key should return: the earlier one while it
+   * runs or once it succeeded. One that failed or was cancelled, or ended in an error before any
+   * paid call to an outside provider (meta.paid_call), made nothing to protect, so the caller
+   * starts a fresh job (a render that failed for a moment is retried). An error after a paid call
+   * answers again, so a retry with the same key never pays the provider twice.
    */
   async findIdempotent(owner: string, tool: string, key: string): Promise<Job | undefined> {
+    // Made again for its job: the key already names this very job, which is to run now.
+    if (replaying()) return undefined;
     const index = await this.#keys(owner).get(keyId(tool, key));
     if (!index) return undefined;
     const job = await this.get(index.job_id, owner);
     if (!job || job.status === 'failed' || job.status === 'cancelled') return undefined;
-    const code = (job.result?.structuredContent as { code?: string } | undefined)?.code;
-    if (
-      job.result?.isError &&
-      (code === 'interrupted' ||
-        code === 'cancelled' ||
-        code === 'server_busy' ||
-        code === 'stalled')
-    )
-      return undefined;
+    if (job.result?.isError && job.meta?.[PAID_CALL] === undefined) return undefined;
     return job;
   }
 
@@ -266,6 +337,8 @@ export interface JobContext {
    * next free slot again, ahead of jobs that have not started, and goes on.
    */
   aside<T>(wait: Promise<T>): Promise<T>;
+  /** Keeps facts about its work on the job's record (meta), written before it resolves. */
+  note(meta: Record<string, string>): Promise<void>;
 }
 
 export type JobWork = (ctx: JobContext) => Promise<JobResult>;
@@ -280,6 +353,7 @@ export function inlineJobContext(signal: AbortSignal): JobContext {
     alive: none,
     waiting: none,
     aside: (wait) => wait,
+    note: async () => undefined,
   };
 }
 
@@ -300,6 +374,8 @@ export function jobAlive(): void {
  * create.stems), in its own slots so engine work never waits behind one. sandbox: work the motion
  * sandbox does (create.motion, create.still), which queues there instead. remote: work that
  * mostly waits on another service (a lip-sync provider, judgment calls), which holds no CPU here.
+ * Work that calls a provider with a key is remote: render nodes of the pool hold no keys, and they
+ * take only the other lanes.
  */
 export type JobLane = 'engine' | 'sandbox' | 'heavy' | 'remote';
 
@@ -316,6 +392,11 @@ export const STALL_MS = 5 * 60_000;
 export const STALL_PER_WORK_SECOND = 0.25;
 /** How long a cancel waits for the work to stop before it ends the record and frees the slot. */
 const CANCEL_GRACE_MS = 5000;
+/** What a job queued for the render pool says while no render node has taken it. */
+export const WAITING_FOR_NODE =
+  'queued: waiting for a render server (one is started when none has room; it takes a few minutes)';
+/** Runs of a pool job: one whose server was lost runs once more, then ends interrupted. */
+const MAX_ATTEMPTS = 2;
 /** Jobs reading at most this many seconds of media count as short. */
 export const SHORT_JOB_SECONDS = 60;
 /** Progress samples kept for the rate behind an estimate. */
@@ -368,6 +449,34 @@ export interface RunnerOptions {
   around?: (ctx: JobContext, work: () => Promise<JobResult>) => Promise<JobResult>;
   /** Told each job this server ran once it ends, as last written (metering). */
   onEnd?: (job: Job) => void;
+  /** This server's part in a render pool, where there is one. Without: every job runs here. */
+  pool?: PoolOptions;
+}
+
+/**
+ * A server's part in the render pool. `api` takes calls: work a render node can take is queued
+ * for the pool, and this server runs a queued job only when it is short and no render node has
+ * room for it. `node` is a render node: it claims queued work, up to `slots` jobs at once.
+ */
+export interface PoolOptions {
+  role: 'api' | 'node';
+  /** The release this server runs: render nodes take work only while API nodes serve it. */
+  release: string;
+  /** node: the jobs it runs at once. */
+  slots?: number;
+  /** Makes a claimed job's tool call again on this server, which starts the job's work here. */
+  replay: (job: Job) => Promise<JobResult | undefined>;
+  /** How often queued work is looked for. Default 1 s. */
+  claimMs?: number;
+  /** node: how often it tells the pool what it does. Default 15 s. */
+  reportMs?: number;
+  /** While true this server claims nothing (it is draining: its calls would be refused). */
+  paused?: () => boolean;
+  /**
+   * Told of a claimed job whose call, made again, did not start it (it failed its checks now, or
+   * found its result made by another job meanwhile): what the first call made for it is undone.
+   */
+  unstarted?: (job: Job) => Promise<void>;
 }
 
 export interface StartOptions {
@@ -386,6 +495,11 @@ export interface StartOptions {
   stallMs?: number;
   /** What a new call keeps from this one if it is stopped as stalled, said in its error's hint. */
   kept?: string;
+  /**
+   * Runs on this server even where there is a render pool: its call took something only this
+   * server had (a staged upload it moved into place), so making the call again elsewhere fails.
+   */
+  here?: boolean;
 }
 
 /** An owner's jobs holding a slot of theirs, and the ones waiting for one. */
@@ -407,6 +521,10 @@ interface Active {
   /** Why it was stopped from outside its work. */
   stop?: 'cancelled' | 'stalled';
   kept?: string;
+  /** The run of the job this is; a write finding the record on another run stops it. */
+  attempt?: number;
+  /** Claimed from the render pool's queue: it holds one of this render node's slots. */
+  pooled: boolean;
   /** Its record was ended and its slot freed while its work had not stopped yet. */
   detached: boolean;
   done: Promise<void>;
@@ -465,6 +583,13 @@ export class JobRunner {
   readonly #owners = new Map<string, OwnerSlots>();
   readonly #active = new Map<string, Active>();
   readonly #lanes: Record<JobLane, Lane>;
+  readonly #pool: PoolOptions | undefined;
+  /** Jobs this server claimed from the pool's queue whose call it is making again: id → run. */
+  readonly #claiming = new Map<string, number>();
+  #claimTimer: ReturnType<typeof setInterval> | undefined;
+  #reportTimer: ReturnType<typeof setInterval> | undefined;
+  #ticking = false;
+  #readyAt: string | undefined;
 
   constructor(store: FileJobStore, concurrency = 2, options: RunnerOptions = {}) {
     this.store = store;
@@ -477,6 +602,7 @@ export class JobRunner {
     this.#graceMs = options.cancelGraceMs ?? CANCEL_GRACE_MS;
     this.#around = options.around;
     this.#onEnd = options.onEnd;
+    this.#pool = options.pool;
     const lane = (limit: number, slot: string, reserved = 0): Lane => ({
       limit,
       reserved,
@@ -496,11 +622,268 @@ export class JobRunner {
     };
   }
 
-  /** Starts `work` for a job already written with `store.create`. */
+  /**
+   * Starts `work` for a job already written with `store.create`. Where there is a render pool, a
+   * job a render node can take (its call is on its record) is queued for the pool instead, and
+   * runs wherever it is claimed, by its call made again there.
+   */
   start(job: Job, work: JobWork, options: StartOptions = {}): void {
+    const lane = options.lane ?? 'engine';
+    const pool = this.#pool;
+    const claimed = this.#claiming.get(job.id);
+    if (claimed !== undefined) {
+      this.#claiming.delete(job.id);
+      this.#begin(job, work, options, { attempt: claimed, pooled: pool?.role === 'node' });
+      return;
+    }
+    if (pool && job.call && !options.here && (POOL_LANES as readonly string[]).includes(lane)) {
+      void this.#queue(job, work, options).catch((error: Error) =>
+        process.stderr.write(`pool: ${job.id}: ${error.message}\n`),
+      );
+      return;
+    }
+    this.#begin(job, work, options);
+  }
+
+  #short(options: StartOptions): boolean {
+    return options.work !== undefined && options.work <= this.#shortSeconds;
+  }
+
+  get #queueRecords(): Collection<QueueEntry> {
+    return this.store.records.collection(JOB_QUEUE);
+  }
+
+  /**
+   * Queues a job for the pool. On an API node a short one runs here at once when no render node
+   * has room for it; anything else waits for a render node to claim it.
+   */
+  async #queue(job: Job, work: JobWork, options: StartOptions): Promise<void> {
+    const pool = this.#pool as PoolOptions;
+    const short = this.#short(options);
+    const attempt = job.attempt ?? 1;
+    await this.#queueRecords.insertOnce(job.id, {
+      owner: job.owner,
+      tool: job.tool,
+      lane: (options.lane ?? 'engine') as QueueEntry['lane'],
+      short,
+      state: 'queued',
+      node: '',
+      createdAt: job.createdAt,
+      attempt,
+      ...(options.ownerLimit !== undefined ? { ownerLimit: options.ownerLimit } : {}),
+    });
+    if (
+      pool.role === 'api' &&
+      short &&
+      !(await this.#nodeHasRoom()) &&
+      (await this.#claim(job.id))
+    ) {
+      this.#begin(job, work, options, { attempt, pooled: false });
+      return;
+    }
+    const disk = await this.store.get(job.id, job.owner);
+    if (disk?.status === 'working' && (await this.#queueRecords.get(job.id))?.state === 'queued')
+      await this.store.update(disk, { statusMessage: WAITING_FOR_NODE });
+  }
+
+  /** Takes a queued job for this server; of servers trying at once, exactly one gets true. */
+  #claim(id: string): Promise<boolean> {
+    return this.#queueRecords.compareAndSet(
+      id,
+      { state: 'queued', node: '' },
+      { state: 'claimed', node: this.node, claimedAt: new Date().toISOString() },
+    );
+  }
+
+  /** Whether some render node of this release can take a job now. */
+  async #nodeHasRoom(): Promise<boolean> {
+    const pool = this.#pool;
+    if (!pool) return false;
+    const now = Date.now();
+    return (await this.store.records.collection(POOL_NODES).find()).some((n) =>
+      hasRoom(n.value, pool.release, now),
+    );
+  }
+
+  /** Pool jobs this render node runs now (they hold its slots). */
+  #pooledRunning(): number {
+    let n = this.#claiming.size;
+    for (const a of this.#active.values()) if (a.pooled && !a.detached) n += 1;
+    return n;
+  }
+
+  /**
+   * Starts this server's part in the pool: looking for queued work it may take and, on a render
+   * node, telling the pool what it does. An API node also says which release it serves.
+   */
+  async startPool(): Promise<void> {
+    const pool = this.#pool;
+    if (!pool) return;
+    if (pool.role === 'api') {
+      await this.store.records
+        .collection(POOL_RELEASE)
+        .put('current', { release: pool.release, at: new Date().toISOString() });
+    } else {
+      await this.#report();
+      this.#reportTimer = setInterval(
+        () => void this.#report().catch(() => undefined),
+        pool.reportMs ?? 15_000,
+      );
+      this.#reportTimer.unref();
+    }
+    this.#claimTimer = setInterval(
+      () => void this.#tick().catch((e: Error) => process.stderr.write(`pool: ${e.message}\n`)),
+      pool.claimMs ?? 1000,
+    );
+    this.#claimTimer.unref();
+  }
+
+  stopPool(): void {
+    clearInterval(this.#claimTimer);
+    clearInterval(this.#reportTimer);
+  }
+
+  /** A render node's heartbeat on its record, which the scaler made (none: not the pool's node). */
+  async #report(): Promise<void> {
+    const pool = this.#pool as PoolOptions;
+    const now = new Date().toISOString();
+    this.#readyAt ??= now;
+    await this.store.records.collection(POOL_NODES).update(this.node, {
+      set: {
+        release: pool.release,
+        slots: pool.slots ?? 1,
+        running: this.#pooledRunning(),
+        seen_at: now,
+        ready_at: this.#readyAt,
+      },
+    });
+  }
+
+  /**
+   * Claims queued work this server may take: a render node any, up to its free slots, while API
+   * nodes serve its release; an API node short work only, and only while no render node has
+   * room. The owner with the fewest jobs running anywhere goes first, then the oldest job; an
+   * owner at their limit across servers waits.
+   */
+  async #tick(): Promise<void> {
+    const pool = this.#pool;
+    if (!pool || this.#ticking || pool.paused?.()) return;
+    this.#ticking = true;
+    try {
+      let free = 1;
+      if (pool.role === 'node') {
+        const current = (await this.store.records.collection(POOL_RELEASE).get('current'))?.release;
+        // Another release serves: this node finishes what it runs and takes nothing new.
+        if (current !== undefined && current !== pool.release) return;
+        // The scaler's word on this node: only a ready one takes work (draining: it is to go).
+        const me = await this.store.records.collection(POOL_NODES).get(this.node);
+        if (me && me.state !== 'ready') return;
+        free = (pool.slots ?? 1) - this.#pooledRunning();
+      }
+      if (free <= 0) return;
+      const entries = await this.#queueRecords.find();
+      const running = new Map<string, number>();
+      for (const { value } of entries)
+        if (value.state === 'claimed')
+          running.set(value.owner, (running.get(value.owner) ?? 0) + 1);
+      const waiting = entries
+        .filter(({ value }) => value.state === 'queued' && (pool.role === 'node' || value.short))
+        .sort(
+          (a, b) =>
+            (running.get(a.value.owner) ?? 0) - (running.get(b.value.owner) ?? 0) ||
+            a.value.createdAt.localeCompare(b.value.createdAt),
+        );
+      if (!waiting.length) return;
+      if (pool.role === 'api' && (await this.#nodeHasRoom())) return;
+      for (const { id, value } of waiting) {
+        if (free <= 0) break;
+        const theirs = running.get(value.owner) ?? 0;
+        if (value.ownerLimit !== undefined && theirs >= value.ownerLimit) continue;
+        if (!(await this.#claim(id))) continue;
+        running.set(value.owner, theirs + 1);
+        free -= 1;
+        // It holds a slot from now: the next look must not claim past this node's slots.
+        this.#claiming.set(id, value.attempt);
+        void this.#runClaimed(id, value).catch((error: Error) => {
+          this.#claiming.delete(id);
+          process.stderr.write(`pool: ${id}: ${error.message}\n`);
+        });
+      }
+    } finally {
+      this.#ticking = false;
+    }
+  }
+
+  /** Runs a job claimed from the queue: its call is made again here, which starts its work. */
+  async #runClaimed(id: string, entry: QueueEntry): Promise<void> {
+    const pool = this.#pool as PoolOptions;
+    const job = await this.store.get(id, entry.owner);
+    if (!job || job.status !== 'working' || !job.call) {
+      // Cancelled while it waited (or gone): nothing to run.
+      if (job?.status === 'working')
+        await this.#end(job, {
+          status: 'completed',
+          statusMessage: 'failed',
+          result: errorResult(new CfError('engine_error', 'The job lost the call it came from')),
+        });
+      await this.#queueRecords.delete(id);
+      this.#claiming.delete(id);
+      return;
+    }
+    const mine = await this.store.update(job, {
+      node: this.node,
+      attempt: entry.attempt,
+      statusMessage: `starting on ${this.node}`,
+    });
+    let result: JobResult | undefined;
+    try {
+      result = await pool.replay(mine);
+    } catch (error) {
+      result = errorResult(
+        error instanceof CfError
+          ? error
+          : new CfError('engine_error', error instanceof Error ? error.message : String(error)),
+      );
+    }
+    // The call answered without starting the job (it failed its checks now, or found its result
+    // made already): the job ends with that answer.
+    if (this.#claiming.delete(id) && !this.#active.has(id)) {
+      await pool
+        .unstarted?.(mine)
+        .catch((error: Error) => process.stderr.write(`pool: ${id}: ${error.message}\n`));
+      const now = await this.store.get(id, entry.owner);
+      if (now?.status !== 'working') {
+        await this.#queueRecords.delete(id);
+        return;
+      }
+      await this.#end(
+        now,
+        result && !result.isError
+          ? { status: 'completed', progress: 1, statusMessage: 'done', result }
+          : {
+              status: 'completed',
+              statusMessage: 'failed',
+              result:
+                result ??
+                errorResult(new CfError('engine_error', 'The job could not be started again')),
+            },
+      );
+    }
+  }
+
+  #begin(
+    job: Job,
+    raw: JobWork,
+    options: StartOptions,
+    run: { attempt?: number; pooled: boolean } = { pooled: false },
+  ): void {
+    // A job's work is its own, not its call's: jobs it starts (a fill) are not that call's job.
+    const work: JobWork = (ctx) => outsideCall(() => raw(ctx));
     const lane = this.#lanes[options.lane ?? 'engine'];
     const workMs = (options.work ?? 0) * 1000;
     const active: Active = {
+      ...(run.attempt !== undefined ? { attempt: run.attempt } : {}),
+      pooled: run.pooled,
       job,
       controller: new AbortController(),
       detached: false,
@@ -547,6 +930,9 @@ export class JobRunner {
     }
     // Running on another server (or nowhere): it sees this at its next write and stops.
     await this.store.requestCancel(owner, id);
+    // Still waiting for a render node: it leaves the queue, so no node is started for it.
+    if (this.#pool && (await this.#queueRecords.get(id))?.state === 'queued')
+      await this.#queueRecords.delete(id);
     return this.store.update(job, { status: 'cancelled', statusMessage: 'cancelled' });
   }
 
@@ -588,7 +974,7 @@ export class JobRunner {
           'stalled',
           `${active.job.tool} stopped making progress: nothing moved for ${minutes(quiet)} (stuck at ${at})`,
           {
-            hint: `It was stopped and its slot freed. Call the tool again; with the same idempotency_key it starts a fresh job${active.kept ? `. ${active.kept}` : ''}`,
+            hint: `It was stopped and its slot freed. ${callAgain(active.latest())}${active.kept ? `. ${active.kept}` : ''}`,
             detail: {
               progress: active.fraction,
               ...(active.message ? { status_message: active.message } : {}),
@@ -634,19 +1020,52 @@ export class JobRunner {
         ((options.startup && (j.node ?? this.node) === this.node) ||
           Date.parse(j.lastUpdatedAt) < cutoff),
     );
+    const queue = this.#pool ? this.#queueRecords : undefined;
+    let ended = 0;
     for (const job of stale) {
+      const entry = await queue?.get(job.id);
+      // Waiting in the pool's queue for a render node: no server has it yet, so none lost it.
+      if (entry?.state === 'queued') continue;
+      // Lost with its server: it runs once more, from the start, wherever it is claimed next.
+      if (
+        queue &&
+        entry?.state === 'claimed' &&
+        job.call &&
+        entry.attempt < MAX_ATTEMPTS &&
+        (await queue.compareAndSet(
+          job.id,
+          { state: 'claimed', node: entry.node, attempt: entry.attempt },
+          { state: 'queued', node: '', attempt: entry.attempt + 1 },
+        ))
+      ) {
+        await this.store.update(job, {
+          attempt: entry.attempt + 1,
+          statusMessage: `${WAITING_FOR_NODE}; queued again from the start, as the server running it (${entry.node}) stopped`,
+        });
+        continue;
+      }
+      ended += 1;
+      await queue?.delete(job.id);
       await this.store.update(job, {
         status: 'completed',
         statusMessage: 'interrupted',
         result: errorResult(
           new CfError('interrupted', 'The server restarted while this job was running', {
-            hint: 'Call the tool again; with the same idempotency_key it starts a fresh job',
-            detail: { resume: true },
+            hint: callAgain(job),
+            detail: job.meta?.[PAID_CALL] ? { [PAID_CALL]: job.meta[PAID_CALL] } : { resume: true },
           }),
         ),
       });
     }
-    return stale.length;
+    // Entries of jobs that ended without taking theirs along (a server stopped between the two
+    // writes) would count as work forever.
+    if (queue) {
+      const live = new Set(working.map((j) => j.id));
+      for (const { id, value } of await queue.find())
+        if (!live.has(id) && Date.parse(value.claimedAt ?? value.createdAt) < cutoff)
+          await queue.delete(id);
+    }
+    return ended;
   }
 
   /**
@@ -771,16 +1190,23 @@ export class JobRunner {
         .then(async () => {
           if (controller.signal.aborted) return;
           const disk = await this.store.get(current.id, current.owner);
-          // The marker too: this server's own write may have landed over a remote cancel's.
+          // The marker too: this server's own write may have landed over a remote cancel's. A
+          // record on another run of the job (queued again after this server was taken for
+          // lost) belongs to that run: this one stops.
           if (
             (disk && disk.status !== 'working') ||
+            (disk && active.attempt !== undefined && (disk.attempt ?? 1) !== active.attempt) ||
             (await this.store.cancelRequested(current.owner, current.id))
           ) {
             controller.abort();
             return;
           }
           if (controller.signal.aborted) return;
-          current = await this.store.update(current, { ...patch, node: this.node });
+          current = await this.store.update(current, {
+            ...patch,
+            node: this.node,
+            ...(active.attempt !== undefined ? { attempt: active.attempt } : {}),
+          });
         });
       return pending;
     };
@@ -1010,6 +1436,9 @@ export class JobRunner {
           active.lastMove = Date.now();
         },
         aside,
+        note: async (meta) => {
+          await save({ meta: { ...active.latest().meta, ...meta } });
+        },
       };
       const result = await currentJob.run(ctx, () =>
         this.#around ? this.#around(ctx, () => work(ctx)) : work(ctx),
@@ -1038,7 +1467,7 @@ export class JobRunner {
         await this.#end(active.latest(), {
           status: 'completed',
           statusMessage: 'failed',
-          result: errorResult(cf),
+          result: errorResult(endingError(active.latest(), cf)),
         });
       }
     } finally {
@@ -1051,7 +1480,10 @@ export class JobRunner {
   async #end(job: Job, patch: Partial<Job>): Promise<void> {
     const disk = await this.store.get(job.id, job.owner);
     if (disk && disk.status !== 'working') return;
+    // Queued again and run elsewhere since: that run ends it.
+    if (disk && (disk.attempt ?? 1) !== (job.attempt ?? 1)) return;
     const ended = await this.store.update(job, { ...patch, node: this.node });
+    if (this.#pool) await this.#queueRecords.delete(job.id).catch(() => undefined);
     try {
       this.#onEnd?.(ended);
     } catch {

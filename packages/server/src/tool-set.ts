@@ -1,3 +1,4 @@
+import { inCall } from '@cuttingfloor/core';
 import type { CredentialStore } from '@cuttingfloor/credentials';
 import type { AccountGetResult } from '@cuttingfloor/schema';
 import { CfError, unknownKeys } from '@cuttingfloor/schema';
@@ -243,6 +244,7 @@ export function buildTools(deps: ServerDeps): ToolSet {
   }
   drainTools(tools, deps.runtime);
   if (deps.access) gateTools(tools, deps.access);
+  keepCalls(tools, deps);
   handOutTools(tools, deps);
   registerTimelineTools(tools, deps);
   registerScoreTools(tools, deps);
@@ -316,6 +318,26 @@ function handOutTools(tools: ToolSet, deps: ServerDeps): void {
     if (!result || result.isError || !deps.runtime.gate) return result;
     return (await deps.runtime.handOut(deps.owner(), result as never)) as typeof result;
   });
+}
+
+/**
+ * Every call runs knowing itself (its tool, arguments, and how its caller signed in), so the job
+ * it starts keeps it and a render node of the pool can make the same call again to run the job.
+ */
+function keepCalls(tools: ToolSet, deps: ServerDeps): void {
+  wrapTools(
+    tools,
+    (name, handler) => (args, ctx) =>
+      inCall(
+        {
+          tool: name,
+          args,
+          ...(deps.client?.via ? { via: deps.client.via } : {}),
+          ...(deps.payer ? { payer: deps.payer } : {}),
+        },
+        () => handler(args, ctx),
+      ),
+  );
 }
 
 /** Runs the access check before every tool; a refusal is the tool's result. */

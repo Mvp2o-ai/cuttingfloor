@@ -26,7 +26,7 @@ import {
   setRenderLimit,
   watchRenderQueue,
 } from '@cuttingfloor/engine';
-import { FileJobStore, type Job, JobRunner } from '@cuttingfloor/jobs';
+import { FileJobStore, type Job, type JobResult, JobRunner } from '@cuttingfloor/jobs';
 import { CfError, KEEP, type LibrarySound, type SoundShareInput } from '@cuttingfloor/schema';
 import { CALLS, CALLS_TTL_MS, type CallEntry, jobEnd, recordCall } from './calls.ts';
 import { DEMO_CLIP_URLS } from './demo-clips.ts';
@@ -53,6 +53,7 @@ import {
 } from './sound-library.ts';
 import { SoundSharing } from './sound-share.ts';
 import { Uploads } from './uploads.ts';
+import { SERVER_VERSION } from './version.ts';
 
 /**
  * A signed output link as signOutput writes it, on any origin (the public URL may have moved):
@@ -176,6 +177,12 @@ export interface RuntimeConfig {
   /** Jobs reading at most this many seconds of media count as short. Default 60. */
   shortJobSeconds?: number;
   /**
+   * This server's part in a render pool (CUTTINGFLOOR_POOL_ROLE): `api` takes calls and leaves
+   * long work to render nodes; `node` is a render node, running `slots` pool jobs at once.
+   * `release` is the release it runs (CUTTINGFLOOR_RELEASE). Absent: every job runs here.
+   */
+  pool?: { role: 'api' | 'node'; release: string; slots: number };
+  /**
    * Renders (melt, encodes, transcription) that may run at once, jobs and inline previews
    * together; the rest wait their turn. Default: half the CPUs, at least 2.
    */
@@ -272,6 +279,30 @@ export interface OutputTarget {
 }
 
 /**
+ * The server's part in a render pool: CUTTINGFLOOR_POOL_ROLE `api` or `node`, the release it runs
+ * (CUTTINGFLOOR_RELEASE, the image it came from; else this build's version), and a node's slots
+ * (CUTTINGFLOOR_POOL_SLOTS; default a quarter of its CPUs). A pool shares one record store.
+ */
+function poolFromEnv(env: NodeJS.ProcessEnv): Pick<RuntimeConfig, 'pool'> {
+  const role = env.CUTTINGFLOOR_POOL_ROLE?.trim();
+  if (!role) return {};
+  if (role !== 'api' && role !== 'node')
+    throw new Error('CUTTINGFLOOR_POOL_ROLE must be api or node');
+  if (env.CUTTINGFLOOR_RECORDS !== 'mongo')
+    throw new Error(
+      'CUTTINGFLOOR_POOL_ROLE needs CUTTINGFLOOR_RECORDS=mongo: a pool shares its records',
+    );
+  const slots = Number(env.CUTTINGFLOOR_POOL_SLOTS ?? Math.floor(availableParallelism() / 4));
+  return {
+    pool: {
+      role,
+      release: env.CUTTINGFLOOR_RELEASE?.trim() || SERVER_VERSION,
+      slots: Math.max(1, Number.isFinite(slots) ? Math.floor(slots) : 1),
+    },
+  };
+}
+
+/**
  * Where records are kept, from CUTTINGFLOOR_RECORDS: the filesystem unless it says `mongo`, which
  * needs the database's address as one connection string or as its parts.
  */
@@ -359,6 +390,7 @@ export function configFromEnv(env: NodeJS.ProcessEnv = process.env): RuntimeConf
       ? { shortJobSeconds: Number(env.CUTTINGFLOOR_SHORT_JOB_SECONDS) }
       : {}),
     ...(env.CUTTINGFLOOR_MAX_RENDERS ? { maxRenders: Number(env.CUTTINGFLOOR_MAX_RENDERS) } : {}),
+    ...poolFromEnv(env),
     outputUrlTtlMs: env.CUTTINGFLOOR_OUTPUT_URL_TTL_HOURS
       ? Number(env.CUTTINGFLOOR_OUTPUT_URL_TTL_HOURS) * 3_600_000
       : KEEP,
@@ -417,6 +449,11 @@ export class Runtime {
   gate: DownloadGate | undefined;
   /** Hosted: agents run for this server (skill reviews); none locally, so skills.propose can't review. */
   agentRuns: AgentRuns | undefined;
+  /**
+   * In a render pool: makes a claimed job's tool call again here, which starts its work (the
+   * hosted app sets it, as it builds the tools a call is made with).
+   */
+  replay: ((job: Job) => Promise<JobResult | undefined>) | undefined;
   /** What sounds.list reads: the library in the record database, or the hosted one. */
   sounds: SoundLibrary;
   /** Sharing sounds into the community pack, where the library is this server's own. */
@@ -458,6 +495,7 @@ export class Runtime {
     this.modelsDir = config.modelsDir ?? join(config.dataDir, 'models');
     this.gate = undefined;
     this.agentRuns = undefined;
+    this.replay = undefined;
     const sounds = config.sounds ?? (config.records ? 'mongo' : HOSTED_SOUNDS);
     if (sounds === 'mongo') {
       const records = this.ws.records;
@@ -515,6 +553,11 @@ export class Runtime {
               config.demoUrls ?? DEMO_CLIP_URLS,
               () => this.media,
             ),
+            sharedFromUrl: demoCopyAt(
+              config.demoOwner,
+              config.demoUrls ?? DEMO_CLIP_URLS,
+              () => this.media,
+            ),
           }
         : {}),
     });
@@ -525,6 +568,32 @@ export class Runtime {
       ...(config.stallSeconds ? { stallMs: config.stallSeconds * 1000 } : {}),
       ...(config.shortJobs !== undefined ? { shortSlots: config.shortJobs } : {}),
       ...(config.shortJobSeconds !== undefined ? { shortSeconds: config.shortJobSeconds } : {}),
+      ...(config.pool
+        ? {
+            pool: {
+              ...config.pool,
+              replay: (job: Job) => {
+                if (!this.replay) throw new Error('this server cannot make a call again yet');
+                return this.replay(job);
+              },
+              // Draining, its calls are refused: queued work waits for another server.
+              paused: () => this.drain.active,
+              // Media the first call made for a job that, made again, did not start: failed, so
+              // nothing waits on them as importing.
+              unstarted: async (job: Job) => {
+                for (const made of job.call?.made ?? []) {
+                  const record = await this.media.find(job.owner, made.id);
+                  if (record?.status === 'importing')
+                    await this.media.fail(
+                      job.owner,
+                      record,
+                      new CfError('engine_error', `Job ${job.id}, which was to make it, ended`),
+                    );
+                }
+              },
+            },
+          }
+        : {}),
       onEnd: (job) => {
         this.logCall(job.owner, jobEnd(job));
         void meterJob(this.ws, job).then(
@@ -565,7 +634,10 @@ export class Runtime {
       running: async () =>
         (await this.jobs.store.working()).filter(
           (j) =>
-            j.meta?.waits_until === undefined && (j.node ?? this.config.node) === this.config.node,
+            j.meta?.waits_until === undefined &&
+            // One queued for the render pool and not claimed yet runs on no server.
+            !(j.call && j.node === undefined) &&
+            (j.node ?? this.config.node) === this.config.node,
         ).length,
     });
     this.uploads = new Uploads(this.ws, {
@@ -585,7 +657,9 @@ export class Runtime {
     await this.ws.records.ready();
     await this.ws.blobs.ready();
     await this.secret();
-    await this.ws.blobs.deletePrefix(this.ws.blobs.keys.cache('frames'));
+    // A render node shares the frame cache with the API nodes: it leaves theirs alone.
+    if (this.config.pool?.role !== 'node')
+      await this.ws.blobs.deletePrefix(this.ws.blobs.keys.cache('frames'));
     this.drain.start();
     if (this.config.standby) return;
     await this.jobs.recover();
@@ -658,6 +732,7 @@ export class Runtime {
   }
 
   stop(): void {
+    this.jobs.stopPool();
     this.drain.stop();
     if (this.#sweeper) clearInterval(this.#sweeper);
     if (this.#reaper) clearInterval(this.#reaper);
@@ -1250,6 +1325,16 @@ function exportsInWords<T>(value: T, links = new Map<string, string>()): T {
     for (const c of result.content ?? []) if (c.type === 'text') c.text = text;
   }
   return value;
+}
+
+/** The demo account's revalidatable copy of a demo clip, imported from this one of `demoUrls`. */
+function demoCopyAt(demoOwner: string, demoUrls: string[], media: () => MediaLibrary) {
+  const urls = new Set(demoUrls);
+  return async (_owner: string, url: string) => {
+    if (!urls.has(url)) return undefined;
+    const record = await media().findByUrl(demoOwner, url);
+    return record ? { owner: demoOwner, record } : undefined;
+  };
 }
 
 /** The demo account's ready copy of a demo clip (one of `demoUrls`) holding these bytes. */

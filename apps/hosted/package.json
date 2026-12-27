@@ -24,7 +24,8 @@
   },
   "exports": {
     ".": "./src/main.ts",
-    "./http": "./src/http.ts"
+    "./http": "./src/http.ts",
+    "./worker": "./src/worker.ts"
   },
   "devDependencies": {
     "@cuttingfloor/motion": "workspace:*",

@@ -835,7 +835,11 @@ async function startPlacing(
   });
   if (!(await takes.compareAndSet(session.job_id, { started: false }, { started: true }))) return;
   const take = (await takes.get(session.job_id)) as RecordTakeRecord;
-  rt.jobs.start(placing, (ctx) => placeTake(deps, session, take.body, ctx), { lane: 'engine' });
+  // The take was handed to this server; making score.record's call again would open a new session.
+  rt.jobs.start(placing, (ctx) => placeTake(deps, session, take.body, ctx), {
+    lane: 'engine',
+    here: true,
+  });
 }
 
 // ---------------------------------------------------------------------------- placing the take

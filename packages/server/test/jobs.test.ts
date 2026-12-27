@@ -247,6 +247,41 @@ describe('jobs that stall or will not stop', () => {
     expect(res.content[0]).toMatchObject(link);
   });
 
+  it('a job that ended in an error is not replayed: the same idempotency key starts a fresh job', async () => {
+    const client = await connect(env.runtime, 'retried');
+    const store = env.runtime.jobs.store;
+    const timeline_id = await oneSecond(client);
+    const failed = await store.create({
+      owner: 'retried',
+      tool: 'export.video',
+      idempotencyKey: 'k2',
+    });
+    await store.update(failed, {
+      status: 'completed',
+      progress: 1,
+      result: {
+        isError: true,
+        content: [{ type: 'text', text: 'The render failed' }],
+        structuredContent: { code: 'render_failed', message: 'The render failed' },
+      },
+    });
+    const started = await ok<View>(client, 'export.video', {
+      timeline_id,
+      preset: 'mp4_h264',
+      idempotency_key: 'k2',
+    });
+    expect(started.job_id).not.toBe(failed.id);
+    expect(started.status).toBe('working');
+    // The fresh job holds the key now: a repeat while it runs answers with it.
+    const again = await ok<View>(client, 'export.video', {
+      timeline_id,
+      preset: 'mp4_h264',
+      idempotency_key: 'k2',
+    });
+    expect(again.job_id).toBe(started.job_id);
+    await ok(client, 'job.cancel', { job_id: started.job_id });
+  }, 30_000);
+
   it('lists jobs without their results, and sums a result up when asked', async () => {
     const client = await connect(env.runtime, 'summaries');
     const store = env.runtime.jobs.store;

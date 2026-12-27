@@ -22,7 +22,7 @@ import {
   voiceLanguage,
   voiceWords,
 } from '@cuttingfloor/engine';
-import type { JobLane } from '@cuttingfloor/jobs';
+import { type JobLane, PAID_CALL } from '@cuttingfloor/jobs';
 import {
   CfError,
   CreateCutoutInput,
@@ -127,6 +127,8 @@ export function mediaCreator(deps: ServerDeps) {
       dir: string,
       progress: (f: number, m: string) => void,
       signal: AbortSignal,
+      /** Keeps facts on the job's record: PAID_CALL once a provider took a call it bills. */
+      note: (meta: Record<string, string>) => Promise<void>,
     ) => Promise<string | { file: string; warnings: string[] }>,
     /** After import: anything else kept with the media (e.g. a voiceover's word timings). */
     finish?: (
@@ -192,7 +194,7 @@ export function mediaCreator(deps: ServerDeps) {
     await rt.media.save(owner, record);
     rt.jobs.start(
       job,
-      async ({ signal, progress }) => {
+      async ({ signal, progress, note }) => {
         const say = (f: number, m: string) => progress(f, `${record.media_id}: ${m}`);
         const share = finish ? 0.6 : 0.85;
         try {
@@ -200,6 +202,7 @@ export function mediaCreator(deps: ServerDeps) {
             await rt.media.derivedDir(owner, record.media_id),
             (f, m) => say(share * f, m),
             signal,
+            note,
           );
           record.file = await rt.media.own(
             owner,
@@ -891,7 +894,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
         'create.lipsync',
         { ...args, name: args.name ?? `${video.record.name} lipsync` },
         recipe,
-        async (dir, progress, signal) => {
+        async (dir, progress, signal, note) => {
           progress(0, 'cutting out the picture and the speech');
           const picture = join(dir, 'lipsync-video.mp4');
           const speech = join(dir, 'lipsync-audio.wav');
@@ -921,6 +924,8 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
               allowPrivate: rt.config.allowPrivateUrls,
               signal,
               progress: (f, m) => progress(0.05 + 0.95 * f, m),
+              // The provider bills from here: a retry with the same key answers this job.
+              started: (id) => note({ [PAID_CALL]: `sync:${id}` }),
             },
             mode,
           );

@@ -484,10 +484,15 @@ RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certifi
  && curl -fsSL -o /models/wav2vec2-base-960h/vocab.json "https://huggingface.co/Xenova/wav2vec2-base-960h/resolve/$W2V_REVISION/vocab.json" \
  && echo "$W2V_VOCAB_SHA256  /models/wav2vec2-base-960h/vocab.json" | sha256sum -c -
 
-# MLT 7.30's avformat module, rebuilt from the same upstream release Debian ships with one fix
-# (tools/mlt/consumer-start-race.patch): its consumer started its thread before marking itself
-# running, so on a busy machine the thread could look first, end, and melt rendered no frames
-# (or never ended). Only libmltavformat.so is built and replaces Debian's; the rest of MLT stays
+# MLT 7.30's avformat and core modules, rebuilt from the same upstream release Debian ships with
+# one fix each:
+# - tools/mlt/consumer-start-race.patch (avformat): its consumer started its thread before
+#   marking itself running, so on a busy machine the thread could look first, end, and melt
+#   rendered no frames (or never ended).
+# - tools/mlt/timeremap-release.patch (core): the timeremap link of a retimed clip held its last
+#   source frame until the render ended, which kept that source's decoder open: every
+#   speed-changed clip a render reached stayed in memory to the end.
+# Only libmltavformat.so and libmltcore.so are built and replace Debian's; the rest of MLT stays
 # Debian's. The release tarball is pinned by SHA-256. Also the test-only thread-delay shim
 # (tools/mlt/thread-delay.c) that makes the race happen on demand.
 FROM node:24-trixie-slim@sha256:7f486cabe892bff8fef04c0f7da8dba84a560be3e4e2740b7a86afc57ebec315 AS mlt-avformat
@@ -500,13 +505,14 @@ RUN apt-get update \
  && curl -fsSL -o /mlt.tar.gz "https://github.com/mltframework/mlt/releases/download/v$MLT_VERSION/mlt-$MLT_VERSION.tar.gz" \
  && echo "$MLT_SHA256  /mlt.tar.gz" | sha256sum -c - \
  && mkdir /src && tar -xzf /mlt.tar.gz -C /src --strip-components=1
-COPY tools/mlt/consumer-start-race.patch tools/mlt/thread-delay.c /patches/
+COPY tools/mlt/consumer-start-race.patch tools/mlt/timeremap-release.patch tools/mlt/thread-delay.c /patches/
 RUN cd /src && patch -p1 < /patches/consumer-start-race.patch \
+ && patch -p1 < /patches/timeremap-release.patch \
  && off=$(grep -o '^option(MOD_[A-Z0-9_]*' CMakeLists.txt | sed 's/option(//; s/$/=OFF/; s/^/-D/' | tr '\n' ' ') \
  && cmake -S /src -B /build -DCMAKE_BUILD_TYPE=Release -DCLANG_FORMAT=OFF -DBUILD_TESTING=OFF $off -DMOD_AVFORMAT=ON \
- && cmake --build /build -j"$(nproc)" --target mltavformat \
- && mkdir /out && cp "$(find /build -name libmltavformat.so)" /out/ \
- && strip /out/libmltavformat.so \
+ && cmake --build /build -j"$(nproc)" --target mltavformat mltcore \
+ && mkdir /out && cp "$(find /build -name libmltavformat.so)" "$(find /build -name libmltcore.so)" /out/ \
+ && strip /out/libmltavformat.so /out/libmltcore.so \
  && gcc -O2 -shared -fPIC -o /out/thread-delay.so /patches/thread-delay.c -ldl
 
 # Picture models for selections, run on ONNX Runtime by packages/engine/src/select-worker.ts,
@@ -580,10 +586,11 @@ COPY --from=speech-models /models/ /usr/share/cuttingfloor/models/
 COPY --from=sound-models /models/ /usr/share/cuttingfloor/models/
 COPY --from=search-models /models/ /usr/share/cuttingfloor/models/
 COPY --from=picture-models /picture/ /usr/share/cuttingfloor/models/
-COPY --from=mlt-avformat /out/libmltavformat.so /tmp/libmltavformat.so
+COPY --from=mlt-avformat /out/libmltavformat.so /out/libmltcore.so /tmp/
 RUN dest="$(dirname "$(find /usr/lib -path '*/mlt-7/libmltavformat.so' | head -1)")" \
- && test -n "$dest" && mv /tmp/libmltavformat.so "$dest/libmltavformat.so" \
- && melt -query consumers | grep -q avformat && melt -query producers | grep -q avformat
+ && test -n "$dest" && mv /tmp/libmltavformat.so /tmp/libmltcore.so "$dest/" \
+ && melt -query consumers | grep -q avformat && melt -query producers | grep -q avformat \
+ && melt -query links | grep -q timeremap && melt -query producers | grep -q color
 COPY --from=select-models /models/ /usr/share/cuttingfloor/models/
 COPY --from=music-engine /cf-music /usr/local/bin/cf-music
 COPY --from=music-content /music/ /usr/share/cuttingfloor/music/

@@ -1,0 +1,54 @@
+# A render node of the pool: the worker, which takes long jobs from the queue, and its own
+# sandbox launcher. cloud-init.yaml (beside this file) starts it; the scaler deletes the server
+# when its work is done. No ports: the worker only reaches out (records, files, the registry).
+services:
+  worker:
+    image: ${CUTTINGFLOOR_IMAGE}
+    container_name: cuttingfloor-worker
+    command: ["cuttingfloor", "render-worker"]
+    restart: unless-stopped
+    networks: [default, motion]
+    # From the API node, once: the records, files and signed links (WORKER_ENV) and this node's
+    # name, release and job slots.
+    env_file: [cuttingfloor.env]
+    logging: { driver: journald }
+    # The image's check asks for /healthz, and a worker serves no HTTP: its heartbeat on its
+    # record is how it is known to be alive.
+    healthcheck: { disable: true }
+    environment:
+      CUTTINGFLOOR_MODE: hosted
+      CUTTINGFLOOR_MEDIA_ROOTS: ""
+      CUTTINGFLOOR_MOTION_URL: http://motion:8790
+    volumes:
+      - /var/lib/cuttingfloor:/data
+
+  # The sandboxes, as on the API node (../compose.yaml): a fresh gVisor container per render.
+  motion:
+    image: ${CUTTINGFLOOR_IMAGE}
+    container_name: cuttingfloor-motion
+    command: ["cuttingfloor", "motion-launcher"]
+    restart: unless-stopped
+    logging: { driver: journald }
+    networks: [motion]
+    user: root
+    environment:
+      PORT: "8790"
+      CUTTINGFLOOR_SANDBOX_IMAGE: ${CUTTINGFLOOR_IMAGE}
+      CUTTINGFLOOR_SANDBOX_NETWORK: cuttingfloor_motion
+      CUTTINGFLOOR_SANDBOX_RUNTIME: runsc
+      CUTTINGFLOOR_SANDBOX_SECCOMP: /etc/cuttingfloor/seccomp.json
+      CUTTINGFLOOR_MOTION_WORKERS: ${CUTTINGFLOOR_MOTION_WORKERS:-3}
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./seccomp.json:/etc/cuttingfloor/seccomp.json:ro
+    read_only: true
+    cap_drop: [ALL]
+    security_opt:
+      - no-new-privileges:true
+    init: true
+    mem_limit: 512m
+
+networks:
+  motion:
+    name: cuttingfloor_motion
+    internal: true

@@ -720,6 +720,12 @@ export class MongoRecords implements Records {
     const failed: string[] = [];
     const tell = (index: string, error: unknown) =>
       failed.push(`index ${index} of ${spec.name} (${describe(error, this.#o.uri)})`);
+    // The collection first, on its own: a createIndex that makes it while the first write makes
+    // it too can answer done with the index lost (MongoDB 8, a new collection's first upsert and
+    // its indexes at once: listed right after, only _id_ was there).
+    await db.createCollection(spec.name).catch((error: unknown) => {
+      if ((error as { code?: number }).code !== 48) throw error;
+    });
     for (const index of wanted) {
       await col.createIndex(index.key, { name: index.name }).catch((e) => tell(index.name, e));
     }
