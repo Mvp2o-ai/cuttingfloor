@@ -5,7 +5,9 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { FsRecords } from '@cuttingfloor/core';
 import {
+  API_CANDIDATE,
   JOB_QUEUE,
+  POOL_CANDIDATES,
   POOL_NODES,
   POOL_RELEASE,
   POOL_START_FAILURE,
@@ -269,10 +271,24 @@ describe('starting render nodes', () => {
     expect(JSON.stringify(entry?.value)).not.toContain(token);
   });
 
-  it('starts nothing for short work, nor with no release written, and counts booting slots', async () => {
-    await queue(5, true);
+  it('starts nothing for short work the API node has room for, nor with no release written, and counts booting slots', async () => {
+    // The API node, as it writes itself at start: short work first, two at once.
+    await records.collection(POOL_CANDIDATES).put(API_CANDIDATE.name, API_CANDIDATE.seed);
+    await records.collection(POOL_NODES).put('cuttingfloor-fsn1', {
+      candidate: API_CANDIDATE.name,
+      state: 'ready',
+      release: RELEASE,
+      slots: 2,
+      seen_at: new Date(clock).toISOString(),
+    });
+    await queue(2, true);
     await scaler.tick();
     expect(hetzner.creates).toHaveLength(0);
+    // Its record is the API node's own: not one of the scaler's, so never changed or deleted.
+    expect(await records.collection(POOL_NODES).get('cuttingfloor-fsn1')).toMatchObject({
+      state: 'ready',
+    });
+    await records.collection(JOB_QUEUE).clear();
     await queue(3);
     await records.collection(POOL_RELEASE).delete('current');
     await scaler.tick();
@@ -282,6 +298,46 @@ describe('starting render nodes', () => {
     await scaler.tick();
     // 3 long jobs fit the 4 slots of the one booting node: a second tick starts no other.
     expect(hetzner.creates).toHaveLength(1);
+  });
+
+  it('leaves a borrowed box alone: not counted in its caps, never deleted or changed', async () => {
+    const nodes = records.collection(POOL_NODES);
+    await records.collection(POOL_CANDIDATES).put('box', {
+      kind: 'borrowed',
+      priority: 10,
+      enabled: true,
+      takes: { lanes: ['engine'], sizes: ['long'] },
+      caps: { cpus: 8, memoryGb: 24, slots: 1 },
+      headroom: { cpus: 4, memoryGb: 16 },
+    });
+    // Booting with no server of the pool's provider, made long ago: a node of the scaler's
+    // would be marked gone; and one ready, full.
+    await nodes.put('box-booting', {
+      candidate: 'box',
+      state: 'booting',
+      created_at: '2026-12-01T00:00:00Z',
+    });
+    await nodes.put('box-1', {
+      candidate: 'box',
+      state: 'ready',
+      release: RELEASE,
+      slots: 1,
+      seen_at: new Date(clock).toISOString(),
+      ready_at: new Date(clock).toISOString(),
+      host: { cpus: 16, memoryGb: 63, otherCpus: 0.4, otherMemoryGb: 3.8, at: '' },
+    });
+    const before = await nodes.find();
+    // 13 long jobs: the box has its one slot claimed, so 12 want servers: 3 of 4 slots.
+    await queue(1, false, 'claimed', 'box-1');
+    await queue(12);
+    await scaler.tick();
+    // The 3 servers at once are all rented ones: the box's records took none of them.
+    expect(hetzner.creates).toHaveLength(3);
+    for (const { id, value } of before) expect(await nodes.get(id)).toEqual(value);
+    clock += 2 * 60 * MIN;
+    await scaler.tick();
+    expect(await nodes.get('box-booting')).toMatchObject({ state: 'booting' });
+    expect((await nodes.get('box-1'))?.state).toBe('ready');
   });
 
   it('starts ceil(gap / slots) nodes, never more than 3 at once', async () => {

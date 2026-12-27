@@ -14,9 +14,12 @@ import {
   type Workspace,
 } from '@cuttingfloor/core';
 import { CfError, KEEP_MS, type ToolError } from '@cuttingfloor/schema';
+import type { HostSampler } from './host.ts';
+import { mayClaim, mayClaimAmong, openNodes, readPoolView } from './placement.ts';
 import {
-  hasRoom,
+  API_CANDIDATE,
   JOB_QUEUE,
+  POOL_CANDIDATES,
   POOL_LANES,
   POOL_NODES,
   POOL_RELEASE,
@@ -24,10 +27,26 @@ import {
   type QueueEntry,
 } from './pool.ts';
 
+export { type HostSampler, hostSampler } from './host.ts';
 export {
-  hasRoom,
+  fits,
+  mayClaim,
+  mayClaimAmong,
+  type OpenNode,
+  openNodes,
+  type PoolView,
+  qualifies,
+  readPoolView,
+  takes,
+  toStart,
+} from './placement.ts';
+export {
+  API_CANDIDATE,
+  type Candidate,
+  type HostUse,
   JOB_QUEUE,
   NODE_SEEN_MS,
+  POOL_CANDIDATES,
   POOL_LANES,
   POOL_NODES,
   POOL_RELEASE,
@@ -465,8 +484,15 @@ export interface PoolOptions {
   role: 'api' | 'node';
   /** The release this server runs: render nodes take work only while API nodes serve it. */
   release: string;
-  /** node: the jobs it runs at once. */
+  /** node: the jobs it runs at once, unless its candidate's caps say. */
   slots?: number;
+  /**
+   * api: the candidate it works under (written at its first start if missing). A render node's
+   * candidate is on its record, written by whoever made it (the scaler, or registration).
+   */
+  candidate?: string;
+  /** Measures the host it runs on, for a candidate that keeps headroom for the host's own use. */
+  host?: HostSampler;
   /** Makes a claimed job's tool call again on this server, which starts the job's work here. */
   replay: (job: Job) => Promise<JobResult | undefined>;
   /** How often queued work is looked for. Default 1 s. */
@@ -593,6 +619,8 @@ export class JobRunner {
   #reportTimer: ReturnType<typeof setInterval> | undefined;
   #ticking = false;
   #readyAt: string | undefined;
+  /** The jobs at once this server last reported. */
+  #slots = 1;
 
   constructor(store: FileJobStore, concurrency = 2, options: RunnerOptions = {}) {
     this.store = store;
@@ -678,8 +706,12 @@ export class JobRunner {
     });
     if (
       pool.role === 'api' &&
-      (short || (await this.#startsFail())) &&
-      !(await this.#nodeHasRoom()) &&
+      mayClaim(
+        { lane: (options.lane ?? 'engine') as QueueEntry['lane'], short },
+        this.node,
+        await readPoolView(this.store.records),
+        Date.now(),
+      ) &&
       (await this.#claim(job.id))
     ) {
       this.#begin(job, work, options, { attempt, pooled: false });
@@ -699,22 +731,6 @@ export class JobRunner {
     );
   }
 
-  /** Whether some render node of this release can take a job now. */
-  async #nodeHasRoom(): Promise<boolean> {
-    const pool = this.#pool;
-    if (!pool) return false;
-    const now = Date.now();
-    return (await this.store.records.collection(POOL_NODES).find()).some((n) =>
-      hasRoom(n.value, pool.release, now),
-    );
-  }
-
-  /** Whether the pool can't start a render node now: its last try failed, and it waits to retry. */
-  async #startsFail(): Promise<boolean> {
-    const failure = await this.store.records.collection(POOL_START_FAILURE).get('current');
-    return failure !== undefined && Date.parse(failure.until) > Date.now();
-  }
-
   /** Pool jobs this render node runs now (they hold its slots). */
   #pooledRunning(): number {
     let n = this.#claiming.size;
@@ -730,17 +746,21 @@ export class JobRunner {
     const pool = this.#pool;
     if (!pool) return;
     if (pool.role === 'api') {
-      await this.store.records
+      const records = this.store.records;
+      await records
         .collection(POOL_RELEASE)
         .put('current', { release: pool.release, at: new Date().toISOString() });
-    } else {
-      await this.#report();
-      this.#reportTimer = setInterval(
-        () => void this.#report().catch(() => undefined),
-        pool.reportMs ?? 15_000,
-      );
-      this.#reportTimer.unref();
+      const candidate = pool.candidate ?? API_CANDIDATE.name;
+      await records.collection(POOL_CANDIDATES).insertOnce(candidate, API_CANDIDATE.seed);
+      // An API node's record is its own: no scaler makes or deletes it.
+      await records.collection(POOL_NODES).insertOnce(this.node, { state: 'ready', candidate });
     }
+    await this.#report();
+    this.#reportTimer = setInterval(
+      () => void this.#report().catch(() => undefined),
+      pool.reportMs ?? 15_000,
+    );
+    this.#reportTimer.unref();
     this.#claimTimer = setInterval(
       () => void this.#tick().catch((e: Error) => process.stderr.write(`pool: ${e.message}\n`)),
       pool.claimMs ?? 1000,
@@ -753,69 +773,99 @@ export class JobRunner {
     clearInterval(this.#reportTimer);
   }
 
-  /** A render node's heartbeat on its record, which the scaler made (none: not the pool's node). */
+  /**
+   * This server's heartbeat on its node record, which whoever made the node wrote (none: it is
+   * not the pool's): its release, slots, what it runs, when its soonest job ends and, measured,
+   * its host. A node no scaler made (registered) is ready from its first heartbeat.
+   */
   async #report(): Promise<void> {
     const pool = this.#pool as PoolOptions;
+    const nodes = this.store.records.collection(POOL_NODES);
+    const me = await nodes.get(this.node);
+    if (!me) return;
+    const candidate = me.candidate
+      ? await this.store.records.collection(POOL_CANDIDATES).get(me.candidate)
+      : undefined;
+    const host = await pool.host?.().catch(() => undefined);
+    const freesIn = this.#freesIn();
     const now = new Date().toISOString();
     this.#readyAt ??= now;
-    await this.store.records.collection(POOL_NODES).update(this.node, {
+    this.#slots = candidate?.caps?.slots ?? pool.slots ?? 1;
+    const state =
+      pool.role === 'api' ? (pool.paused?.() ? 'draining' : 'ready') : (me.state ?? 'booting');
+    await nodes.update(this.node, {
       set: {
         release: pool.release,
-        slots: pool.slots ?? 1,
-        running: this.#pooledRunning(),
+        slots: this.#slots,
+        running: pool.role === 'node' ? this.#pooledRunning() : this.#queuedRunning(),
         seen_at: now,
         ready_at: this.#readyAt,
+        ...(pool.role === 'api' ? { state } : {}),
+        frees_in: freesIn ?? null,
+        ...(host ? { host } : {}),
       },
     });
+    if (pool.role === 'node' && me.provider === undefined && me.state === 'booting')
+      await nodes.compareAndSet(this.node, { state: 'booting' }, { state: 'ready' });
+  }
+
+  /** Seconds until the soonest of this server's queue jobs ends, where each has an estimate. */
+  #freesIn(): number | undefined {
+    let soonest: number | undefined;
+    for (const active of this.#active.values()) {
+      if (active.attempt === undefined || active.detached || !active.running) continue;
+      const left = this.#secondsLeft(active);
+      if (left !== undefined) soonest = Math.min(soonest ?? left, left);
+    }
+    return soonest;
+  }
+
+  /** Jobs from the queue this server runs now. */
+  #queuedRunning(): number {
+    let n = this.#claiming.size;
+    for (const a of this.#active.values()) if (a.attempt !== undefined && !a.detached) n += 1;
+    return n;
   }
 
   /**
-   * Claims queued work this server may take: a render node any, up to its free slots, while API
-   * nodes serve its release; an API node short work only (any while the pool can't start a render
-   * node), and only while no render node has room. The owner with the fewest jobs running anywhere goes first, then the oldest job; an
-   * owner at their limit across servers waits.
+   * Claims queued work this server may take now, by the placement policy (placement.ts): what
+   * its candidate takes, while it qualifies and has free slots, and only work no candidate that
+   * goes before it takes and has room for. The owner with the fewest jobs running anywhere goes
+   * first, then the oldest job; an owner at their limit across servers waits.
    */
   async #tick(): Promise<void> {
     const pool = this.#pool;
     if (!pool || this.#ticking || pool.paused?.()) return;
     this.#ticking = true;
     try {
-      let free = 1;
-      if (pool.role === 'node') {
-        const current = (await this.store.records.collection(POOL_RELEASE).get('current'))?.release;
-        // Another release serves: this node finishes what it runs and takes nothing new.
-        if (current !== undefined && current !== pool.release) return;
-        // The scaler's word on this node: only a ready one takes work (draining: it is to go).
-        const me = await this.store.records.collection(POOL_NODES).get(this.node);
-        if (me && me.state !== 'ready') return;
-        free = (pool.slots ?? 1) - this.#pooledRunning();
-      }
-      if (free <= 0) return;
-      const entries = await this.#queueRecords.find();
-      const any =
-        pool.role === 'node' ||
-        (entries.some(({ value }) => value.state === 'queued' && !value.short) &&
-          (await this.#startsFail()));
+      const view = await readPoolView(this.store.records);
+      const open = openNodes(view, Date.now());
+      const mine = open.find((n) => n.id === this.node);
+      if (!mine) return;
+      // Claims this server made since its last report are in the queue too; jobs it started and
+      // has not yet written there are not, so a render node also counts its own.
+      if (pool.role === 'node')
+        mine.free = Math.min(mine.free, this.#slots - this.#pooledRunning());
+      if (mine.free <= 0) return;
       const running = new Map<string, number>();
-      for (const { value } of entries)
+      for (const { value } of view.entries)
         if (value.state === 'claimed')
           running.set(value.owner, (running.get(value.owner) ?? 0) + 1);
-      const waiting = entries
-        .filter(({ value }) => value.state === 'queued' && (any || value.short))
+      const waiting = view.entries
+        .filter(({ value }) => value.state === 'queued')
         .sort(
           (a, b) =>
             (running.get(a.value.owner) ?? 0) - (running.get(b.value.owner) ?? 0) ||
             a.value.createdAt.localeCompare(b.value.createdAt),
         );
-      if (!waiting.length) return;
-      if (pool.role === 'api' && (await this.#nodeHasRoom())) return;
       for (const { id, value } of waiting) {
-        if (free <= 0) break;
+        if (mine.free <= 0) break;
+        if (!mayClaimAmong(open, value, this.node)) continue;
         const theirs = running.get(value.owner) ?? 0;
         if (value.ownerLimit !== undefined && theirs >= value.ownerLimit) continue;
         if (!(await this.#claim(id))) continue;
         running.set(value.owner, theirs + 1);
-        free -= 1;
+        mine.free -= 1;
         // It holds a slot from now: the next look must not claim past this node's slots.
         this.#claiming.set(id, value.attempt);
         void this.#runClaimed(id, value).catch((error: Error) => {

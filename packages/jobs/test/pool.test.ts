@@ -4,12 +4,14 @@ import { join } from 'node:path';
 import { asReplay, inCall, madeMediaId, Workspace } from '@cuttingfloor/core';
 import {
   FileJobStore,
+  type HostUse,
   JOB_QUEUE,
   JOBS,
   type Job,
   type JobResult,
   JobRunner,
   type JobWork,
+  POOL_CANDIDATES,
   POOL_NODES,
   POOL_RELEASE,
   POOL_START_FAILURE,
@@ -72,6 +74,7 @@ async function pool(tool: Partial<Tool> = {}) {
     release = 'r1',
     slots = 1,
     paused?: () => boolean,
+    host?: () => Promise<HostUse | undefined>,
   ) => {
     const store = new FileJobStore(ws);
     const runner: JobRunner = new JobRunner(store, 4, {
@@ -83,6 +86,7 @@ async function pool(tool: Partial<Tool> = {}) {
         claimMs: 20,
         reportMs: 50,
         ...(paused ? { paused } : {}),
+        ...(host ? { host } : {}),
         replay: (job: Job) =>
           asReplay({ id: job.id, tool: job.tool, call: job.call as NonNullable<Job['call']> }, () =>
             handler(
@@ -102,13 +106,26 @@ async function pool(tool: Partial<Tool> = {}) {
   const records = ws.records;
   const queue = records.collection(JOB_QUEUE);
   const nodes = records.collection(POOL_NODES);
+  const candidates = records.collection(POOL_CANDIDATES);
+  // The class of servers the scaler rents: everything, last.
+  await candidates.put('rented', {
+    kind: 'rented',
+    priority: 100,
+    enabled: true,
+    takes: { lanes: ['engine', 'heavy', 'sandbox'], sizes: ['short', 'long'] },
+  });
   /** The record the scaler writes for a node it made, ready. */
   const made = (name: string) =>
-    nodes.put(name, { provider: 'test', state: 'ready', created_at: new Date().toISOString() });
+    nodes.put(name, {
+      provider: 'test',
+      candidate: 'rented',
+      state: 'ready',
+      created_at: new Date().toISOString(),
+    });
   const stop = () => {
     for (const s of servers) s.stopPool();
   };
-  return { t, server, call, queue, nodes, made, records, stop, root };
+  return { t, server, call, queue, nodes, candidates, made, records, stop, root };
 }
 
 describe('render pool', () => {
@@ -208,20 +225,31 @@ describe('render pool', () => {
     p.stop();
   });
 
-  it('runs short work on the API node only while no render node has room', async () => {
+  it('runs short work on the API node first, and on a render node once its candidate has no room', async () => {
     const p = await pool();
     const api = p.server('api-1', 'api');
     await api.startPool();
-    const short = { lane: 'engine', work: 10 } as const;
-    const here = await p.call(api, 'o', 'short-here', short);
-    await until(async () => (await api.store.get(here.id, 'o'))?.status === 'completed');
-    expect(p.t.runs.get('short-here')).toEqual(['api-1']);
-
-    // A render node with room: short work goes to it instead.
+    // The API node wrote its candidate and its own record at start.
+    expect(await p.candidates.get('api')).toMatchObject({
+      kind: 'api',
+      takes: { sizes: ['short'] },
+    });
     await p.made('node-1');
     const node = p.server('node-1', 'node');
     await node.startPool();
     await until(async () => Boolean((await p.nodes.get('node-1'))?.seen_at));
+    const short = { lane: 'engine', work: 10 } as const;
+    const here = await p.call(api, 'o', 'short-here', short);
+    await until(async () => (await api.store.get(here.id, 'o'))?.status === 'completed');
+    // A render node had room, and the API node still went first.
+    expect(p.t.runs.get('short-here')).toEqual(['api-1']);
+
+    // The API candidate edited to take nothing at once: short work goes to the render node.
+    const seed = (await p.candidates.get('api')) as NonNullable<
+      Awaited<ReturnType<typeof p.candidates.get>>
+    >;
+    await p.candidates.put('api', { ...seed, caps: { slots: 0 } });
+    await until(async () => (await p.nodes.get('api-1'))?.slots === 0);
     const there = await p.call(api, 'o', 'short-there', short);
     await until(async () => (await api.store.get(there.id, 'o'))?.status === 'completed');
     expect(p.t.runs.get('short-there')).toEqual(['node-1']);
@@ -293,10 +321,69 @@ describe('render pool', () => {
     expect((await p.records.collection(POOL_RELEASE).get('current'))?.release).toBe('r2');
     await p.made('old');
     await p.server('old', 'node', 'r1').startPool();
-    await p.nodes.put('draining', { state: 'draining' });
+    await p.nodes.put('draining', { candidate: 'rented', state: 'draining' });
     await p.server('draining', 'node', 'r2').startPool();
     const job = await p.call(api, 'o', 'a');
     await new Promise((r) => setTimeout(r, 400));
+    expect((await p.queue.get(job.id))?.state).toBe('queued');
+    expect(p.t.runs.size).toBe(0);
+    p.stop();
+  });
+
+  it('runs work on a borrowed box before rented servers while its host leaves headroom', async () => {
+    const p = await pool();
+    const api = p.server('api-1', 'api');
+    await api.startPool();
+    await p.candidates.put('box', {
+      kind: 'borrowed',
+      priority: 10,
+      enabled: true,
+      takes: { lanes: ['engine'], sizes: ['short', 'long'] },
+      caps: { cpus: 4, memoryGb: 8, slots: 1 },
+      headroom: { cpus: 2, memoryGb: 4 },
+    });
+    // As registration writes it: no provider, booting until its worker first reports.
+    await p.nodes.put('box-1', { candidate: 'box', state: 'booting' });
+    const host: HostUse = { cpus: 16, memoryGb: 32, otherCpus: 1, otherMemoryGb: 2, at: '' };
+    await p.server('box-1', 'node', 'r1', 1, undefined, async () => ({ ...host })).startPool();
+    await p.made('node-1');
+    await p.server('node-1', 'node').startPool();
+    await until(async () => (await p.nodes.get('box-1'))?.state === 'ready');
+    await until(async () => Boolean((await p.nodes.get('node-1'))?.seen_at));
+    expect((await p.nodes.get('box-1'))?.host).toMatchObject({ otherCpus: 1 });
+
+    const first = await p.call(api, 'o', 'first');
+    await until(async () => (await api.store.get(first.id, 'o'))?.status === 'completed');
+    expect(p.t.runs.get('first')).toEqual(['box-1']);
+
+    // The owner's own use grows: 11 + the caps' 4 + 2 kept free is more than its 16 CPUs.
+    host.otherCpus = 11;
+    await until(async () => (await p.nodes.get('box-1'))?.host?.otherCpus === 11);
+    const second = await p.call(api, 'o', 'second');
+    await until(async () => (await api.store.get(second.id, 'o'))?.status === 'completed');
+    expect(p.t.runs.get('second')).toEqual(['node-1']);
+    p.stop();
+  });
+
+  it('takes nothing on a node whose candidate is disabled or missing', async () => {
+    const p = await pool();
+    const api = p.server('api-1', 'api');
+    await api.startPool();
+    await p.candidates.put('off', {
+      kind: 'borrowed',
+      priority: 10,
+      enabled: false,
+      takes: { lanes: ['engine'], sizes: ['short', 'long'] },
+      caps: { slots: 1 },
+    });
+    await p.nodes.put('off-1', { candidate: 'off', state: 'ready' });
+    await p.nodes.put('none-1', { state: 'ready' });
+    await p.server('off-1', 'node').startPool();
+    await p.server('none-1', 'node').startPool();
+    await until(async () => Boolean((await p.nodes.get('off-1'))?.seen_at));
+    await until(async () => Boolean((await p.nodes.get('none-1'))?.seen_at));
+    const job = await p.call(api, 'o', 'a');
+    await new Promise((r) => setTimeout(r, 300));
     expect((await p.queue.get(job.id))?.state).toBe('queued');
     expect(p.t.runs.size).toBe(0);
     p.stop();
@@ -318,21 +405,16 @@ describe('render pool', () => {
     let draining = true;
     const api = p.server('api-1', 'api', 'r1', 1, () => draining);
     await api.startPool();
-    // A short job another API node queued, as a render node had room when it was called.
+    // A short job another API node queued, one that is not in the pool itself (it never
+    // started its part), so it runs nothing here.
     const other = p.server('api-2', 'api');
-    await p.nodes.put('busy', {
-      state: 'ready',
-      release: 'r1',
-      slots: 1,
-      running: 0,
-      seen_at: new Date().toISOString(),
-    });
     const job = await p.call(other, 'o', 'short', { lane: 'engine', work: 10 });
     await until(
       async () => (await other.store.get(job.id, 'o'))?.statusMessage === WAITING_FOR_NODE,
     );
-    await p.nodes.delete('busy');
     await new Promise((r) => setTimeout(r, 300));
+    // The draining API node says so on its record.
+    expect((await p.nodes.get('api-1'))?.state).toBe('draining');
     expect((await p.queue.get(job.id))?.state).toBe('queued');
     expect(p.t.runs.size).toBe(0);
     draining = false;

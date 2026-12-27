@@ -2,19 +2,24 @@ import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineCollection, type Records } from '@cuttingfloor/core';
 import {
+  type Candidate,
+  POOL_CANDIDATES,
+  POOL_LANES,
   POOL_NODES,
   POOL_RELEASE,
   POOL_START_FAILURE,
   type PoolNode,
   poolDemand,
+  readPoolView,
+  toStart,
 } from '@cuttingfloor/jobs';
 import { type PoolProvider, PoolProviderError, type PoolServer } from './provider.ts';
 
 // The render pool's scaler: one loop on the API nodes (the one holding the `pool-scaler` lease)
 // that starts render nodes when long work waits and deletes them when it is done. Rules
-// (plans/render-pool/CONTRACT.md, Ken 2026-12-27):
-//   start  when the long jobs waiting plus those running on the pool are more than the slots of
-//          the ready and booting nodes on the current release: ceil(gap / slots) nodes, in caps;
+// (plans/render-pool/CONTRACT.md and CAPACITY.md, Ken 2026-12-27):
+//   start  the placement policy's count (toStart): jobs waiting that no candidate has room for
+//          and no slot frees for within the boot time, less booting nodes' slots, in caps;
 //   stop   a node with nothing running in the last 5 minutes of its billed hour (Hetzner bills
 //          every started hour, and bills a stopped server too, so nodes are deleted, never
 //          stopped); a node that stops claiming (another release, the day's hours used) once
@@ -37,11 +42,26 @@ export const POOL_TYPES: readonly { name: string; vcpus: number }[] = [
   { name: 'cpx52', vcpus: 12 },
 ];
 
+/**
+ * The candidate the servers it makes work under, written at its first start if it is not there
+ * (an edit to it stays): every lane and size, last.
+ */
+export const RENTED_CANDIDATE: { name: string; seed: Candidate } = {
+  name: 'rented',
+  seed: {
+    kind: 'rented',
+    priority: 100,
+    enabled: true,
+    takes: { lanes: [...POOL_LANES], sizes: ['short', 'long'] },
+  },
+};
+
 const HOUR = 3_600_000;
 const MINUTE = 60_000;
 /** The end of a billed hour in which an idle node is deleted. */
 const STOP_WINDOW = 5 * MINUTE;
 /** Measured 2026-12-27: about 2.6 minutes from create to a running worker. */
+export const BOOT_MS = 156_000;
 const BOOT_TIMEOUT = 15 * MINUTE;
 const SILENT = 5 * MINUTE;
 const ORPHAN = 10 * MINUTE;
@@ -57,10 +77,6 @@ export const ENV_TOKEN_MS = 15 * MINUTE;
 /** A job slot per 4 vCPU, at least one (the worker reports the same). */
 export function slotsFor(vcpus: number): number {
   return Math.max(1, Math.floor(vcpus / 4));
-}
-
-function vcpusOf(type: string | undefined): number {
-  return POOL_TYPES.find((t) => t.name === type)?.vcpus ?? 4;
 }
 
 /** An alert the scaler sent (or would have, with no mailer): one per key, so once a day. */
@@ -124,6 +140,7 @@ export class Scaler {
   readonly #now: () => number;
   readonly #log: (line: string) => void;
   #backoffUntil = 0;
+  #seeded: Promise<void> | undefined;
   #timer: NodeJS.Timeout | undefined;
   #ticking: Promise<void> | undefined;
 
@@ -166,13 +183,22 @@ export class Scaler {
     const now = this.#now();
     const { records, provider } = this.#o;
     const nodes = records.collection(POOL_NODES);
+    this.#seeded ??= records
+      .collection(POOL_CANDIDATES)
+      .insertOnce(RENTED_CANDIDATE.name, RENTED_CANDIDATE.seed)
+      .then(() => undefined);
+    await this.#seeded;
     const release = (await records.collection(POOL_RELEASE).get('current'))?.release;
     const [entries, servers, demand] = await Promise.all([
       nodes.find(),
       provider.list(),
       poolDemand(records),
     ]);
-    const records_ = new Map(entries.map((e) => [e.id, e.value]));
+    // Only the nodes it made: an API node's or a registered box's record is never counted,
+    // changed or deleted here.
+    const records_ = new Map(
+      entries.filter((e) => e.value.provider !== undefined).map((e) => [e.id, e.value]),
+    );
     const byName = new Map(servers.map((s) => [s.name, s]));
 
     // Servers of the pool that no live record names: made by a scaler that died before it
@@ -209,28 +235,14 @@ export class Scaler {
     }
 
     if (!release || atCap || now < this.#backoffUntil) return;
-    const fresh = await nodes.find();
-    const current = fresh.filter((e) => live.includes(e.id));
-    // The nodes that take work: booting or ready, on the release served. Jobs a draining node
-    // still runs finish there, so they are no demand for another node.
-    const taking = current.filter(
-      (e) =>
-        (e.value.state === 'booting' || e.value.state === 'ready') && e.value.release === release,
-    );
-    const slots = taking.reduce(
-      (sum, e) => sum + (e.value.slots ?? slotsFor(vcpusOf(e.value.type))),
-      0,
-    );
-    const onPool = taking.reduce((sum, e) => sum + (demand.byNode[e.id] ?? 0), 0);
-    const gap = demand.queuedLong + onPool - slots;
-    if (gap <= 0) return;
     const first = this.#types[0];
     if (!first) return;
-    const want = Math.min(
-      Math.ceil(gap / slotsFor(first.vcpus)),
-      POOL_MAX_NODES - current.length,
-      POOL_DAY_HOURS - used,
-    );
+    const need = toStart(await readPoolView(records), now, {
+      bootMs: BOOT_MS,
+      slotsPerNew: slotsFor(first.vcpus),
+    });
+    if (need <= 0) return;
+    const want = Math.min(need, POOL_MAX_NODES - live.length, POOL_DAY_HOURS - used);
     for (let i = 0; i < want; i++) if (!(await this.#start(release, now))) break;
   }
 
@@ -308,6 +320,7 @@ export class Scaler {
     // that names the server, never a server nothing names.
     await nodes.put(name, {
       provider: this.#o.provider.name,
+      candidate: RENTED_CANDIDATE.name,
       created_at: new Date(now).toISOString(),
       state: 'booting',
       env_token_hash: tokenHash(token),

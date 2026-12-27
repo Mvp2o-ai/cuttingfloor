@@ -2,12 +2,19 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalCredentialStore } from '@cuttingfloor/credentials';
-import { JOB_QUEUE, type Job, POOL_NODES, WAITING_FOR_NODE } from '@cuttingfloor/jobs';
+import {
+  JOB_QUEUE,
+  type Job,
+  POOL_CANDIDATES,
+  POOL_NODES,
+  WAITING_FOR_NODE,
+} from '@cuttingfloor/jobs';
 import { createServer, Runtime, type RuntimeConfig } from '@cuttingfloor/server';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { afterEach, describe, expect, it } from 'vitest';
 import { toolDeps } from '../src/http.ts';
+import { RENTED_CANDIDATE } from '../src/pool/scaler.ts';
 import { poolReplay } from '../src/pool-replay.ts';
 
 // The render pool end to end, through the SDK client: an API node takes the call and queues the
@@ -96,7 +103,12 @@ describe('the render pool', () => {
     });
     expect(queued.node).toBeUndefined();
 
-    await api.ws.records.collection(POOL_NODES).put('node-1', { provider: 'test', state: 'ready' });
+    await api.ws.records
+      .collection(POOL_CANDIDATES)
+      .put(RENTED_CANDIDATE.name, RENTED_CANDIDATE.seed);
+    await api.ws.records
+      .collection(POOL_NODES)
+      .put('node-1', { provider: 'test', candidate: RENTED_CANDIDATE.name, state: 'ready' });
     const node = await server(data, 'node-1', 'node');
     await node.jobs.startPool();
     await until(async () => (await api.jobs.store.get(jobId, OWNER))?.status === 'completed');
