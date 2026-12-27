@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, readlink, stat, writeFile } from 'node:fs/promises';
 import { createServer as createPlainServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { availableParallelism, tmpdir } from 'node:os';
@@ -1804,6 +1804,80 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
           expect(Number(v)).toBeLessThanOrEqual(availableParallelism());
         }
       }
+    }, 240_000);
+
+    it('renders a long chain of cross-faded sources keeping only the sources playing open', async () => {
+      // MLT keeps two sources open per track of its busiest tractor. With a sub-track per cut, a
+      // chain of 30 cross-faded clips kept all 30 decoding to the end, and long edits ran the
+      // server out of memory. Each retimed clip is a source of its own.
+      const n = 30;
+      const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {
+        name: 'long chain',
+        sequence: { width: 640, height: 360, fps: { num: 25, den: 1 } },
+      });
+      const ops: Array<{ tool: string; args: Record<string, unknown> }> = [];
+      for (let i = 0; i < n; i++) {
+        ops.push({
+          tool: 'clip.add',
+          args: { track_id: 't1', media_id: media.av, source_in_seconds: 1, source_out_seconds: 2 },
+        });
+        ops.push({
+          tool: 'clip.set_speed',
+          args: { clip_id: { $ref: `ops[${i * 2}].clip_id` }, rate: 1.02 },
+        });
+      }
+      for (let i = 0; i < n - 1; i++)
+        ops.push({
+          tool: 'transition.add',
+          args: {
+            clip_id: { $ref: `ops[${i * 2}].clip_id` },
+            kind: 'dissolve',
+            duration_seconds: 0.2,
+            mode: 'handles',
+          },
+        });
+      const chain = await ok<{ timeline_id: string }>(client, 'edit.batch', {
+        timeline_id,
+        preview: 'none',
+        ops,
+      });
+      // The source files melt holds open while it renders, at their most.
+      const inTest = (to: string) =>
+        to.startsWith(env.dir) && !to.startsWith(env.exportsDir) && !to.includes('/outputs/');
+      let most = 0;
+      let watching = true;
+      const watch = (async () => {
+        while (watching) {
+          for (const pid of await readdir('/proc').catch(() => [] as string[])) {
+            if (!/^\d+$/.test(pid)) continue;
+            const cmd = await readFile(`/proc/${pid}/cmdline`, 'utf8').catch(() => '');
+            if (!cmd.startsWith('melt\0') || !cmd.includes('cf-export-')) continue;
+            const fds = await readdir(`/proc/${pid}/fd`).catch(() => [] as string[]);
+            let open = 0;
+            for (const fd of fds) {
+              const to = await readlink(`/proc/${pid}/fd/${fd}`).catch(() => '');
+              if (inTest(to)) open++;
+            }
+            most = Math.max(most, open);
+          }
+          await new Promise((r) => setTimeout(r, 25));
+        }
+      })();
+      const started = await ok<{ job_id: string }>(client, 'export.video', {
+        timeline_id: chain.timeline_id,
+        preset: 'mp4_h264_fast',
+        filename: 'long-chain',
+      });
+      const done = await waitJob(started.job_id);
+      watching = false;
+      await watch;
+      if (done.error) throw new Error(`export failed: ${JSON.stringify(done.error)}`);
+      const result = done.result as { frames: number; duration_seconds: number };
+      expect(result.frames).toBe(Math.round(result.duration_seconds * 25));
+      // It read the sources while rendering, and never held most of the 30 picture and 30
+      // sound sources open at once.
+      expect(most).toBeGreaterThan(0);
+      expect(most).toBeLessThanOrEqual(20);
     }, 240_000);
 
     it('refuses an export when the disk is below the space exports leave free', async () => {
