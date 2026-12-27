@@ -1808,29 +1808,41 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
 
     it('renders a long chain of cross-faded sources keeping only the sources playing open', async () => {
       // MLT keeps two sources open per track of its busiest tractor. With a sub-track per cut, a
-      // chain of 30 cross-faded clips kept all 30 decoding to the end, and long edits ran the
-      // server out of memory. Each retimed clip is a source of its own.
-      const n = 30;
+      // chain of 20 cross-faded clips kept all 20 sources open to the end, and long edits ran
+      // the server out of memory.
+      const n = 20;
+      const ids = await Promise.all(
+        Array.from({ length: n }, async (_, i) => {
+          const file = join(env.mediaDir, `chain-${i}.mp4`);
+          await ff([
+            '-f',
+            'lavfi',
+            '-i',
+            `testsrc2=size=640x360:rate=25,hue=h=${i * 18}`,
+            '-t',
+            '1.6',
+            '-c:v',
+            'libx264',
+            '-pix_fmt',
+            'yuv420p',
+            file,
+          ]);
+          return (await importMedia({ path: file })).media_id;
+        }),
+      );
       const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {
         name: 'long chain',
         sequence: { width: 640, height: 360, fps: { num: 25, den: 1 } },
       });
-      const ops: Array<{ tool: string; args: Record<string, unknown> }> = [];
-      for (let i = 0; i < n; i++) {
-        ops.push({
-          tool: 'clip.add',
-          args: { track_id: 't1', media_id: media.av, source_in_seconds: 1, source_out_seconds: 2 },
-        });
-        ops.push({
-          tool: 'clip.set_speed',
-          args: { clip_id: { $ref: `ops[${i * 2}].clip_id` }, rate: 1.02 },
-        });
-      }
+      const ops: Array<{ tool: string; args: Record<string, unknown> }> = ids.map((media_id) => ({
+        tool: 'clip.add',
+        args: { track_id: 't1', media_id, source_in_seconds: 0.2, source_out_seconds: 1.4 },
+      }));
       for (let i = 0; i < n - 1; i++)
         ops.push({
           tool: 'transition.add',
           args: {
-            clip_id: { $ref: `ops[${i * 2}].clip_id` },
+            clip_id: { $ref: `ops[${i}].clip_id` },
             kind: 'dissolve',
             duration_seconds: 0.2,
             mode: 'handles',
@@ -1842,8 +1854,9 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
         ops,
       });
       // The source files melt holds open while it renders, at their most.
-      const inTest = (to: string) =>
-        to.startsWith(env.dir) && !to.startsWith(env.exportsDir) && !to.includes('/outputs/');
+      // Files of this test's data and media, but not the export being written.
+      const isSource = (to: string) =>
+        to.startsWith(env.dir) && !to.startsWith(env.exportsDir) && !to.includes('long-chain');
       let most = 0;
       let watching = true;
       const watch = (async () => {
@@ -1852,13 +1865,12 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
             if (!/^\d+$/.test(pid)) continue;
             const cmd = await readFile(`/proc/${pid}/cmdline`, 'utf8').catch(() => '');
             if (!cmd.startsWith('melt\0') || !cmd.includes('cf-export-')) continue;
-            const fds = await readdir(`/proc/${pid}/fd`).catch(() => [] as string[]);
-            let open = 0;
-            for (const fd of fds) {
+            const open = new Set<string>();
+            for (const fd of await readdir(`/proc/${pid}/fd`).catch(() => [] as string[])) {
               const to = await readlink(`/proc/${pid}/fd/${fd}`).catch(() => '');
-              if (inTest(to)) open++;
+              if (isSource(to)) open.add(to);
             }
-            most = Math.max(most, open);
+            most = Math.max(most, open.size);
           }
           await new Promise((r) => setTimeout(r, 25));
         }
@@ -1874,10 +1886,9 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       if (done.error) throw new Error(`export failed: ${JSON.stringify(done.error)}`);
       const result = done.result as { frames: number; duration_seconds: number };
       expect(result.frames).toBe(Math.round(result.duration_seconds * 25));
-      // It read the sources while rendering, and never held most of the 30 picture and 30
-      // sound sources open at once.
+      // It read the sources while rendering, and never held most of the 20 open at once.
       expect(most).toBeGreaterThan(0);
-      expect(most).toBeLessThanOrEqual(20);
+      expect(most).toBeLessThanOrEqual(8);
     }, 240_000);
 
     it('refuses an export when the disk is below the space exports leave free', async () => {
