@@ -260,7 +260,17 @@ function spawnRun(bin: string, args: string[], options: RunOptions): Promise<Run
       cwd: options.cwd,
       // MLT's Qt modules (qtblend) refuse to load without a display variable; Qt itself renders
       // offscreen and never connects to it.
-      env: { DISPLAY: ':0', ...process.env, QT_QPA_PLATFORM: 'offscreen', ...options.env },
+      // MLT keeps every source it has opened decoding until the render ends, each with its own
+      // decoder threads: at the default (one per core) a 1080p source holds about 65 MB, so a
+      // timeline of 100+ sources ran the server out of memory. A render's share of the cores
+      // decodes as fast, at about 40 MB a source (measured with melt 7.30).
+      env: {
+        DISPLAY: ':0',
+        MLT_AVFORMAT_THREADS: String(heavyThreads()),
+        ...process.env,
+        QT_QPA_PLATFORM: 'offscreen',
+        ...options.env,
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     });
     const out = child.stdout;

@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { createServer as createPlainServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import { tmpdir } from 'node:os';
+import { availableParallelism, tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
@@ -1754,10 +1754,19 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
         [sped.timeline_id, 'rate-pipe-sped'],
       ] as const) {
         // Every file in the export's own temp folder while it runs: a pipe, and nothing big.
-        const seen = { fifo: false, biggest: 0 };
+        const seen = { fifo: false, biggest: 0, decodeThreads: [] as string[] };
         let watching = true;
         const watch = (async () => {
           while (watching) {
+            // The decoder threads melt was started with: every source it opens keeps them.
+            for (const pid of await readdir('/proc').catch(() => [] as string[])) {
+              if (!/^\d+$/.test(pid)) continue;
+              const cmd = await readFile(`/proc/${pid}/cmdline`, 'utf8').catch(() => '');
+              if (!cmd.startsWith('melt\0') || !cmd.includes('cf-export-')) continue;
+              const env = await readFile(`/proc/${pid}/environ`, 'utf8').catch(() => '');
+              const v = /(?:^|\0)MLT_AVFORMAT_THREADS=(\d+)/.exec(env)?.[1];
+              if (v) seen.decodeThreads.push(v);
+            }
             const dirs = (await readdir(tmpdir())).filter((d) => d.startsWith('cf-export-'));
             for (const d of dirs) {
               const names = await readdir(join(tmpdir(), d)).catch(() => [] as string[]);
@@ -1788,6 +1797,12 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
         expect(Math.abs(result.frames - timelineFrames / 2)).toBeLessThanOrEqual(0.5);
         expect(seen.fifo).toBe(true);
         expect(seen.biggest).toBeLessThan(1_000_000);
+        // Decoders get the render's share of the cores (the server's render limit decides it).
+        expect(seen.decodeThreads.length).toBeGreaterThan(0);
+        for (const v of seen.decodeThreads) {
+          expect(Number(v)).toBeGreaterThanOrEqual(1);
+          expect(Number(v)).toBeLessThanOrEqual(availableParallelism());
+        }
       }
     }, 240_000);
 
