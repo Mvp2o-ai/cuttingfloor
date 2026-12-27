@@ -133,7 +133,7 @@ const EDIT_DESCRIPTIONS: Record<EditTool, { title: string; description: string }
   'audio.set_master': {
     title: 'Set master',
     description:
-      'Gain (dB) and limiter ceiling on the whole mix. The ceiling caps sample peaks (dBFS); the true peak between samples can land above it, most on dense, bright sound, and media.analyze loudness on the timeline measures it (dBTP). Audio edits with preview inline carry the measured loudness (preview.loudness); a link preview does not.',
+      'Gain (dB) and limiter ceiling on the whole mix. The ceiling caps sample peaks of the mix before encoding (dBFS). The true peak between samples can land above it, most on dense, bright sound, and a lossy export (AAC, MP3, Opus) adds more: about a dB on a loud mix. media.analyze loudness measures true peak (dBTP) on the timeline, or on an exported file once imported. Audio edits with preview inline carry the measured loudness (preview.loudness); a link preview does not.',
   },
   'filter.add': {
     title: 'Add effect',

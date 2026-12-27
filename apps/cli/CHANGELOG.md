@@ -1,5 +1,12 @@
 # cuttingfloor
 
+## 0.119.1
+
+### Patch Changes
+
+- 2984df3: Fix: clip.set_speed with interpolate blend at rates such as 0.55 no longer renders a black "INVALID" frame on camera footage; an in-between copy that comes out empty now fails its job with an error instead of playing.
+- 4c880de: audio.set_master now says plainly that its limiter caps the mix's sample peaks before encoding, and that true peaks and lossy exports (AAC, MP3, Opus) can land about a dB above it, measurable with media.analyze loudness.
+
 ## 0.119.0
 
 ### Minor Changes

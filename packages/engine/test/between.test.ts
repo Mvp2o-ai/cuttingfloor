@@ -67,4 +67,46 @@ describe.skipIf(!ffmpeg)('in-between frames copy', () => {
       expect(Number(stream?.nb_read_frames)).toBeLessThanOrEqual(3 * 120 + 1);
     }
   }, 300_000);
+
+  it('blends at a rate that does not divide a 90 kHz time base', async () => {
+    // Camera files time frames in 1/90000 s; 29.97 fps at 0.55 asks for 54.491 fps, which
+    // FFmpeg's framerate filter could not time there: it made an empty copy.
+    const dir = await mkdtemp(join(tmpdir(), 'cf-between-'));
+    const source = join(dir, 'camera.mp4');
+    await exec('ffmpeg', [
+      '-v',
+      'error',
+      '-f',
+      'lavfi',
+      '-i',
+      'testsrc2=size=160x90:rate=30000/1001',
+      '-t',
+      '4',
+      '-c:v',
+      'libx264',
+      '-pix_fmt',
+      'yuv420p',
+      '-video_track_timescale',
+      '90000',
+      source,
+    ]);
+    const made = await betweenPicture(
+      source,
+      join(dir, 'between'),
+      { mode: 'blend', fps: 54.491, sequence: 30000 / 1001, from: 1, to: 3 },
+      { source: { num: 30000, den: 1001 }, purpose: 'preview', alpha: false },
+    );
+    const { stdout } = await exec('ffprobe', [
+      '-v',
+      'error',
+      '-count_frames',
+      '-show_entries',
+      'stream=nb_read_frames',
+      '-of',
+      'csv=p=0',
+      made.path,
+    ]);
+    // About two source seconds at 54.491 a second.
+    expect(Number(stdout.trim())).toBeGreaterThan(100);
+  }, 300_000);
 });
