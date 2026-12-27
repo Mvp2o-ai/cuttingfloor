@@ -41,6 +41,7 @@ A video mix is a DJ set you can watch. Nothing stops: each song hands over to th
 | Two songs far apart in tempo that both must be in | Put a song between them that bridges, or make that change short on a downbeat |
 | A video opens with a skit or dialogue | Start after it, on the song's first downbeat; the skit may open the whole set if it is the first song |
 | Loudness differs a lot | Match each song to the quietest, then a limiter on the master |
+| The set is going on YouTube or another site with rights matching | Tell the user before building that a label's official video can block the whole set, not just claim it; if they want it public, they upload each candidate privately first and the set is built from the songs that don't block |
 
 ## Required behavior
 - No silence and no black frame between the first song and the last.
