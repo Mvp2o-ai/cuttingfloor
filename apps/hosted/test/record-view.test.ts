@@ -429,6 +429,15 @@ describe.skipIf(!browserFound)('the play-along view', () => {
       timeout: 10_000,
     });
     const applied = await view.evaluate(() => (window as unknown as CfWin).cfRecord.S.applied);
+    // Each tap of the measure as the view placed it, for the day the measure comes out wide.
+    const offsets = await view.evaluate(
+      () =>
+        (window as unknown as { cfRecord: { S: { calibration?: { offsets: number[] } } } }).cfRecord
+          .S.calibration?.offsets ?? [],
+    );
+    process.stdout.write(
+      `measure: each tap over the click, ms ${offsets.map((o) => (o * 1000).toFixed(3)).join(', ')}\n`,
+    );
     expect(applied.source).toBe('measured');
     const recovered = applied.s - R;
     process.stdout.write(
