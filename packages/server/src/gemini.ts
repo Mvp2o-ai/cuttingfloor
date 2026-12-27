@@ -6,7 +6,7 @@ import { pause, retryAfterMs } from './jev.ts';
 // else, never into an error.
 
 /** Pinned so an alias moving under us cannot change answers. */
-export const HEAR_MODEL = 'gemini-4-neon';
+export const HEAR_MODEL = 'gemini-helium';
 export const GEMINI_URL = 'https://generativelanguage.googleapis.com';
 
 export interface HearRequest {
