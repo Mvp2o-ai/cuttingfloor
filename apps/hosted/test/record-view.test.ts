@@ -228,12 +228,24 @@ describe.skipIf(!browserFound)('the play-along view', () => {
     contextTime: number,
   ): Promise<void> {
     for (;;) {
+      // When context time c is heard, by the test's own reading of the audio clock: a reading
+      // taken in a late audio callback is stamped late, so the offset between the clocks is
+      // the smallest read over the last second (sampled every 5 ms from the first call).
       const [at, now] = (await view.evaluate((c) => {
-        const ts = (window as unknown as CfWin).cfRecord.S.ctx.getOutputTimestamp();
-        return [
-          (ts.performanceTime as number) + (c - (ts.contextTime as number)) * 1000,
-          performance.now(),
-        ];
+        const w = window as unknown as CfWin & {
+          __clock?: Array<{ at: number; off: number }>;
+        };
+        const read = () => {
+          const ts = w.cfRecord.S.ctx.getOutputTimestamp();
+          const at = ts.performanceTime as number;
+          const clock = (w.__clock ??= []);
+          clock.push({ at, off: at - (ts.contextTime as number) * 1000 });
+          while (clock.length && (clock[0]?.at ?? at) < at - 1000) clock.shift();
+          return clock;
+        };
+        if (!w.__clock) setInterval(read, 5);
+        const off = Math.min(...read().map((x) => x.off));
+        return [c * 1000 + off, performance.now()];
       }, contextTime)) as [number, number];
       if (at - now > 40) {
         await new Promise((r) => setTimeout(r, at - now - 30));
