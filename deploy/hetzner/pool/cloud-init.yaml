@@ -26,7 +26,9 @@ runcmd:
   - ufw --force enable
   - mkdir -p /opt/cuttingfloor /var/lib/cuttingfloor
   - chown 1000:1000 /var/lib/cuttingfloor
-  - (umask 077; curl -fsS --retry 10 --retry-connrefused --retry-delay 3 -X POST -H "authorization: Bearer {{TOKEN}}" -o /opt/cuttingfloor/cuttingfloor.env "{{ENV_URL}}")
+  # Quoted: an unquoted ": " inside an entry makes YAML read it as a mapping, and cloud-init then
+  # runs none of the list.
+  - '(umask 077; curl -fsS --retry 10 --retry-connrefused --retry-delay 3 -X POST -H "authorization: Bearer {{TOKEN}}" -o /opt/cuttingfloor/cuttingfloor.env "{{ENV_URL}}")'
   - docker pull "{{IMAGE}}"
   # The node's compose file and the sandbox's seccomp profile come from the image it runs.
   - c=$(docker create "{{IMAGE}}") && docker cp "$c:/app/deploy/hetzner/pool/compose.yaml" /opt/cuttingfloor/compose.yaml && docker cp "$c:/app/tools/motion/seccomp.json" /opt/cuttingfloor/seccomp.json && docker rm "$c"

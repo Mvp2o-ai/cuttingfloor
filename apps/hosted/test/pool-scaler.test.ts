@@ -12,6 +12,7 @@ import {
   WORKER_ENV,
 } from '@cuttingfloor/jobs';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { parse } from 'yaml';
 import { HetznerProvider, POOL_LABEL } from '../src/pool/hetzner.ts';
 import { poolRoutes } from '../src/pool/routes.ts';
 import { hoursToday, POOL_ALERTS, Scaler } from '../src/pool/scaler.ts';
@@ -622,5 +623,28 @@ describe('the boot files', () => {
     expect(compose).toContain('healthcheck: { disable: true }');
     expect(compose).toContain('command: ["cuttingfloor", "motion-launcher"]');
     expect(compose).not.toMatch(/^\s+ports:/m);
+  });
+
+  it('the user data a node is made with is cloud-config whose every command cloud-init can run', async () => {
+    await queue(1);
+    await scaler.tick();
+    const userData = hetzner.servers.find((s) => POOL_LABEL in s.labels)?.user_data ?? '';
+    expect(userData.startsWith('#cloud-config\n')).toBe(true);
+    // As cloud-init reads it: a runcmd item that YAML turns into a mapping (an unquoted ": ")
+    // fails the whole list ("Unable to shellify type 'dict'"), so no command runs.
+    const doc = parse(userData) as { runcmd: unknown[]; write_files: unknown[] };
+    expect(doc.runcmd.length).toBeGreaterThan(10);
+    for (const item of doc.runcmd) {
+      const ok =
+        typeof item === 'string' ||
+        (Array.isArray(item) && item.every((part) => typeof part === 'string'));
+      expect(ok, `runcmd item ${JSON.stringify(item)}`).toBe(true);
+    }
+    const fetchEnv = doc.runcmd.find((c) => typeof c === 'string' && c.includes('/pool/env'));
+    expect(fetchEnv).toContain('-H "authorization: Bearer ');
+    expect(fetchEnv).toContain('https://cuttingfloor.example/pool/env');
+    expect(doc.write_files).toEqual([
+      { path: '/etc/docker/daemon.json', content: '{"max-concurrent-downloads": 16}' },
+    ]);
   });
 });
