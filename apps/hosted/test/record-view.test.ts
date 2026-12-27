@@ -238,7 +238,8 @@ describe.skipIf(!browserFound)('the play-along view', () => {
         const read = () => {
           const ts = w.cfRecord.S.ctx.getOutputTimestamp();
           const at = ts.performanceTime as number;
-          const clock = (w.__clock ??= []);
+          if (!w.__clock) w.__clock = [];
+          const clock = w.__clock;
           clock.push({ at, off: at - (ts.contextTime as number) * 1000 });
           while (clock.length && (clock[0]?.at ?? at) < at - 1000) clock.shift();
           return clock;
