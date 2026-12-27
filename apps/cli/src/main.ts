@@ -18,6 +18,9 @@ const USAGE = `cuttingfloor ${SERVER_VERSION}
              Start a fresh motion sandbox (a motion-worker container) for each render and
              remove it after, as many at once as the machine holds. Needs the Docker socket;
              the hosted server's compose service \`motion\` runs it.
+  render-worker
+             A render node of the hosted render pool: claims queued jobs from the shared
+             record store and runs them (CUTTINGFLOOR_POOL_ROLE=node). Takes no requests.
   version    Print the version
 `;
 
@@ -26,6 +29,9 @@ const [command] = process.argv.slice(2);
 switch (command) {
   case 'serve':
     await import('@cuttingfloor/hosted');
+    break;
+  case 'render-worker':
+    await import('@cuttingfloor/hosted/worker');
     break;
   case 'mcp': {
     const port = Number(process.env.PORT ?? 8787);

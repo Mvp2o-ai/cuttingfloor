@@ -1790,7 +1790,8 @@ async function startIngest(
       );
       return ok(mediaMade(done)) as never;
     },
-    admit,
+    // Its call moved a staged upload into place, which can't be done twice: it runs here.
+    { ...admit, here: true },
   );
   return job;
 }

@@ -10,7 +10,7 @@ import { AppsSeen } from './apps-seen.ts';
 import { recordDownload } from './downloads.ts';
 import { ResendProvider } from './email.ts';
 import { recordSignInStep } from './funnel.ts';
-import { createHttpServer, parseApiKeys } from './http.ts';
+import { createHttpServer, type HttpOptions, parseApiKeys, toolDeps } from './http.ts';
 import { Kazi, type VideoShare } from './kazi.ts';
 import { KaziAuth, kaziIssuers } from './kazi-auth.ts';
 import { ScriptKeys } from './keys.ts';
@@ -18,6 +18,7 @@ import { FileLedger, type Ledger, MongoLedger } from './ledger.ts';
 import { Lifecycle } from './lifecycle.ts';
 import { discoverAuthorizationServer, JwtTokenVerifier } from './oauth.ts';
 import { paddleFromEnv } from './paddle-credits.ts';
+import { poolReplay } from './pool-replay.ts';
 import { ProviderKeys } from './provider-keys.ts';
 import { Rights } from './rights.ts';
 import { Sequence, WorkosSubscribers } from './sequence.ts';
@@ -353,7 +354,7 @@ const credentials = new LocalCredentialStore(
       },
   config.mode === 'local',
 );
-const server = createHttpServer({
+const httpOptions: HttpOptions = {
   runtime,
   credentials,
   ...(videoPages ? { videoPages } : {}),
@@ -409,11 +410,18 @@ const server = createHttpServer({
           ),
       }
     : {}),
-});
+};
+const server = createHttpServer(httpOptions);
+// In a render pool, this server makes a claimed job's call again with the same tools a request gets.
+runtime.replay = poolReplay(toolDeps(httpOptions));
 if (oauth) process.stderr.write(`oauth: sign-in at ${issuer} for ${oauth.resource}\n`);
 if (kaziAuth && lifecycle) process.stderr.write(`kazi: trusting ${kaziList}\n`);
 
 server.listen(port, host, () => {
+  // Listening, so it serves this release: render nodes of another one stop taking work.
+  void runtime.jobs
+    .startPool()
+    .catch((error: Error) => process.stderr.write(`pool: ${error.message}\n`));
   process.stderr.write(
     `cuttingfloor ${config.mode} on http://${host}:${port}/mcp (data ${config.dataDir}${config.records ? `, records in MongoDB database ${config.records.db}` : ''})\n`,
   );

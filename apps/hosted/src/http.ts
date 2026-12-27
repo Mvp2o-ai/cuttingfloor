@@ -231,17 +231,18 @@ async function isDiscovery(request: Request): Promise<boolean> {
 }
 
 /**
- * The HTTP face: Streamable HTTP MCP at /mcp (2026-07-28, with stateless 2025 fallback), the
- * same tools as plain HTTP at /v1/<tool> (described at /openapi.json), signed output downloads at /outputs/… (and the page that plays one at /watch/…), signed uploads
- * at /uploads/…, and /healthz.
+ * What one request's tools act with, as `owner` signed in `via`: /mcp builds its MCP server on
+ * it, /v1 its REST tools, side by side, and a render node the tools a job's call is made again
+ * with.
  */
-export function createHttpServer(options: HttpOptions): Server {
-  const { runtime, credentials, oauth } = options;
-  /**
-   * What one request's tools act with, as `owner` signed in `via`: /mcp builds its MCP server on
-   * it, /v1 its REST tools, side by side.
-   */
-  const depsFor = (
+export function toolDeps(
+  options: Pick<
+    HttpOptions,
+    'runtime' | 'credentials' | 'access' | 'limits' | 'account' | 'savedKeys' | 'renderScoreDoc'
+  >,
+) {
+  const { runtime, credentials } = options;
+  return (
     owner: string,
     via: unknown,
     requestHeaders?: Headers,
@@ -295,6 +296,16 @@ export function createHttpServer(options: HttpOptions): Server {
       ...(options.renderScoreDoc ? { renderScoreDoc: options.renderScoreDoc } : {}),
     } satisfies ServerDeps;
   };
+}
+
+/**
+ * The HTTP face: Streamable HTTP MCP at /mcp (2026-07-28, with stateless 2025 fallback), the
+ * same tools as plain HTTP at /v1/<tool> (described at /openapi.json), signed output downloads at /outputs/… (and the page that plays one at /watch/…), signed uploads
+ * at /uploads/…, and /healthz.
+ */
+export function createHttpServer(options: HttpOptions): Server {
+  const { runtime, oauth } = options;
+  const depsFor = toolDeps(options);
   const handler = createMcpHandler(
     (ctx) =>
       createServer(
