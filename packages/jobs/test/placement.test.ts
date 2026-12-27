@@ -210,6 +210,25 @@ describe('toStart', () => {
     expect(toStart(view({}, burst), NOW, opts)).toBe(2);
   });
 
+  it('rents nothing for the jobs a draining node of the old release still runs', () => {
+    const old = {
+      'cf-pool-1': node('rented', {
+        provider: 'hetzner',
+        state: 'draining',
+        release: 'r0',
+        slots: 4,
+      }),
+    };
+    const running = {
+      x: entry({ state: 'claimed', node: 'cf-pool-1' }),
+      y: entry({ state: 'claimed', node: 'cf-pool-1' }),
+    };
+    // A new release is served (the view's r1) and nothing waits.
+    expect(toStart(view(old, running), NOW, opts)).toBe(0);
+    // One job waiting does start a server: the draining node takes none.
+    expect(toStart(view(old, { ...running, a: entry() }), NOW, opts)).toBe(1);
+  });
+
   it('counts the slots of rented servers still booting', () => {
     const booting = {
       'cf-pool-1': { provider: 'hetzner', state: 'booting', release: 'r1' } as PoolNode,
