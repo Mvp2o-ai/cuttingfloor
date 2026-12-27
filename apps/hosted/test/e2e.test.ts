@@ -1,6 +1,6 @@
 import { execFile } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
-import { mkdir, mkdtemp, readFile, stat, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, readdir, readFile, stat, writeFile } from 'node:fs/promises';
 import { createServer as createPlainServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -1725,6 +1725,97 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       }
       expect(seen.some((p) => p > 0.785 && p < 0.98)).toBe(true);
     }, 240_000);
+
+    it('changes the frame rate of an export through a pipe, with the exact frames and no master on disk', async () => {
+      // A lossless master of an hour at 1080p60 is about 80 GB: two filled a server's disk.
+      const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {
+        name: 'rate pipe',
+        sequence: { width: 1280, height: 720, fps: { num: 60, den: 1 } },
+      });
+      const plain = await ok<{ timeline_id: string }>(client, 'edit.batch', {
+        timeline_id,
+        preview: 'none',
+        ops: [
+          { tool: 'clip.add', args: { track_id: 't1', media_id: media.av } },
+          { tool: 'clip.add', args: { track_id: 't1', media_id: media.av } },
+        ],
+      });
+      const sped = await ok<{ timeline_id: string }>(client, 'edit.batch', {
+        timeline_id,
+        preview: 'none',
+        ops: [
+          { tool: 'clip.add', args: { track_id: 't1', media_id: media.av } },
+          { tool: 'clip.add', args: { track_id: 't1', media_id: media.av } },
+          { tool: 'clip.set_speed', args: { clip_id: { $ref: 'ops[1].clip_id' }, rate: 1.02443 } },
+        ],
+      });
+      for (const [tl, name] of [
+        [plain.timeline_id, 'rate-pipe-plain'],
+        [sped.timeline_id, 'rate-pipe-sped'],
+      ] as const) {
+        // Every file in the export's own temp folder while it runs: a pipe, and nothing big.
+        const seen = { fifo: false, biggest: 0 };
+        let watching = true;
+        const watch = (async () => {
+          while (watching) {
+            const dirs = (await readdir(tmpdir())).filter((d) => d.startsWith('cf-export-'));
+            for (const d of dirs) {
+              const names = await readdir(join(tmpdir(), d)).catch(() => [] as string[]);
+              for (const n of names) {
+                const s = await stat(join(tmpdir(), d, n)).catch(() => null);
+                if (s?.isFIFO()) seen.fifo = true;
+                else if (s?.isFile()) seen.biggest = Math.max(seen.biggest, s.size);
+              }
+            }
+            await new Promise((r) => setTimeout(r, 25));
+          }
+        })();
+        const started = await ok<{ job_id: string }>(client, 'export.video', {
+          timeline_id: tl,
+          preset: 'mp4_h264',
+          overrides: { fps: 30 },
+          filename: name,
+        });
+        const done = await waitJob(started.job_id);
+        watching = false;
+        await watch;
+        if (done.error) throw new Error(`export failed: ${JSON.stringify(done.error)}`);
+        const result = done.result as { frames: number; fps: number; duration_seconds: number };
+        // The timeline's own frames at 60 fps, halved: what FFmpeg was handed is all of it.
+        const timelineFrames = Math.round(result.duration_seconds * 60);
+        expect(timelineFrames).toBeGreaterThan(900);
+        expect(result.fps).toBe(30);
+        expect(Math.abs(result.frames - timelineFrames / 2)).toBeLessThanOrEqual(0.5);
+        expect(seen.fifo).toBe(true);
+        expect(seen.biggest).toBeLessThan(1_000_000);
+      }
+    }, 240_000);
+
+    it('refuses an export when the disk is below the space exports leave free', async () => {
+      const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {
+        name: 'disk reserve',
+        sequence: { width: 1280, height: 720, fps: { num: 25, den: 1 } },
+      });
+      const cut = await ok<{ timeline_id: string }>(client, 'clip.add', {
+        timeline_id,
+        track_id: 't1',
+        media_id: media.av,
+        preview: 'none',
+      });
+      process.env.CUTTINGFLOOR_DISK_RESERVE_GB = String(1e9);
+      try {
+        const started = await ok<{ job_id: string }>(client, 'export.video', {
+          timeline_id: cut.timeline_id,
+          preset: 'mp4_h264',
+          filename: 'disk-reserve',
+        });
+        const done = await waitJob(started.job_id);
+        expect(done.status).toBe('failed');
+        expect(JSON.stringify(done.error)).toMatch(/disk is nearly full/);
+      } finally {
+        delete process.env.CUTTINGFLOOR_DISK_RESERVE_GB;
+      }
+    }, 120_000);
 
     it('renders a small review of a range that reads back as video for a model to watch', async () => {
       const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {

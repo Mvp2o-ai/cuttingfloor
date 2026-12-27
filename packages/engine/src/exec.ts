@@ -19,6 +19,7 @@ export const BIN = {
   segment: process.env.CUTTINGFLOOR_SEGMENT ?? 'cf-segment',
   music: process.env.CUTTINGFLOOR_MUSIC ?? 'cf-music',
   zip: 'zip',
+  mkfifo: 'mkfifo',
   tts: process.env.CUTTINGFLOOR_TTS ?? 'sherpa-onnx-offline-tts',
   diarize: process.env.CUTTINGFLOOR_DIARIZE ?? 'sherpa-onnx-offline-speaker-diarization',
   tar: 'tar',
