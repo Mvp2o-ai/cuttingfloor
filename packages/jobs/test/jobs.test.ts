@@ -150,6 +150,13 @@ describe('JobRunner', () => {
     expect(await store.findIdempotent('o', 'media.import', 'k')).toBeUndefined();
     await store.update(job, { status: 'cancelled' });
     expect(await store.findIdempotent('o', 'export.video', 'k')).toBeUndefined();
+    // A job that ended in an error, whatever its code, is never what the key returns.
+    const errored = await store.create({ owner: 'o', tool: 'create.motion', idempotencyKey: 'e' });
+    await store.update(errored, {
+      status: 'completed',
+      result: { isError: true, content: [], structuredContent: { code: 'render_failed' } },
+    });
+    expect(await store.findIdempotent('o', 'create.motion', 'e')).toBeUndefined();
   });
 
   it('shares one data root between servers: whose jobs, remote cancel, dead servers', async () => {

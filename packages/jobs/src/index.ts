@@ -146,22 +146,15 @@ export class FileJobStore {
   }
 
   /**
-   * The job a repeat call with the same idempotency key should return: the earlier one, unless
-   * it ended interrupted, busy, failed or cancelled, in which case the caller starts a fresh job.
+   * The job a repeat call with the same idempotency key should return: the earlier one while it
+   * runs or once it succeeded. One that ended in an error, failed or was cancelled made nothing
+   * to protect, so the caller starts a fresh job (a render that failed for a moment is retried).
    */
   async findIdempotent(owner: string, tool: string, key: string): Promise<Job | undefined> {
     const index = await this.#keys(owner).get(keyId(tool, key));
     if (!index) return undefined;
     const job = await this.get(index.job_id, owner);
-    if (!job || job.status === 'failed' || job.status === 'cancelled') return undefined;
-    const code = (job.result?.structuredContent as { code?: string } | undefined)?.code;
-    if (
-      job.result?.isError &&
-      (code === 'interrupted' ||
-        code === 'cancelled' ||
-        code === 'server_busy' ||
-        code === 'stalled')
-    )
+    if (!job || job.status === 'failed' || job.status === 'cancelled' || job.result?.isError)
       return undefined;
     return job;
   }
