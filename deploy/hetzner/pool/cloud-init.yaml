@@ -1,0 +1,35 @@
+#cloud-config
+# A render node of the pool (apps/hosted/src/pool/scaler.ts fills in the token, address and
+# image): Docker with gVisor (runsc) for the sandbox, no inbound but SSH, and the worker of the
+# release it was made for. No secrets here (user data is readable from the server's metadata):
+# the environment comes once from the API node, for a token that gets one answer, from this
+# server's address only.
+package_update: true
+packages: [ca-certificates, curl, gnupg, ufw]
+write_files:
+  # The image is most of the boot: its layers come down at once.
+  - path: /etc/docker/daemon.json
+    content: '{"max-concurrent-downloads": 16}'
+runcmd:
+  - install -m 0755 -d /etc/apt/keyrings
+  - curl -fsSL https://download.docker.com/linux/debian/gpg -o /etc/apt/keyrings/docker.asc
+  - echo "deb [signed-by=/etc/apt/keyrings/docker.asc] https://download.docker.com/linux/debian $(. /etc/os-release; echo $VERSION_CODENAME) stable" > /etc/apt/sources.list.d/docker.list
+  - curl -fsSL https://gvisor.dev/archive.key | gpg --dearmor -o /etc/apt/keyrings/gvisor.gpg
+  - echo "deb [signed-by=/etc/apt/keyrings/gvisor.gpg] https://storage.googleapis.com/gvisor/releases release main" > /etc/apt/sources.list.d/gvisor.list
+  - apt-get update
+  - apt-get install -y docker-ce docker-ce-cli containerd.io docker-buildx-plugin docker-compose-plugin runsc
+  # systrap needs no nested virtualisation, which Hetzner Cloud doesn't offer.
+  - runsc install -- --platform=systrap
+  - systemctl restart docker
+  - ufw default deny incoming
+  - ufw allow 22/tcp
+  - ufw --force enable
+  - mkdir -p /opt/cuttingfloor /var/lib/cuttingfloor
+  - chown 1000:1000 /var/lib/cuttingfloor
+  - (umask 077; curl -fsS --retry 10 --retry-connrefused --retry-delay 3 -X POST -H "authorization: Bearer {{TOKEN}}" -o /opt/cuttingfloor/cuttingfloor.env "{{ENV_URL}}")
+  - docker pull "{{IMAGE}}"
+  # The node's compose file and the sandbox's seccomp profile come from the image it runs.
+  - c=$(docker create "{{IMAGE}}") && docker cp "$c:/app/deploy/hetzner/pool/compose.yaml" /opt/cuttingfloor/compose.yaml && docker cp "$c:/app/tools/motion/seccomp.json" /opt/cuttingfloor/seccomp.json && docker rm "$c"
+  - echo "CUTTINGFLOOR_IMAGE={{IMAGE}}" > /opt/cuttingfloor/.env
+  # A node whose environment did not come never starts: the scaler deletes it at its boot timeout.
+  - cd /opt/cuttingfloor && test -s cuttingfloor.env && docker compose up -d
