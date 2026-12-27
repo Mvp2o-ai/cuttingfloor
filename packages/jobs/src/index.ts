@@ -731,6 +731,11 @@ export class JobRunner {
     );
   }
 
+  /** Pool jobs this render node runs now, or has claimed and is starting. */
+  get poolRunning(): number {
+    return this.#pooledRunning();
+  }
+
   /** Pool jobs this render node runs now (they hold its slots). */
   #pooledRunning(): number {
     let n = this.#claiming.size;

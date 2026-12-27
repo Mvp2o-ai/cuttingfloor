@@ -1,6 +1,7 @@
 import { LocalCredentialStore } from '@cuttingfloor/credentials';
 import { configFromEnv, Runtime } from '@cuttingfloor/server';
 import { toolDeps } from './http.ts';
+import { followRelease } from './pool/follow.ts';
 import { poolReplay } from './pool-replay.ts';
 
 // `cuttingfloor render-worker`: a render node of the pool. It takes no requests: it claims jobs
@@ -24,14 +25,31 @@ process.stderr.write(
   `cuttingfloor render node ${config.node} (release ${config.pool.release}, ${config.pool.slots} slots)\n`,
 );
 
-for (const signal of ['SIGTERM', 'SIGINT'] as const) {
-  process.on(signal, () => {
-    // Its jobs are queued again by the API nodes once its heartbeats stop.
-    runtime.stop();
-    void runtime.close(1000).then(
-      () => process.exit(0),
-      () => process.exit(0),
-    );
-    setTimeout(() => process.exit(0), 5000).unref();
-  });
+function shutdown(): void {
+  // Its jobs are queued again by the API nodes once its heartbeats stop.
+  runtime.stop();
+  void runtime.close(1000).then(
+    () => process.exit(0),
+    () => process.exit(0),
+  );
+  setTimeout(() => process.exit(0), 5000).unref();
 }
+for (const signal of ['SIGTERM', 'SIGINT'] as const) process.on(signal, shutdown);
+
+// A borrowed box follows the release the API nodes serve (follow.ts); a rented one is replaced.
+const releaseFile = process.env.CUTTINGFLOOR_RELEASE_FILE;
+if (releaseFile)
+  setInterval(
+    () =>
+      void followRelease({
+        records: runtime.ws.records,
+        release: config.pool?.release ?? '',
+        running: () => runtime.jobs.poolRunning,
+        file: releaseFile,
+        log: (line) => process.stderr.write(`${line}\n`),
+      }).then(
+        (moving) => moving && shutdown(),
+        () => undefined,
+      ),
+    15_000,
+  ).unref();

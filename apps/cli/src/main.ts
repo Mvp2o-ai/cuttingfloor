@@ -21,6 +21,11 @@ const USAGE = `cuttingfloor ${SERVER_VERSION}
   render-worker
              A render node of the hosted render pool: claims queued jobs from the shared
              record store and runs them (CUTTINGFLOOR_POOL_ROLE=node). Takes no requests.
+  pool probe|register|unregister|list
+             Register a box the render pool may borrow: probe reads it over SSH and
+             recommends its candidate; register writes the one a person confirmed and starts
+             its render node; unregister drains it, then stops it. Needs
+             CUTTINGFLOOR_ADMIN_KEY (and CUTTINGFLOOR_URL, default https://api.cuttingfloor.ai).
   version    Print the version
 `;
 
@@ -33,6 +38,14 @@ switch (command) {
   case 'render-worker':
     await import('@cuttingfloor/hosted/worker');
     break;
+  case 'pool': {
+    const { poolCommand } = await import('@cuttingfloor/hosted/pool-cli');
+    await poolCommand(process.argv.slice(3), process.env).catch((error: Error) => {
+      process.stderr.write(`${error.message}\n`);
+      process.exit(1);
+    });
+    break;
+  }
   case 'mcp': {
     const port = Number(process.env.PORT ?? 8787);
     const url = `http://127.0.0.1:${port}`;

@@ -25,7 +25,8 @@
   "exports": {
     ".": "./src/main.ts",
     "./http": "./src/http.ts",
-    "./worker": "./src/worker.ts"
+    "./worker": "./src/worker.ts",
+    "./pool-cli": "./src/pool/register.ts"
   },
   "devDependencies": {
     "@cuttingfloor/motion": "workspace:*",

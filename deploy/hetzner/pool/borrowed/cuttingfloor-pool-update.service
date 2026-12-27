@@ -1,0 +1,8 @@
+[Unit]
+Description=cuttingfloor render node: move to the release in release/next
+After=docker.service
+Requires=docker.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh /opt/cuttingfloor-pool/update.sh
