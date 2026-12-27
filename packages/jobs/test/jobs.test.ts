@@ -73,7 +73,9 @@ describe('JobRunner', () => {
       });
       return { content: [], structuredContent: {} };
     });
-    await new Promise((r) => setTimeout(r, 1300));
+    // The held update is written once its second is up, then through the job's write chain:
+    // waited for, not timed (a busy host takes longer than a fixed margin over the second).
+    expect(await messageOf(store, job.id, /^running$/)).toBe('running');
     expect(await store.get(job.id, 'o')).toMatchObject({
       status: 'working',
       statusMessage: 'running',
