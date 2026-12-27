@@ -459,7 +459,9 @@ export const EditArgs = {
       .max(0)
       .nullable()
       .optional()
-      .describe('Limiter ceiling on sample peaks, dBFS'),
+      .describe(
+        "Limiter ceiling on the mix's sample peaks before encoding, dBFS; true peaks and lossy exports can land above it",
+      ),
   }),
   'filter.add': z.object({
     clip_id: z.string().optional().describe('Apply to one clip (or an adjustment clip)'),
