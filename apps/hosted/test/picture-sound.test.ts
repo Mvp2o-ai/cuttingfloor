@@ -91,13 +91,17 @@ describe.skipIf(!engines)('picture and sound', () => {
   /** A 320x180 timeline at `fps` with the media's clip and `ops` after it. */
   async function timeline(
     media: string,
-    fps: number,
+    fps: number | { num: number; den: number },
     ops: Op[],
     add: Record<string, unknown> = {},
   ): Promise<{ timeline_id: string; warnings: string[] }> {
     const { timeline_id } = await ok<{ timeline_id: string }>('timeline.create', {
       name: 'test',
-      sequence: { width: 320, height: 180, fps: { num: fps, den: 1 } },
+      sequence: {
+        width: 320,
+        height: 180,
+        fps: typeof fps === 'number' ? { num: fps, den: 1 } : fps,
+      },
       tracks: { video: 1, audio: 1 },
     });
     return ok('edit.batch', {
@@ -462,6 +466,59 @@ describe.skipIf(!engines)('picture and sound', () => {
         }
       }
     }, 900_000);
+
+    it('blends at a rate whose frame rate does not divide the source time base', async () => {
+      // Camera files keep time in 1/90000 s. At 29.97 fps and rate 0.55 the copy is made at
+      // 54.491 fps, which FFmpeg's framerate filter could not express in that time base: it made
+      // an empty copy and the clip rendered as MLT's "INVALID" card.
+      const file = join(mediaDir, 'clock-90k.mp4');
+      await ff([
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=black:size=320x180:rate=10',
+        '-f',
+        'lavfi',
+        '-i',
+        'color=c=white:size=10x40:rate=10',
+        '-filter_complex',
+        "[0][1]overlay=x='t*10':y=70:shortest=1",
+        '-t',
+        '30',
+        '-c:v',
+        'libx264',
+        '-pix_fmt',
+        'yuv420p',
+        '-crf',
+        '10',
+        '-video_track_timescale',
+        '90000',
+        file,
+      ]);
+      const clock90k = await importFile(file);
+      const fps = { num: 30000, den: 1001 };
+      const mid = { source_in_seconds: 20, source_out_seconds: 21, av: 'video' };
+      const speed = (interpolate?: string): Op => ({
+        tool: 'clip.set_speed',
+        args: {
+          clip_id: { $ref: 'ops[0].clip_id' },
+          rate: 0.55,
+          ...(interpolate ? { interpolate } : {}),
+        },
+      });
+      const plain = await timeline(clock90k, fps, [speed()], mid);
+      const blended = await timeline(clock90k, fps, [speed('blend')], mid);
+      // 1 s of source at 0.55 is about 54 frames.
+      for (const f of [0, 27, 52]) {
+        const reference = box(await grey(plain.timeline_id, f));
+        const b = box(await grey(blended.timeline_id, f));
+        // The clock's box, 10 px wide (two half-bright ones between frames), where the plain
+        // clip has it; the INVALID card lights most of the row.
+        expect(b.lit, `frame ${f}`).toBeLessThan(24);
+        expect(b.peak, `frame ${f}`).toBeGreaterThan(100);
+        expect(Math.abs(b.x - reference.x), `frame ${f}`).toBeLessThan(2.2);
+      }
+    }, 600_000);
 
     it('shows the last frames of a copy that runs to the end of the media, asked alone or together', async () => {
       // The last 2 s of the clock at rate 1, motion: 60 frames at 30 fps, ending at the file's end.
