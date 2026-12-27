@@ -171,6 +171,39 @@ describe('JobRunner', () => {
     expect((await store.findIdempotent('o', 'create.lipsync', 'p'))?.id).toBe(billed.id);
   });
 
+  it('says what calling again does for a paid job a restart ended, and for one the work noted', async () => {
+    const { store, runner } = await setup();
+    const fresh = await store.create({ owner: 'o', tool: 'export.video' });
+    const paid = await store.create({
+      owner: 'o',
+      tool: 'create.lipsync',
+      meta: { [PAID_CALL]: 'sync:gen-1' },
+    });
+    expect(await runner.recover()).toBe(2);
+    const hint = async (id: string) =>
+      String(
+        ((await store.get(id, 'o'))?.result?.structuredContent as { hint?: string } | undefined)
+          ?.hint,
+      );
+    expect(await hint(fresh.id)).toMatch(/same idempotency_key it starts a fresh job/);
+    expect(await hint(paid.id)).toMatch(/same idempotency_key answers this result again/);
+    // Noted by the work itself, then an error: the note is on the record and in the error.
+    const noted = await store.create({ owner: 'o', tool: 'create.lipsync', idempotencyKey: 'n' });
+    runner.start(noted, async ({ note }) => {
+      await note({ [PAID_CALL]: 'sync:gen-9' });
+      throw new CfError('engine_error', 'The provider failed', { hint: 'Call again shortly' });
+    });
+    await runner.settled(noted.id);
+    const ended = await store.get(noted.id, 'o');
+    expect(ended?.meta?.[PAID_CALL]).toBe('sync:gen-9');
+    expect(ended?.result?.structuredContent).toMatchObject({
+      code: 'engine_error',
+      detail: { [PAID_CALL]: 'sync:gen-9' },
+    });
+    expect(await hint(noted.id)).toMatch(/^Call again shortly\. The provider had already taken/);
+    expect((await store.findIdempotent('o', 'create.lipsync', 'n'))?.id).toBe(noted.id);
+  });
+
   it('shares one data root between servers: whose jobs, remote cancel, dead servers', async () => {
     const ws = new Workspace(await mkdtemp(join(tmpdir(), 'cf-nodes-')));
     const store = new FileJobStore(ws);
