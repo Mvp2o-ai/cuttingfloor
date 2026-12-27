@@ -1396,15 +1396,15 @@ export function sourceRef(record: MediaRecord, purpose: 'preview' | 'export'): s
   return file;
 }
 
-/**
- * `fingerprint` of a blob, read from the store in ranges (at most 12 MB, whatever its size):
- * the same answer as for its bytes in a local file. Undefined when there is no such blob.
- */
 /** The media index's key for the media last imported from a url (findByUrl). */
 function urlKey(url: string): string {
   return `url-${createHash('sha256').update(url).digest('hex')}`;
 }
 
+/**
+ * `fingerprint` of a blob, read from the store in ranges (at most 12 MB, whatever its size):
+ * the same answer as for its bytes in a local file. Undefined when there is no such blob.
+ */
 export async function fingerprintBlob(
   blobs: Pick<BlobStore, 'head' | 'getRange'>,
   key: BlobKey,

@@ -10,6 +10,7 @@ export const DEMO_CLIP_URLS: string[] = [
   // big-buck-bunny-ending.mp4, 59 s: a Kazi platform file (sha256 dd9a49ff…7179), for the
   // cuttingfloor demos share.
   'https://app.apifunnel.ai/s/7Gv3qWX6E0',
-  // bunny-pelted.mp4, 20 s with no sound: a Kazi platform file (sha256 6e05b57a…90fd), for the sound effects demo.
+  // bunny-pelted.mp4, 20 s with no sound: a Kazi platform file (sha256 6e05b57a…90fd), for the
+  // sound effects demo.
   'https://app.apifunnel.ai/s/NJv1SW4JLQ',
 ];
