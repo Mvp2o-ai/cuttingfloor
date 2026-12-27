@@ -10,14 +10,23 @@ export interface JobCall {
   args: unknown;
   via?: string;
   payer?: 'kazi';
-  /** Media records the call made before its job, in order: the same ids are made again. */
-  made?: string[];
+  /**
+   * Media records the call made before its job, by what each is made from (its recipe) where it
+   * has one, else in order: made again, each gets its own id back.
+   */
+  made?: MadeMedia[];
+}
+
+/** A media record a call made: its id, and the recipe it is made from when it has one. */
+export interface MadeMedia {
+  id: string;
+  key?: string;
 }
 
 interface Scope {
   call: JobCall;
   /** The job a server makes this call again for, and the media ids it gives back in turn. */
-  replay?: { id: string; tool: string; made: string[] };
+  replay?: { id: string; tool: string; made: MadeMedia[] };
   /** Whether the job record of this call is written (the first of its tool's records is). */
   taken: boolean;
 }
@@ -73,11 +82,19 @@ export function replaying(): boolean {
   return Boolean(scope.getStore()?.replay);
 }
 
-/** The id for a media record the call makes: the one made the first time, when made again. */
-export function madeMediaId(fresh: () => string): string {
+/**
+ * The id for a media record the call makes: made again, the one made the first time from the
+ * same recipe (`key`), or the next one made without a recipe.
+ */
+export function madeMediaId(fresh: () => string, key?: string): string {
   const s = scope.getStore();
   if (!s) return fresh();
-  const id = s.replay ? (s.replay.made.shift() ?? fresh()) : fresh();
-  s.call.made = [...(s.call.made ?? []), id];
+  let id: string | undefined;
+  if (s.replay) {
+    const at = s.replay.made.findIndex((m) => m.key === key);
+    if (at >= 0) id = s.replay.made.splice(at, 1)[0]?.id;
+  }
+  id ??= fresh();
+  s.call.made = [...(s.call.made ?? []), { id, ...(key ? { key } : {}) }];
   return id;
 }

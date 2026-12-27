@@ -571,6 +571,21 @@ export class Runtime {
                 if (!this.replay) throw new Error('this server cannot make a call again yet');
                 return this.replay(job);
               },
+              // Draining, its calls are refused: queued work waits for another server.
+              paused: () => this.drain.active,
+              // Media the first call made for a job that, made again, did not start: failed, so
+              // nothing waits on them as importing.
+              unstarted: async (job: Job) => {
+                for (const made of job.call?.made ?? []) {
+                  const record = await this.media.find(job.owner, made.id);
+                  if (record?.status === 'importing')
+                    await this.media.fail(
+                      job.owner,
+                      record,
+                      new CfError('engine_error', `Job ${job.id}, which was to make it, ended`),
+                    );
+                }
+              },
             },
           }
         : {}),
@@ -637,7 +652,9 @@ export class Runtime {
     await this.ws.records.ready();
     await this.ws.blobs.ready();
     await this.secret();
-    await this.ws.blobs.deletePrefix(this.ws.blobs.keys.cache('frames'));
+    // A render node shares the frame cache with the API nodes: it leaves theirs alone.
+    if (this.config.pool?.role !== 'node')
+      await this.ws.blobs.deletePrefix(this.ws.blobs.keys.cache('frames'));
     this.drain.start();
     if (this.config.standby) return;
     await this.jobs.recover();

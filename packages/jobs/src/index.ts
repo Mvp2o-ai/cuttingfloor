@@ -470,6 +470,13 @@ export interface PoolOptions {
   claimMs?: number;
   /** node: how often it tells the pool what it does. Default 15 s. */
   reportMs?: number;
+  /** While true this server claims nothing (it is draining: its calls would be refused). */
+  paused?: () => boolean;
+  /**
+   * Told of a claimed job whose call, made again, did not start it (it failed its checks now, or
+   * found its result made by another job meanwhile): what the first call made for it is undone.
+   */
+  unstarted?: (job: Job) => Promise<void>;
 }
 
 export interface StartOptions {
@@ -760,7 +767,7 @@ export class JobRunner {
    */
   async #tick(): Promise<void> {
     const pool = this.#pool;
-    if (!pool || this.#ticking) return;
+    if (!pool || this.#ticking || pool.paused?.()) return;
     this.#ticking = true;
     try {
       let free = 1;
@@ -841,6 +848,9 @@ export class JobRunner {
     // The call answered without starting the job (it failed its checks now, or found its result
     // made already): the job ends with that answer.
     if (this.#claiming.delete(id) && !this.#active.has(id)) {
+      await pool
+        .unstarted?.(mine)
+        .catch((error: Error) => process.stderr.write(`pool: ${id}: ${error.message}\n`));
       const now = await this.store.get(id, entry.owner);
       if (now?.status !== 'working') {
         await this.#queueRecords.delete(id);

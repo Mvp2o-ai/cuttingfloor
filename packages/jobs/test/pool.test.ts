@@ -1,7 +1,7 @@
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { asReplay, inCall, Workspace } from '@cuttingfloor/core';
+import { asReplay, inCall, madeMediaId, Workspace } from '@cuttingfloor/core';
 import {
   FileJobStore,
   JOB_QUEUE,
@@ -65,7 +65,13 @@ async function pool(tool: Partial<Tool> = {}) {
     runner.start(job, t.work(key, runner.node), options);
     return job;
   };
-  const server = (node: string, role: 'api' | 'node', release = 'r1', slots = 1) => {
+  const server = (
+    node: string,
+    role: 'api' | 'node',
+    release = 'r1',
+    slots = 1,
+    paused?: () => boolean,
+  ) => {
     const store = new FileJobStore(ws);
     const runner: JobRunner = new JobRunner(store, 4, {
       node,
@@ -75,6 +81,7 @@ async function pool(tool: Partial<Tool> = {}) {
         slots,
         claimMs: 20,
         reportMs: 50,
+        ...(paused ? { paused } : {}),
         replay: (job: Job) =>
           asReplay({ id: job.id, tool: job.tool, call: job.call as NonNullable<Job['call']> }, () =>
             handler(
@@ -268,5 +275,58 @@ describe('render pool', () => {
     expect((await api.cancel(job.id, 'o'))?.status).toBe('cancelled');
     expect(await p.queue.get(job.id)).toBeUndefined();
     p.stop();
+  });
+
+  it('claims nothing while draining, and takes the work up once it no longer drains', async () => {
+    const p = await pool();
+    let draining = true;
+    const api = p.server('api-1', 'api', 'r1', 1, () => draining);
+    await api.startPool();
+    // A short job another API node queued, as a render node had room when it was called.
+    const other = p.server('api-2', 'api');
+    await p.nodes.put('busy', {
+      state: 'ready',
+      release: 'r1',
+      slots: 1,
+      running: 0,
+      seen_at: new Date().toISOString(),
+    });
+    const job = await p.call(other, 'o', 'short', { lane: 'engine', work: 10 });
+    await until(
+      async () => (await other.store.get(job.id, 'o'))?.statusMessage === WAITING_FOR_NODE,
+    );
+    await p.nodes.delete('busy');
+    await new Promise((r) => setTimeout(r, 300));
+    expect((await p.queue.get(job.id))?.state).toBe('queued');
+    expect(p.t.runs.size).toBe(0);
+    draining = false;
+    await until(async () => (await api.store.get(job.id, 'o'))?.status === 'completed');
+    expect(p.t.runs.get('short')).toEqual(['api-1']);
+    p.stop();
+  });
+
+  it('gives each media its own id back when made again, by recipe, in any order', () => {
+    const first = { tool: 'create.stems', args: {} };
+    const made = inCall(first, () => [
+      madeMediaId(() => 'm_drums', 'drums'),
+      madeMediaId(() => 'm_vocals', 'vocals'),
+    ]);
+    expect(made).toEqual(['m_drums', 'm_vocals']);
+    // Made again with only vocals left to make: vocals gets its own id, not drums'.
+    const again = asReplay(
+      {
+        id: 'j_x',
+        tool: 'create.stems',
+        call: {
+          ...first,
+          made: [
+            { id: 'm_drums', key: 'drums' },
+            { id: 'm_vocals', key: 'vocals' },
+          ],
+        },
+      },
+      () => madeMediaId(() => 'm_fresh', 'vocals'),
+    );
+    expect(again).toBe('m_vocals');
   });
 });

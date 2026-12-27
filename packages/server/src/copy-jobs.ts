@@ -1,3 +1,4 @@
+import { outsideCall } from '@cuttingfloor/core';
 import { isMade } from '@cuttingfloor/engine';
 import { CfError } from '@cuttingfloor/schema';
 import type { Runtime } from './runtime.ts';
@@ -64,17 +65,21 @@ export async function copyJob(
   }
   if (await isMade(dest)) return { path: dest };
   const label = `the ${WHAT[what.kind]} of clip ${what.clipId}`;
-  const job = await rt.jobs.store.create({
-    owner: what.owner,
-    tool: what.kind === 'fill' ? 'clip.set_mask' : 'clip.set_speed',
-    meta: {
-      media_id: what.mediaId,
-      ...(what.timelineId ? { timeline_id: what.timelineId } : {}),
-      kind: what.kind,
-      clip_id: what.clipId,
-    },
-    statusMessage: 'queued',
-  });
+  // A copy is the job's own, not the call's that asked for it (clip.set_mask's preview carries
+  // the same tool name): it runs here, beside what waits for it, and is never made again elsewhere.
+  const job = await outsideCall(() =>
+    rt.jobs.store.create({
+      owner: what.owner,
+      tool: what.kind === 'fill' ? 'clip.set_mask' : 'clip.set_speed',
+      meta: {
+        media_id: what.mediaId,
+        ...(what.timelineId ? { timeline_id: what.timelineId } : {}),
+        kind: what.kind,
+        clip_id: what.clipId,
+      },
+      statusMessage: 'queued',
+    }),
+  );
   let settle: { resolve: (p: string) => void; reject: (e: unknown) => void } | undefined;
   const done = new Promise<string>((resolve, reject) => {
     settle = { resolve, reject };

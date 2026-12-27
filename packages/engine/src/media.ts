@@ -633,7 +633,12 @@ export class MediaLibrary {
     const now = new Date().toISOString();
     const record: MediaRecord = {
       // Made again for its job on another server (a render node), a call's media keep their ids.
-      media_id: options.id ?? madeMediaId(() => randomId('m_')),
+      media_id:
+        options.id ??
+        madeMediaId(
+          () => randomId('m_'),
+          'recipe' in source && typeof source.recipe === 'string' ? source.recipe : undefined,
+        ),
       name:
         name ??
         ('path' in source

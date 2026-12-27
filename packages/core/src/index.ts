@@ -51,6 +51,7 @@ export {
   asReplay,
   inCall,
   type JobCall,
+  type MadeMedia,
   madeMediaId,
   outsideCall,
   replaying,
