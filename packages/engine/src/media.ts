@@ -10,6 +10,7 @@ import {
   floorChanged,
   isExisting,
   isMissing,
+  madeMediaId,
   ownerKey,
   randomId,
   secondsToTicks,
@@ -631,7 +632,8 @@ export class MediaLibrary {
   ): Promise<MediaRecord> {
     const now = new Date().toISOString();
     const record: MediaRecord = {
-      media_id: options.id ?? randomId('m_'),
+      // Made again for its job on another server (a render node), a call's media keep their ids.
+      media_id: options.id ?? madeMediaId(() => randomId('m_')),
       name:
         name ??
         ('path' in source

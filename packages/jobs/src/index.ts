@@ -10,6 +10,19 @@ import {
 } from '@cuttingfloor/core';
 import { CfError, KEEP_MS, type ToolError } from '@cuttingfloor/schema';
 
+export {
+  hasRoom,
+  JOB_QUEUE,
+  NODE_SEEN_MS,
+  POOL_LANES,
+  POOL_NODES,
+  POOL_RELEASE,
+  type PoolNode,
+  poolDemand,
+  type QueueEntry,
+  WORKER_ENV,
+} from './pool.ts';
+
 /**
  * The durable job store. One record serves two surfaces: MCP Tasks
  * (`io.modelcontextprotocol/tasks`) and the job.get/list/cancel tools; job id = task id.

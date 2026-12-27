@@ -48,6 +48,15 @@ export {
   xmlEscape,
 } from './interchange/index.ts';
 export {
+  asReplay,
+  inCall,
+  type JobCall,
+  madeMediaId,
+  outsideCall,
+  replaying,
+  takeJobCall,
+} from './job-call.ts';
+export {
   applyScoreEdit,
   checkScore,
   findPart,

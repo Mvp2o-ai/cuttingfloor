@@ -1,0 +1,118 @@
+import { defineCollection, type Records } from '@cuttingfloor/core';
+
+/**
+ * The render pool's records (contract: plans/render-pool/CONTRACT.md). Servers that take calls
+ * (API nodes) leave long work in the queue; render nodes, servers that exist only while there is
+ * such work, claim it and run it by making its tool call again. One record store holds it all.
+ */
+
+/** The lanes whose work a render node can take: CPU work and the motion sandbox's. */
+export const POOL_LANES = ['engine', 'heavy', 'sandbox'] as const;
+
+/** A job waiting for a server of the pool, or run by one; removed when the job ends. */
+export interface QueueEntry {
+  owner: string;
+  tool: string;
+  lane: (typeof POOL_LANES)[number];
+  /** Reads at most the short-job seconds: an API node may run it when no render node has room. */
+  short: boolean;
+  state: 'queued' | 'claimed';
+  /** The server that claimed it ('' while queued). */
+  node: string;
+  createdAt: string;
+  claimedAt?: string;
+  /** 1 the first time; a job whose server was lost is queued again once, as attempt 2. */
+  attempt: number;
+  /** The owner's jobs at once across every server (their plan's fairness cap), when they have one. */
+  ownerLimit?: number;
+}
+
+export const JOB_QUEUE = defineCollection<QueueEntry>({
+  name: 'job_queue',
+  scope: 'global',
+  fs: { dir: 'job-queue' },
+});
+
+/** A render node: the scaler writes what it made, the node what it does (its heartbeat). */
+export interface PoolNode {
+  provider?: string;
+  provider_id?: string;
+  type?: string;
+  ip?: string;
+  created_at?: string;
+  deleted_at?: string;
+  state?: 'booting' | 'ready' | 'draining' | 'gone';
+  env_token_hash?: string;
+  release?: string;
+  slots?: number;
+  running?: number;
+  seen_at?: string;
+  ready_at?: string;
+}
+
+export const POOL_NODES = defineCollection<PoolNode>({
+  name: 'pool_nodes',
+  scope: 'global',
+  fs: { dir: 'pool-nodes' },
+});
+
+/** The release API nodes serve now (id `current`): render nodes of another release take no work. */
+export const POOL_RELEASE = defineCollection<{ release: string; at: string }>({
+  name: 'pool_release',
+  scope: 'global',
+  fs: { dir: 'pool-release' },
+});
+
+/** A render node not heard from for this long has no room, whatever it last said. */
+export const NODE_SEEN_MS = 45_000;
+
+/**
+ * The environment a render node gets (and nothing else from the API node's): its records, files
+ * and signed links. No account, payment, mail or provider secrets: a node runs users' HTML.
+ */
+export const WORKER_ENV = [
+  'CUTTINGFLOOR_RECORDS',
+  'CUTTINGFLOOR_MONGODB_HOST',
+  'CUTTINGFLOOR_MONGODB_USER',
+  'CUTTINGFLOOR_MONGODB_PASSWORD',
+  'CUTTINGFLOOR_MONGODB_DB',
+  'CUTTINGFLOOR_BLOBS',
+  'CUTTINGFLOOR_S3_ENDPOINT',
+  'CUTTINGFLOOR_S3_REGION',
+  'CUTTINGFLOOR_S3_BUCKET',
+  'CUTTINGFLOOR_S3_ACCESS_KEY_ID',
+  'CUTTINGFLOOR_S3_SECRET_ACCESS_KEY',
+  'CUTTINGFLOOR_S3_CHECKSUM',
+  'CUTTINGFLOOR_URL_SECRET',
+  'CUTTINGFLOOR_PUBLIC_URL',
+  'CUTTINGFLOOR_ACCOUNT_URL',
+  'CUTTINGFLOOR_DEMO_OWNER',
+] as const;
+
+/** Whether a render node can take a job now, by what it last said of itself. */
+export function hasRoom(node: PoolNode, release: string, now = Date.now()): boolean {
+  return (
+    node.state === 'ready' &&
+    node.release === release &&
+    Date.parse(node.seen_at ?? '') > now - NODE_SEEN_MS &&
+    (node.running ?? 0) < (node.slots ?? 0)
+  );
+}
+
+/** The work the pool has: what waits, what waits that only a render node may take, what runs. */
+export async function poolDemand(records: Records): Promise<{
+  queued: number;
+  queuedLong: number;
+  claimed: number;
+  byNode: Record<string, number>;
+}> {
+  const entries = (await records.collection(JOB_QUEUE).find()).map((e) => e.value);
+  const byNode: Record<string, number> = {};
+  for (const e of entries) if (e.state === 'claimed') byNode[e.node] = (byNode[e.node] ?? 0) + 1;
+  return {
+    queued: entries.filter((e) => e.state === 'queued').length,
+    queuedLong: entries.filter((e) => e.state === 'queued' && !e.short).length,
+    claimed: entries.filter((e) => e.state === 'claimed').length,
+    byNode,
+  };
+}
