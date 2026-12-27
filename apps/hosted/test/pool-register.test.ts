@@ -117,7 +117,11 @@ function deps(ssh: PoolDeps['ssh'], yes = true): PoolDeps & { lines: string[] } 
   };
 }
 
-const consent = { owner: 'api-apifunnel-ai', consentBy: 'the box owner (test)' };
+const consent = {
+  owner: 'api-apifunnel-ai',
+  consentBy: 'the box owner (test)',
+  trustedBy: 'Ken (test)',
+};
 
 describe('cuttingfloor pool register', () => {
   it('writes the confirmed candidate and a booting node, and the box fetches its env once', async () => {
@@ -135,6 +139,7 @@ describe('cuttingfloor pool register', () => {
       headroom: { cpus: 4, memoryGb: 16 },
       owner: 'api-apifunnel-ai',
       consent: { by: 'the box owner (test)' },
+      trusted_with_prod_keys: { by: 'Ken (test)' },
     });
     expect(candidate?.probe?.facts).toMatchObject({ cpus: 16, docker: '27.3.1' });
     const node = await records.collection(POOL_NODES).get('box-1');
@@ -162,14 +167,20 @@ describe('cuttingfloor pool register', () => {
     expect(d.lines.join('\n')).not.toContain(token);
   });
 
-  it('writes nothing unless a person confirms', async () => {
+  it('writes nothing unless a person confirms the production keys, then the box', async () => {
     const b = box();
     await expect(
       register(deps(b.ssh, false), 'root@box', { name: 'box-1', ip: BOX_IP, ...consent }),
-    ).rejects.toThrow('not confirmed');
+    ).rejects.toThrow('production keys not confirmed');
+    const second = deps(b.ssh);
+    let asked = 0;
+    second.confirm = async () => ++asked === 1;
+    await expect(
+      register(second, 'root@box', { name: 'box-1', ip: BOX_IP, ...consent }),
+    ).rejects.toThrow('Not registered: not confirmed');
     expect(await records.collection(POOL_CANDIDATES).find()).toHaveLength(0);
     expect(await records.collection(POOL_NODES).find()).toHaveLength(0);
-    expect(b.scripts).toHaveLength(1);
+    expect(b.scripts).toHaveLength(2);
   });
 
   it('refuses a box with no Docker, and installs nothing there', async () => {
@@ -213,6 +224,7 @@ describe('the pool admin routes', () => {
     caps: { cpus: 8, memoryGb: 24, slots: 2 },
     headroom: { cpus: 4, memoryGb: 16 },
     consent: { by: 'x', at: '2026-12-27T00:00:00Z' },
+    trusted_with_prod_keys: { by: 'y', at: '2026-12-27T00:00:00Z' },
   };
   const put = (name: string, body: unknown, key = KEY) =>
     fetch(`${base}/pool/admin/candidates/${name}`, {
@@ -222,7 +234,7 @@ describe('the pool admin routes', () => {
     });
 
   it('answers only an admin key', async () => {
-    expect((await put('box', borrowed, 'cfa_other')).status).toBe(401);
+    expect((await put('box-a', borrowed, 'cfa_other')).status).toBe(401);
     expect((await fetch(`${base}/pool/admin/candidates`)).status).toBe(401);
     expect(await records.collection(POOL_CANDIDATES).find()).toHaveLength(0);
   });
@@ -233,10 +245,13 @@ describe('the pool admin routes', () => {
       { ...borrowed, consent: undefined },
       { ...borrowed, caps: { slots: 2 } },
       { ...borrowed, hostname: 'mcp-node-0' },
+      { ...borrowed, trusted_with_prod_keys: undefined },
     ];
-    for (const body of bad) expect((await put('box', body)).status).toBe(400);
+    for (const body of bad) expect((await put('box-a', body)).status).toBe(400);
+    // A borrowed box's name is neutral: /healthz/pool shows it to anyone.
+    expect((await put('mcp-node-0', borrowed)).status).toBe(400);
     expect(await records.collection(POOL_CANDIDATES).find()).toHaveLength(0);
-    expect((await put('box', borrowed)).status).toBe(200);
+    expect((await put('box-a', borrowed)).status).toBe(200);
   });
 
   it('never touches a server the scaler made', async () => {

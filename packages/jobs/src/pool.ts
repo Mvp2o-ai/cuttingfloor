@@ -92,6 +92,11 @@ export interface Candidate {
   /** A borrowed box's owner, and their yes. */
   owner?: string;
   consent?: { by: string; at: string; note?: string };
+  /**
+   * A borrowed box's node holds the pool's record store, file store and link-signing keys for as
+   * long as it is registered: who decided this box may, and when. Only a person sets it.
+   */
+  trusted_with_prod_keys?: { by: string; at: string };
   /** What the probe measured when it was registered. */
   probe?: { at: string; facts: Record<string, unknown> };
 }

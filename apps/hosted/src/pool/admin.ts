@@ -49,9 +49,16 @@ const candidateSchema = z
         note: z.string().max(500).optional(),
       })
       .optional(),
+    trusted_with_prod_keys: z.object({ by: z.string().min(1).max(200), at: z.string() }).optional(),
     probe: z.object({ at: z.string(), facts: z.record(z.string(), z.unknown()) }).optional(),
   })
   .strict();
+
+/**
+ * A borrowed box's name: neutral (`box-…`), so /healthz/pool, which anyone may read, names no
+ * one's server.
+ */
+const BOX_NAME = /^box-[a-z0-9-]{1,58}$/;
 
 /** Why a candidate may not be written as it is, or undefined. */
 export function candidateProblem(c: Candidate): string | undefined {
@@ -63,6 +70,9 @@ export function candidateProblem(c: Candidate): string | undefined {
     return "A candidate that keeps headroom can't take the sandbox lane: its containers run outside the worker's caps";
   if (c.kind === 'borrowed' && !c.consent)
     return "A borrowed box needs its owner's consent (consent.by, consent.at)";
+  // Its worker holds the pool's record store, file store and signing keys until it is stopped.
+  if (c.kind === 'borrowed' && !c.trusted_with_prod_keys)
+    return "A borrowed box's node holds production keys: a person must say it may (trusted_with_prod_keys.by, .at)";
   return undefined;
 }
 
@@ -117,7 +127,11 @@ export function poolAdminRoutes(options: {
       const parsed = candidateSchema.safeParse(await body(req));
       if (!parsed.success) return fail(res, 400, 'bad_request', z.prettifyError(parsed.error));
       const candidate = parsed.data as Candidate;
-      const problem = candidateProblem(candidate);
+      const problem =
+        candidateProblem(candidate) ??
+        (candidate.kind === 'borrowed' && !BOX_NAME.test(candidateName)
+          ? 'A borrowed box is named box-…: /healthz/pool shows node names to anyone'
+          : undefined);
       if (problem) return fail(res, 400, 'bad_request', problem);
       await candidates.put(candidateName, candidate);
       return json(res, 200, { name: candidateName, ...candidate });

@@ -11,6 +11,8 @@ import type { Candidate } from '@cuttingfloor/jobs';
 //                                    box's render node, which fetches its own environment once
 //   unregister <name> --host …       it takes nothing new, finishes what it runs, then stops
 //   list                             the candidates and their nodes
+// A registered box's node keeps the environment it fetched once (the record store, file store
+// and link-signing keys): after any of those keys is rotated, unregister and register it again.
 
 const BORROWED = new URL('../../../../deploy/hetzner/pool/borrowed/', import.meta.url);
 const GB = 1024 ** 2; // kB in a GB
@@ -148,6 +150,8 @@ export async function register(
     owner: string;
     consentBy: string;
     consentNote?: string;
+    /** Who decided this box may hold production keys (asked for with its own yes). */
+    trustedBy: string;
     /** A candidate a person wrote or edited (`probe` prints one), in place of the recommendation. */
     candidate?: Candidate;
   } & Parameters<typeof probe>[2],
@@ -162,11 +166,18 @@ export async function register(
       at: new Date().toISOString(),
       ...(options.consentNote ? { note: options.consentNote } : {}),
     },
+    trusted_with_prod_keys: { by: options.trustedBy, at: new Date().toISOString() },
     probe: { at: new Date().toISOString(), facts: { ...probed.facts } },
   };
   if (!options.candidate && probed.blockers.length)
     throw new Error(`Not registered: ${probed.blockers.join('; ')}`);
   deps.print(JSON.stringify({ name: options.name, ...candidate, probe: undefined }, null, 2));
+  if (
+    !(await deps.confirm(
+      `${target}'s render node will hold production keys (records, files, link signing) until it is unregistered, and keep them across key rotations until it is registered again. ${options.trustedBy} decided it may: is that so?`,
+    ))
+  )
+    throw new Error('Not registered: production keys not confirmed');
   if (!(await deps.confirm(`Register ${target} as ${options.name}, and start its render node?`)))
     throw new Error('Not registered: not confirmed');
   await admin(deps, 'PUT', `/pool/admin/candidates/${options.name}`, candidate);
@@ -259,7 +270,8 @@ export function cliDeps(env: NodeJS.ProcessEnv): PoolDeps {
 
 const USAGE =
   'usage: cuttingfloor pool probe <ssh-target> [--far] [--peak-cpus N] [--peak-memory-gb N]\n' +
-  '       cuttingfloor pool register <ssh-target> --name N --ip A --owner O --consent-by B [--consent-note T] [--candidate file.json]\n' +
+  '       cuttingfloor pool register <ssh-target> --name N --ip A --owner O --consent-by B --trusted-with-prod-keys-by P [--consent-note T] [--candidate file.json]\n' +
+  '       (a box keeps the keys it fetched: after a key rotation, unregister and register it again)\n' +
   '       cuttingfloor pool unregister <name> --host <ssh-target> [--now]\n' +
   '       cuttingfloor pool list';
 
@@ -273,7 +285,10 @@ export async function poolCommand(args: string[], env: NodeJS.ProcessEnv): Promi
     if (!w.startsWith('--')) continue;
     const next = words[i + 1];
     if (next === undefined || next.startsWith('--')) flags.set(w.slice(2), 'true');
-    else flags.set(w.slice(2), (i++, next));
+    else {
+      flags.set(w.slice(2), next);
+      i++;
+    }
   }
   const target = first && !first.startsWith('--') ? first : undefined;
   const numberFlag = (k: string) => (flags.has(k) ? Number(flags.get(k)) : undefined);
@@ -310,6 +325,7 @@ export async function poolCommand(args: string[], env: NodeJS.ProcessEnv): Promi
       ip: need('ip'),
       owner: need('owner'),
       consentBy: need('consent-by'),
+      trustedBy: need('trusted-with-prod-keys-by'),
       ...(flags.get('consent-note') ? { consentNote: flags.get('consent-note') as string } : {}),
       ...(file ? { candidate: JSON.parse(await readFile(file, 'utf8')) as Candidate } : {}),
     });
