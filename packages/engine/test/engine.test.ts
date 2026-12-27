@@ -197,6 +197,19 @@ describe('MLT compiler', () => {
     expect(xml).not.toMatch(/ante|post|melt_file|xml:/);
   });
 
+  it('compiles only the sound tracks for a sound-only render: no picture is opened', () => {
+    const xml = compileMlt(doc, {
+      width: 640,
+      height: 360,
+      sources: new Map([[id, pic]]),
+      soundOnly: true,
+    });
+    expect(xml).toContain(
+      '<producer id="m_aaaaaaaaaaaaaaaaaaaaaaaaaa_a"><property name="mlt_service">avformat</property><property name="resource">/a</property><property name="video_index">-1</property>',
+    );
+    expect(xml).not.toMatch(/_v"|qtblend/);
+  });
+
   it('renders frame lists as a playlist of single frames', () => {
     const xml = compileMlt(doc, {
       width: 640,

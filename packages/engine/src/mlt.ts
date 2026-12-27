@@ -68,6 +68,8 @@ export interface CompileOptions {
   fontsDir?: string;
   /** Character widths of the faces text that breaks its own lines (max_lines) is set in. */
   measure?: AssOptions['measure'];
+  /** Only the sound tracks (an audio-only export): no picture is opened, composited or drawn. */
+  soundOnly?: boolean;
 }
 
 /**
@@ -171,6 +173,7 @@ export function compileMlt(doc: TimelineDoc, options: CompileOptions): string {
       length,
       clear: false,
       ...(options.range ? { range: options.range } : {}),
+      ...(options.soundOnly ? { kind: 'audio' as const } : {}),
     }),
   );
   x.push(...producers, ...compiled);
@@ -208,7 +211,10 @@ export function compileMlt(doc: TimelineDoc, options: CompileOptions): string {
       length: number;
       clear: boolean;
       range?: { start: number; end: number };
-      /** A nested use plays only its picture or only its sound: the other tracks are left out. */
+      /**
+       * A nested use (or a sound-only render) plays only its picture or only its sound: the
+       * other tracks are left out.
+       */
       kind?: 'video' | 'audio';
     },
   ): string[] {
@@ -632,7 +638,8 @@ export async function writeMltProject(
       await symlink(src.path, join(fontsDir, `${id}${extname(src.path) || '.ttf'}`));
   }
   const files = new Map<string, string>();
-  const measure = options.measure ?? (await textMeasures(doc, options.sources));
+  const measure =
+    options.measure ?? (options.soundOnly ? undefined : await textMeasures(doc, options.sources));
   await writeFile(
     join(dir, 'timeline.mlt'),
     compileMlt(doc, {

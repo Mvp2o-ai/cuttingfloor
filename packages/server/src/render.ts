@@ -99,6 +99,7 @@ export async function addPasses(
     for (const t of body.tracks)
       for (const c of t.clips) {
         if (!c.enabled || c.type !== 'media') continue;
+        if (fills.picture === false && c.kind === 'video') continue;
         const media = sources.get(c.media_id);
         const key = sourceKey(c, doc.sequence);
         if (!media || key === c.media_id || sources.has(key)) continue;
@@ -209,6 +210,8 @@ export interface FillOptions {
   waiting?: (on: boolean, message: string) => void;
   /** Inside a job: waits for a copy out of its job slot (JobContext.aside). */
   aside?: <T>(wait: Promise<T>) => Promise<T>;
+  /** false for sound-only renders (WAV, MP3): no clip's picture needs a copy. */
+  picture?: boolean;
 }
 
 /**
