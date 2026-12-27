@@ -1891,6 +1891,89 @@ describe.skipIf(!engines)('end to end with FFmpeg and MLT', () => {
       expect(most).toBeLessThanOrEqual(8);
     }, 240_000);
 
+    it('renders a long chain of retimed clips keeping only the clips playing open', async () => {
+      // A retimed clip is a chain of its own whose timeremap link held its last source frame,
+      // and so its decoder, until the render ended: a chain of 30 kept all 30 decoding (MLT 7.30,
+      // fixed in tools/mlt/timeremap-release.patch).
+      const n = 30;
+      const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {
+        name: 'retimed chain',
+        sequence: { width: 640, height: 360, fps: { num: 25, den: 1 } },
+      });
+      const ops: Array<{ tool: string; args: Record<string, unknown> }> = [];
+      for (let i = 0; i < n; i++) {
+        ops.push({
+          tool: 'clip.add',
+          args: { track_id: 't1', media_id: media.av, source_in_seconds: 1, source_out_seconds: 2 },
+        });
+        // One clip ramps its speed; the rest play a little fast.
+        ops.push({
+          tool: 'clip.set_speed',
+          args: {
+            clip_id: { $ref: `ops[${i * 2}].clip_id` },
+            ...(i === n / 2
+              ? {
+                  curve: [
+                    { at_fraction: 0, rate: 1 },
+                    { at_fraction: 0.5, rate: 2 },
+                    { at_fraction: 1, rate: 1 },
+                  ],
+                }
+              : { rate: 1.02 }),
+          },
+        });
+      }
+      for (let i = 0; i < n - 1; i++)
+        ops.push({
+          tool: 'transition.add',
+          args: {
+            clip_id: { $ref: `ops[${i * 2}].clip_id` },
+            kind: 'dissolve',
+            duration_seconds: 0.2,
+            mode: 'handles',
+          },
+        });
+      const chain = await ok<{ timeline_id: string }>(client, 'edit.batch', {
+        timeline_id,
+        preview: 'none',
+        ops,
+      });
+      // Every chain opens the source file on its own: the handles melt holds on it, at their most.
+      const isSource = (to: string) =>
+        to.startsWith(env.dir) && !to.startsWith(env.exportsDir) && !to.includes('retimed-chain');
+      let most = 0;
+      let watching = true;
+      const watch = (async () => {
+        while (watching) {
+          for (const pid of await readdir('/proc').catch(() => [] as string[])) {
+            if (!/^\d+$/.test(pid)) continue;
+            const cmd = await readFile(`/proc/${pid}/cmdline`, 'utf8').catch(() => '');
+            if (!cmd.startsWith('melt\0') || !cmd.includes('cf-export-')) continue;
+            let open = 0;
+            for (const fd of await readdir(`/proc/${pid}/fd`).catch(() => [] as string[])) {
+              if (isSource(await readlink(`/proc/${pid}/fd/${fd}`).catch(() => ''))) open++;
+            }
+            most = Math.max(most, open);
+          }
+          await new Promise((r) => setTimeout(r, 25));
+        }
+      })();
+      const started = await ok<{ job_id: string }>(client, 'export.video', {
+        timeline_id: chain.timeline_id,
+        preset: 'mp4_h264_fast',
+        filename: 'retimed-chain',
+      });
+      const done = await waitJob(started.job_id);
+      watching = false;
+      await watch;
+      if (done.error) throw new Error(`export failed: ${JSON.stringify(done.error)}`);
+      const result = done.result as { frames: number; duration_seconds: number };
+      expect(result.frames).toBe(Math.round(result.duration_seconds * 25));
+      // 30 picture and 30 sound chains, two handles each, held 120 open before.
+      expect(most).toBeGreaterThan(0);
+      expect(most).toBeLessThanOrEqual(24);
+    }, 240_000);
+
     it('refuses an export when the disk is below the space exports leave free', async () => {
       const { timeline_id } = await ok<{ timeline_id: string }>(client, 'timeline.create', {
         name: 'disk reserve',
