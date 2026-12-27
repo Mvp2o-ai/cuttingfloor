@@ -203,7 +203,11 @@ describe('cuttingfloor pool unregister', () => {
     await nodes.update('box-1', { set: { state: 'ready', running: 1 } });
     const d = deps(b.ssh);
     const stopping = unregister(d, 'box-1', { host: 'root@box', pollMs: 20 });
-    await new Promise((r) => setTimeout(r, 100));
+    // It has drained the node and seen it still running a job.
+    for (const end = Date.now() + 5000; !d.lines.some((l) => l.includes('still running')); ) {
+      if (Date.now() > end) throw new Error('unregister never waited on the running job');
+      await new Promise((r) => setTimeout(r, 10));
+    }
     expect((await records.collection(POOL_CANDIDATES).get('box-1'))?.enabled).toBe(false);
     expect((await nodes.get('box-1'))?.state).toBe('draining');
     // Still running: the box was not stopped.
@@ -268,6 +272,24 @@ describe('the pool admin routes', () => {
     expect((await post('cf-pool-1/drain')).status).toBe(409);
     expect((await post('cf-pool-1/gone')).status).toBe(409);
     expect((await records.collection(POOL_NODES).get('cf-pool-1'))?.state).toBe('ready');
+  });
+
+  it("names a borrowed box's node as its candidate, and nothing else", async () => {
+    expect((await put('box-a', borrowed)).status).toBe(200);
+    const post = (id: string) =>
+      fetch(`${base}/pool/admin/nodes/${id}`, {
+        method: 'POST',
+        headers: { authorization: `Bearer ${KEY}`, 'content-type': 'application/json' },
+        body: JSON.stringify({ candidate: 'box-a', ip: BOX_IP }),
+      });
+    expect((await post('kens-laptop')).status).toBe(400);
+    expect(await records.collection(POOL_NODES).get('kens-laptop')).toBeUndefined();
+    const ok = await post('box-a');
+    expect(ok.status).toBe(200);
+    expect(await records.collection(POOL_NODES).get('box-a')).toMatchObject({
+      candidate: 'box-a',
+      state: 'booting',
+    });
   });
 });
 

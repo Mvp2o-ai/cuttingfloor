@@ -169,6 +169,9 @@ export function poolAdminRoutes(options: {
       const candidate = await candidates.get(parsed.data.candidate);
       if (!candidate || candidate.kind === 'rented')
         return fail(res, 400, 'bad_request', `No registered candidate ${parsed.data.candidate}`);
+      // A borrowed box's node is its candidate, by name: only box-… names reach /healthz/pool.
+      if (candidate.kind === 'borrowed' && id !== parsed.data.candidate)
+        return fail(res, 400, 'bad_request', `A borrowed box's node is named as its candidate`);
       const release = (await options.records.collection(POOL_RELEASE).get('current'))?.release;
       if (!release) return fail(res, 503, 'unavailable', 'No release is written yet');
       const token = randomBytes(32).toString('base64url');
