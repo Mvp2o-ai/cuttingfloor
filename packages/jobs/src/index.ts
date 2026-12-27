@@ -50,6 +50,12 @@ export interface Job {
 
 export const JOB_TTL_MS = KEEP_MS.job;
 
+/**
+ * The meta key a job sets (JobContext.note) once an outside provider has taken a call it bills
+ * for, with what the provider calls it (`sync:<generation id>`).
+ */
+export const PAID_CALL = 'paid_call';
+
 /** A job's record: `owners/{owner}/jobs/{job_id}.json` on the filesystem. */
 export const JOBS = defineCollection<Job>({
   name: 'jobs',
@@ -147,15 +153,17 @@ export class FileJobStore {
 
   /**
    * The job a repeat call with the same idempotency key should return: the earlier one while it
-   * runs or once it succeeded. One that ended in an error, failed or was cancelled made nothing
-   * to protect, so the caller starts a fresh job (a render that failed for a moment is retried).
+   * runs or once it succeeded. One that failed or was cancelled, or ended in an error before any
+   * paid call to an outside provider (meta.paid_call), made nothing to protect, so the caller
+   * starts a fresh job (a render that failed for a moment is retried). An error after a paid call
+   * answers again, so a retry with the same key never pays the provider twice.
    */
   async findIdempotent(owner: string, tool: string, key: string): Promise<Job | undefined> {
     const index = await this.#keys(owner).get(keyId(tool, key));
     if (!index) return undefined;
     const job = await this.get(index.job_id, owner);
-    if (!job || job.status === 'failed' || job.status === 'cancelled' || job.result?.isError)
-      return undefined;
+    if (!job || job.status === 'failed' || job.status === 'cancelled') return undefined;
+    if (job.result?.isError && job.meta?.[PAID_CALL] === undefined) return undefined;
     return job;
   }
 
@@ -259,6 +267,8 @@ export interface JobContext {
    * next free slot again, ahead of jobs that have not started, and goes on.
    */
   aside<T>(wait: Promise<T>): Promise<T>;
+  /** Keeps facts about its work on the job's record (meta), written before it resolves. */
+  note(meta: Record<string, string>): Promise<void>;
 }
 
 export type JobWork = (ctx: JobContext) => Promise<JobResult>;
@@ -273,6 +283,7 @@ export function inlineJobContext(signal: AbortSignal): JobContext {
     alive: none,
     waiting: none,
     aside: (wait) => wait,
+    note: async () => undefined,
   };
 }
 
@@ -1003,6 +1014,9 @@ export class JobRunner {
           active.lastMove = Date.now();
         },
         aside,
+        note: async (meta) => {
+          await save({ meta: { ...active.latest().meta, ...meta } });
+        },
       };
       const result = await currentJob.run(ctx, () =>
         this.#around ? this.#around(ctx, () => work(ctx)) : work(ctx),
