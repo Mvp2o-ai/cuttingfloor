@@ -506,7 +506,8 @@ export async function analyzeTimelinePicture(
         await rm(dir, { recursive: true, force: true });
       }
     },
-    admit,
+    // look waits on the judgment service, with this server's own key: render nodes hold none.
+    args.kind === 'look' ? { ...admit, lane: 'remote' } : admit,
   );
   return jobReply(job);
 }

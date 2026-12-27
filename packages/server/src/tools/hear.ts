@@ -170,7 +170,8 @@ export function registerHearTools(server: ToolHost, deps: ServerDeps): void {
             note: HEAR_NOTE,
           }) as never;
         },
-        { ...admit, work: seconds },
+        // It waits on the hearing model, with this server's own key: render nodes hold none.
+        { ...admit, lane: 'remote', work: seconds },
       );
       return jobReply(job);
     }),

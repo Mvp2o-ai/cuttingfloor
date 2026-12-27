@@ -374,6 +374,8 @@ export function jobAlive(): void {
  * create.stems), in its own slots so engine work never waits behind one. sandbox: work the motion
  * sandbox does (create.motion, create.still), which queues there instead. remote: work that
  * mostly waits on another service (a lip-sync provider, judgment calls), which holds no CPU here.
+ * Work that calls a provider with a key is remote: render nodes of the pool hold no keys, and they
+ * take only the other lanes.
  */
 export type JobLane = 'engine' | 'sandbox' | 'heavy' | 'remote';
 
