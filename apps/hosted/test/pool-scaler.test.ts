@@ -442,6 +442,26 @@ describe('a node through its life', () => {
     expect(hetzner.servers.some((s) => s.name === name)).toBe(false);
   });
 
+  it('starts no node for the jobs a draining node still runs (a deploy during a pool job)', async () => {
+    const name = await started();
+    clock += 3 * MIN;
+    await queue(2, false, 'claimed', name);
+    await heartbeat(name, 2);
+    await scaler.tick();
+    expect(hetzner.creates).toHaveLength(1);
+    await records.collection(POOL_RELEASE).put('current', { release: `${RELEASE}-next`, at: '' });
+    await scaler.tick();
+    await scaler.tick();
+    expect((await records.collection(POOL_NODES).get(name))?.state).toBe('draining');
+    // Nothing waits: the two jobs finish where they run, so no new server is made.
+    expect(hetzner.creates).toHaveLength(1);
+    // Work that does wait starts a node on the new release.
+    await queue(1);
+    await scaler.tick();
+    expect(hetzner.creates).toHaveLength(2);
+    expect((await live()).find((e) => e.id !== name)?.value.release).toBe(`${RELEASE}-next`);
+  });
+
   it('deletes a node silent for 5 minutes, and one not ready 15 minutes after it was made', async () => {
     const name = await started();
     clock += 2 * MIN;
