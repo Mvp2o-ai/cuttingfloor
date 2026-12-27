@@ -350,6 +350,29 @@ describe('starting render nodes', () => {
     await scaler.tick();
     expect(alerts).toHaveLength(2);
     expect((await records.collection(POOL_ALERTS).find()).length).toBe(2);
+
+    // At the cap the node takes no more work but finishes what it runs.
+    const [node] = await live();
+    const name = node?.id ?? '';
+    clock = T0 + 30 * MIN;
+    await heartbeat(name, 1);
+    await scaler.tick();
+    expect((await records.collection(POOL_NODES).get(name))?.state).toBe('draining');
+    expect(hetzner.servers.some((s) => s.name === name)).toBe(true);
+    // 39 hours with its own: it would start the 40th, so it goes, running or not, and says so.
+    await nodes.put('cf-pool-old5', {
+      provider: 'hetzner',
+      provider_id: '6',
+      type: 'cpx62',
+      created_at: '2026-12-27T07:00:00Z',
+      deleted_at: '2026-12-27T09:30:00Z',
+      state: 'gone',
+    });
+    clock = T0 + 56 * MIN;
+    await heartbeat(name, 1);
+    await scaler.tick();
+    expect(hetzner.servers.some((s) => s.name === name)).toBe(false);
+    expect(alerts.map((a) => a.key)).toContain(`cut-${name}`);
   });
 });
 

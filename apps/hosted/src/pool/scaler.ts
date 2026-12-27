@@ -273,6 +273,11 @@ export class Scaler {
     }
     // Past the day's hours and their one hour more per node: no hour is started beyond it.
     if (lastMinutes && at.used + 1 > POOL_DAY_HOURS + POOL_MAX_NODES) {
+      if (running > 0)
+        await this.#alert(`cut-${name}`, 'A render server was deleted while running jobs', [
+          `${name} ran ${running} job(s) when the day's node-hours (${POOL_DAY_HOURS}, and one hour more per server) ran out, so it was deleted.`,
+          'Its jobs go back to the queue and start again from the beginning tomorrow (UTC), on a new server; a job already run twice ends interrupted instead.',
+        ]);
       await this.#delete(server, "the day's node-hours are used");
       return this.#gone(name, now);
     }
