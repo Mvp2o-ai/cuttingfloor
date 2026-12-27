@@ -23,7 +23,6 @@ import {
   POOL_LANES,
   POOL_NODES,
   POOL_RELEASE,
-  POOL_START_FAILURE,
   type QueueEntry,
 } from './pool.ts';
 

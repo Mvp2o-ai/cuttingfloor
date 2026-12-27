@@ -6,7 +6,9 @@ import {
   POOL_CANDIDATES,
   POOL_NODES,
   POOL_RELEASE,
+  POOL_START_FAILURE,
   type PoolNode,
+  type PoolStartFailure,
   type QueueEntry,
 } from './pool.ts';
 
@@ -23,21 +25,25 @@ export interface PoolView {
   candidates: ReadonlyMap<string, Candidate>;
   nodes: readonly { id: string; value: PoolNode }[];
   entries: readonly { id: string; value: QueueEntry }[];
+  /** The scaler's last failed start, while it waits to retry (`pool_start_failure`). */
+  startFailure?: PoolStartFailure;
 }
 
 /** Reads the records the policy needs. */
 export async function readPoolView(records: Records): Promise<PoolView> {
-  const [release, candidates, nodes, entries] = await Promise.all([
+  const [release, candidates, nodes, entries, startFailure] = await Promise.all([
     records.collection(POOL_RELEASE).get('current'),
     records.collection(POOL_CANDIDATES).find(),
     records.collection(POOL_NODES).find(),
     records.collection(JOB_QUEUE).find(),
+    records.collection(POOL_START_FAILURE).get('current'),
   ]);
   return {
     release: release?.release,
     candidates: new Map(candidates.map((c) => [c.id, c.value])),
     nodes,
     entries,
+    ...(startFailure ? { startFailure } : {}),
   };
 }
 
@@ -94,17 +100,25 @@ export interface OpenNode {
   node: PoolNode;
   candidate: Candidate;
   free: number;
+  /**
+   * An API node while the pool can't start a render node (its last start failed and it waits to
+   * retry): it takes long work of its lanes too, as the last rung, so nothing waits on a pool
+   * that can't grow.
+   */
+  fallback: boolean;
 }
 
 /** The nodes that qualify and have a free slot, first by priority. */
 export function openNodes(view: PoolView, now: number): OpenNode[] {
   const claimed = claimedByNode(view);
+  const failing = view.startFailure !== undefined && Date.parse(view.startFailure.until) > now;
   const open: OpenNode[] = [];
   for (const { id, value } of view.nodes) {
     const candidate = value.candidate ? view.candidates.get(value.candidate) : undefined;
     if (!candidate || !qualifies(candidate, value, view.release, now)) continue;
     const free = (value.slots ?? 0) - (claimed.get(id) ?? 0);
-    if (free > 0) open.push({ id, node: value, candidate, free });
+    const fallback = failing && candidate.kind === 'api';
+    if (free > 0) open.push({ id, node: value, candidate, free, fallback });
   }
   return open.sort((a, b) => a.candidate.priority - b.candidate.priority);
 }
@@ -130,9 +144,23 @@ export function mayClaimAmong(
   entry: Pick<QueueEntry, 'lane' | 'short'>,
   me: string,
 ): boolean {
-  const taking = open.filter((n) => n.free > 0 && takes(n.candidate, entry));
-  const mine = taking.find((n) => n.id === me);
-  return mine !== undefined && !taking.some((n) => n.candidate.priority < mine.candidate.priority);
+  const ranked = open
+    .filter((n) => n.free > 0)
+    .map((n) => ({ n, rank: rank(n, entry) }))
+    .filter((r): r is { n: OpenNode; rank: number } => r.rank !== undefined);
+  const mine = ranked.find((r) => r.n.id === me);
+  return mine !== undefined && !ranked.some((r) => r.rank < mine.rank);
+}
+
+/**
+ * Where a node stands for a job: its candidate's priority when the candidate takes it; last of
+ * all when it is an API node falling back (long work of its lanes); undefined when it may not.
+ */
+function rank(n: OpenNode, entry: Pick<QueueEntry, 'lane' | 'short'>): number | undefined {
+  if (takes(n.candidate, entry)) return n.candidate.priority;
+  if (n.fallback && !entry.short && n.candidate.takes.lanes.includes(entry.lane))
+    return Number.POSITIVE_INFINITY;
+  return undefined;
 }
 
 /**

@@ -161,6 +161,44 @@ describe('mayClaim', () => {
   });
 });
 
+describe('while the pool cannot start a render node', () => {
+  const failing = (v: PoolView, until = NOW + 60_000): PoolView => ({
+    ...v,
+    startFailure: { at: ago(1000), code: 'other', until: new Date(until).toISOString() },
+  });
+  const long = { lane: 'engine', short: false } as const;
+
+  it('gives long work to the API node, as the last rung, until the retry', () => {
+    const apiOnly = view({ 'api-1': node('api', { slots: 2 }) });
+    expect(mayClaim(long, 'api-1', apiOnly, NOW)).toBe(false);
+    expect(mayClaim(long, 'api-1', failing(apiOnly), NOW)).toBe(true);
+    // Past its retry time the failure no longer counts.
+    expect(mayClaim(long, 'api-1', failing(apiOnly, NOW - 1), NOW)).toBe(false);
+  });
+
+  it('still sends long work first to any node that takes it and has room', () => {
+    const both = failing(
+      view({
+        'api-1': node('api', { slots: 2 }),
+        'cf-pool-1': node('rented', { provider: 'hetzner', slots: 4 }),
+      }),
+    );
+    expect(mayClaim(long, 'cf-pool-1', both, NOW)).toBe(true);
+    expect(mayClaim(long, 'api-1', both, NOW)).toBe(false);
+    // Full: the API node takes it.
+    const full = failing(
+      view(
+        {
+          'api-1': node('api', { slots: 2 }),
+          'cf-pool-1': node('rented', { provider: 'hetzner', slots: 1 }),
+        },
+        { x: entry({ state: 'claimed', node: 'cf-pool-1' }) },
+      ),
+    );
+    expect(mayClaim(long, 'api-1', full, NOW)).toBe(true);
+  });
+});
+
 describe('toStart', () => {
   const opts = { bootMs: BOOT, slotsPerNew: 4 };
 
