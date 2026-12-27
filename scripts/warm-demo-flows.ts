@@ -6,7 +6,8 @@
 //
 // CF_KEY is the guest account's script key (kazi-guests@mvp2o.com). With no urls it warms every
 // demo clip (DEMO_CLIP_URLS in packages/server/src/demo-clips.ts). Each is imported, then
-// analysed for what the demos read first (transcript, speech); it prints each media_id.
+// analysed for what the demos read first (transcript, speech; a clip with no sound has neither);
+// it prints each media_id.
 
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client';
 import { DEMO_CLIP_URLS } from '../packages/server/src/demo-clips.ts';
@@ -71,6 +72,11 @@ try {
     const mediaId = imported.media_id as string;
     await settled(imported);
     process.stdout.write(`${url}\n  imported ${mediaId} in ${seconds(since)}\n`);
+    // Both read the sound: a clip without any is imported only.
+    if ((await call('media.get', { media_id: mediaId })).has_audio === false) {
+      process.stdout.write('  no sound: transcript and speech not asked for\n');
+      continue;
+    }
     for (const analysis of KINDS) {
       since = Date.now();
       await settled(await call('media.analyze', { media_id: mediaId, ...analysis }));
