@@ -105,7 +105,8 @@ export const POOL_CANDIDATES = defineCollection<Candidate>({
 /**
  * The candidate API nodes work under. An API node writes it at its first start, if it is not
  * there, and never again, so an edit to it stays: short work of every lane, first, at most two
- * at once on each API node (the 7-day model: two cut rented hours by an eighth over one).
+ * at once on each API node (the 7-day model: two cut rented hours by an eighth over one). Two
+ * suits an 8-vCPU API node; on a smaller one it is an edit of this record's caps.slots, not code.
  */
 export const API_CANDIDATE: { name: string; seed: Candidate } = {
   name: 'api',

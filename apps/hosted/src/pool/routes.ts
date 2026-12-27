@@ -1,6 +1,15 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 import type { Records } from '@cuttingfloor/core';
-import { POOL_NODES, POOL_RELEASE, poolDemand, WORKER_ENV } from '@cuttingfloor/jobs';
+import {
+  JOB_QUEUE,
+  NODE_SEEN_MS,
+  POOL_CANDIDATES,
+  POOL_NODES,
+  POOL_RELEASE,
+  poolDemand,
+  qualifies,
+  WORKER_ENV,
+} from '@cuttingfloor/jobs';
 import {
   ENV_TOKEN_MS,
   hoursToday,
@@ -63,6 +72,10 @@ export function poolRoutes(options: {
     // One answer: of two requests with the token, only the one that clears it gets the env.
     if (!(await nodes.compareAndSet(found.id, { env_token_hash: hash }, { env_token_hash: '' })))
       return refused();
+    // A registered box works under its candidate's caps; a server the scaler made, its type's.
+    const caps = node.candidate
+      ? (await options.records.collection(POOL_CANDIDATES).get(node.candidate))?.caps
+      : undefined;
     const vcpus = POOL_TYPES.find((t) => t.name === node.type)?.vcpus ?? 4;
     const values: Record<string, string> = {};
     for (const name of WORKER_ENV) {
@@ -71,12 +84,15 @@ export function poolRoutes(options: {
     }
     // The release it was made for, which the API node wrote as pool_release (its own
     // CUTTINGFLOOR_RELEASE): the same string, so the worker's release check matches.
-    const slots = String(slotsFor(vcpus));
+    const slots = String(caps?.slots ?? slotsFor(vcpus));
     values.CUTTINGFLOOR_POOL_ROLE = 'node';
     values.CUTTINGFLOOR_NODE = found.id;
     values.CUTTINGFLOOR_RELEASE = node.release ?? '';
     values.CUTTINGFLOOR_POOL_SLOTS = slots;
     values.CUTTINGFLOOR_MAX_JOBS = slots;
+    // The worker container's limits (pool compose.yaml), where its candidate sets them.
+    if (caps?.cpus !== undefined) values.CUTTINGFLOOR_POOL_CPUS = String(caps.cpus);
+    if (caps?.memoryGb !== undefined) values.CUTTINGFLOOR_POOL_MEMORY = `${caps.memoryGb}g`;
     const lines = Object.entries(values).map(([name, value]) => {
       // An env file holds one line per variable, unquoted (compose's env_file).
       if (/[\r\n]/.test(value)) throw new Error(`${name} spans lines; it can't go in an env file`);
@@ -104,19 +120,36 @@ function clientAddress(req: IncomingMessage): string {
 }
 
 async function health(records: Records, now: number) {
-  const [entries, release, demand, alerts] = await Promise.all([
+  const [entries, release, demand, alerts, candidates, queued] = await Promise.all([
     records.collection(POOL_NODES).find(),
     records.collection(POOL_RELEASE).get('current'),
     poolDemand(records),
     records.collection(POOL_ALERTS).find(),
+    records.collection(POOL_CANDIDATES).find(),
+    records.collection(JOB_QUEUE).find({ state: 'queued' }),
   ]);
+  const oldest = queued.reduce((min, e) => Math.min(min, Date.parse(e.value.createdAt)), now);
+  const byName = new Map(candidates.map((c) => [c.id, c.value]));
   const today = new Date(now).toISOString().slice(0, 10);
   return {
     release: release?.release ?? null,
     nodes: entries
-      .filter((e) => e.value.state !== 'gone')
+      // A node no scaler made (an API node of an earlier rollout, a box) goes quiet, not gone.
+      .filter(
+        (e) =>
+          e.value.state !== 'gone' &&
+          (e.value.provider !== undefined ||
+            Date.parse(e.value.seen_at ?? '') > now - NODE_SEEN_MS),
+      )
       .map(({ id, value: n }) => ({
         name: id,
+        candidate: n.candidate ?? null,
+        takes_work: qualifies(
+          n.candidate ? byName.get(n.candidate) : undefined,
+          n,
+          release?.release,
+          now,
+        ),
         type: n.type ?? null,
         state: n.state ?? null,
         release: n.release ?? null,
@@ -124,6 +157,17 @@ async function health(records: Records, now: number) {
         slots: n.slots ?? null,
         age_seconds: n.created_at ? Math.round((now - Date.parse(n.created_at)) / 1000) : null,
         seen_seconds_ago: n.seen_at ? Math.round((now - Date.parse(n.seen_at)) / 1000) : null,
+        frees_in: n.frees_in ?? null,
+      })),
+    candidates: candidates
+      .sort((a, b) => a.value.priority - b.value.priority)
+      .map(({ id, value: c }) => ({
+        name: id,
+        kind: c.kind,
+        priority: c.priority,
+        enabled: c.enabled,
+        takes: c.takes,
+        slots: c.caps?.slots ?? null,
       })),
     hours_today: hoursToday(
       entries.map((e) => e.value),
@@ -131,7 +175,13 @@ async function health(records: Records, now: number) {
     ),
     hours_cap: POOL_DAY_HOURS,
     nodes_cap: POOL_MAX_NODES,
-    queue: { queued: demand.queued, queued_long: demand.queuedLong, claimed: demand.claimed },
+    queue: {
+      queued: demand.queued,
+      queued_long: demand.queuedLong,
+      claimed: demand.claimed,
+      // A queue that waits long while some node takes work is a stuck one.
+      oldest_queued_seconds: queued.length ? Math.round((now - oldest) / 1000) : null,
+    },
     alerts_today: alerts
       .map((a) => a.value)
       .filter((a) => a.at.startsWith(today))

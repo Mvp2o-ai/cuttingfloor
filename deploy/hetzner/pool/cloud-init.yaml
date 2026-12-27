@@ -33,5 +33,7 @@ runcmd:
   # The node's compose file and the sandbox's seccomp profile come from the image it runs.
   - c=$(docker create "{{IMAGE}}") && docker cp "$c:/app/deploy/hetzner/pool/compose.yaml" /opt/cuttingfloor/compose.yaml && docker cp "$c:/app/tools/motion/seccomp.json" /opt/cuttingfloor/seccomp.json && docker rm "$c"
   - echo "CUTTINGFLOOR_IMAGE={{IMAGE}}" > /opt/cuttingfloor/.env
+  # The worker's limits, where its candidate sets them (compose reads them from .env).
+  - grep -E '^CUTTINGFLOOR_POOL_(CPUS|MEMORY)=' /opt/cuttingfloor/cuttingfloor.env >> /opt/cuttingfloor/.env || true
   # A node whose environment did not come never starts: the scaler deletes it at its boot timeout.
   - cd /opt/cuttingfloor && test -s cuttingfloor.env && docker compose up -d

@@ -140,7 +140,6 @@ export class Scaler {
   readonly #now: () => number;
   readonly #log: (line: string) => void;
   #backoffUntil = 0;
-  #seeded: Promise<void> | undefined;
   #timer: NodeJS.Timeout | undefined;
   #ticking: Promise<void> | undefined;
 
@@ -183,11 +182,10 @@ export class Scaler {
     const now = this.#now();
     const { records, provider } = this.#o;
     const nodes = records.collection(POOL_NODES);
-    this.#seeded ??= records
+    // Each tick: a no-op once it is there, and a failed write is tried again next time.
+    await records
       .collection(POOL_CANDIDATES)
-      .insertOnce(RENTED_CANDIDATE.name, RENTED_CANDIDATE.seed)
-      .then(() => undefined);
-    await this.#seeded;
+      .insertOnce(RENTED_CANDIDATE.name, RENTED_CANDIDATE.seed);
     const release = (await records.collection(POOL_RELEASE).get('current'))?.release;
     const [entries, servers, demand] = await Promise.all([
       nodes.find(),

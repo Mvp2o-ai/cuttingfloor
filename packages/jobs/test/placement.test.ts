@@ -195,6 +195,21 @@ describe('toStart', () => {
     expect(toStart(view(unknown, { ...claimed, a: entry() }), NOW, opts)).toBe(1);
   });
 
+  it('rents nothing for a burst of short work while the API node is up, full or not', () => {
+    const nodes = { 'api-1': node('api', { slots: 2 }) };
+    const full = {
+      x: entry({ state: 'claimed', node: 'api-1', short: true }),
+      y: entry({ state: 'claimed', node: 'api-1', short: true }),
+    };
+    const burst = Object.fromEntries('abcde'.split('').map((k) => [k, entry({ short: true })]));
+    expect(toStart(view(nodes, { ...full, ...burst }), NOW, opts)).toBe(0);
+    // Short work that has waited past the boot time does rent.
+    const stale = { a: entry({ short: true, createdAt: ago(BOOT + 1) }) };
+    expect(toStart(view(nodes, { ...full, ...stale }), NOW, opts)).toBe(1);
+    // With no API node up, short work rents at once.
+    expect(toStart(view({}, burst), NOW, opts)).toBe(2);
+  });
+
   it('counts the slots of rented servers still booting', () => {
     const booting = {
       'cf-pool-1': { provider: 'hetzner', state: 'booting', release: 'r1' } as PoolNode,

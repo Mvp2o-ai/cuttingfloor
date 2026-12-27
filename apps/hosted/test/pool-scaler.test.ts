@@ -18,7 +18,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { HetznerProvider, POOL_LABEL } from '../src/pool/hetzner.ts';
 import { poolRoutes } from '../src/pool/routes.ts';
-import { hoursToday, POOL_ALERTS, Scaler } from '../src/pool/scaler.ts';
+import { hoursToday, POOL_ALERTS, Scaler, tokenHash } from '../src/pool/scaler.ts';
 
 // The render pool's scaler against a fake Hetzner Cloud API served over HTTP (the live proof
 // covers the real one), with the pool's records on the filesystem store and the pool's routes
@@ -297,6 +297,27 @@ describe('starting render nodes', () => {
     await scaler.tick();
     await scaler.tick();
     // 3 long jobs fit the 4 slots of the one booting node: a second tick starts no other.
+    expect(hetzner.creates).toHaveLength(1);
+  });
+
+  it('scales on after a failed write of the rented candidate', async () => {
+    const real = records.collection.bind(records);
+    let failed = 0;
+    records.collection = ((def: Parameters<typeof real>[0], ...rest: unknown[]) => {
+      const c = (real as (...a: unknown[]) => ReturnType<typeof real>)(def, ...rest);
+      if (def !== POOL_CANDIDATES || failed) return c;
+      return Object.assign(Object.create(c), {
+        insertOnce: () => {
+          failed += 1;
+          return Promise.reject(new Error('no primary'));
+        },
+      });
+    }) as typeof records.collection;
+    await queue(1);
+    await expect(scaler.tick()).rejects.toThrow('no primary');
+    expect(hetzner.creates).toHaveLength(0);
+    await scaler.tick();
+    expect(failed).toBe(1);
     expect(hetzner.creates).toHaveLength(1);
   });
 
@@ -711,6 +732,41 @@ describe('the pool routes over HTTP', () => {
     expect((await fetchEnv(token, ip)).status).toBe(403);
   });
 
+  it("answers a registered box with its candidate's slots and limits", async () => {
+    await records.collection(POOL_CANDIDATES).put('box', {
+      kind: 'borrowed',
+      priority: 10,
+      enabled: true,
+      takes: { lanes: ['engine'], sizes: ['long'] },
+      caps: { cpus: 8, memoryGb: 24, slots: 2 },
+      headroom: { cpus: 4, memoryGb: 16 },
+    });
+    const token = 't'.repeat(43);
+    // As registration writes it: no provider and no type, booting, its address and a token.
+    await records.collection(POOL_NODES).put('box-1', {
+      candidate: 'box',
+      state: 'booting',
+      ip: '10.0.0.7',
+      created_at: new Date(clock).toISOString(),
+      env_token_hash: tokenHash(token),
+    });
+    const res = await fetchEnv(token, '10.0.0.7');
+    expect(res.status).toBe(200);
+    const lines = (await res.text()).trim().split('\n');
+    expect(lines).toEqual(
+      expect.arrayContaining([
+        'CUTTINGFLOOR_NODE=box-1',
+        'CUTTINGFLOOR_POOL_SLOTS=2',
+        'CUTTINGFLOOR_MAX_JOBS=2',
+        'CUTTINGFLOOR_POOL_CPUS=8',
+        'CUTTINGFLOOR_POOL_MEMORY=24g',
+      ]),
+    );
+    // A booting box is not the scaler's: a tick leaves it as it was.
+    await scaler.tick();
+    expect((await records.collection(POOL_NODES).get('box-1'))?.state).toBe('booting');
+  });
+
   it('GET /healthz/pool shows the nodes, the day’s hours and the queue, without addresses', async () => {
     const { name } = await booted();
     await queue(2, true);
@@ -722,8 +778,18 @@ describe('the pool routes over HTTP', () => {
       hours_today: 1,
       hours_cap: 36,
       nodes_cap: 3,
-      queue: { queued: 3, queued_long: 1, claimed: 0 },
-      nodes: [{ name, type: 'cpx62', state: 'booting', release: RELEASE }],
+      queue: { queued: 3, queued_long: 1, claimed: 0, oldest_queued_seconds: 0 },
+      nodes: [
+        {
+          name,
+          candidate: 'rented',
+          takes_work: false,
+          type: 'cpx62',
+          state: 'booting',
+          release: RELEASE,
+        },
+      ],
+      candidates: [{ name: 'rented', kind: 'rented', priority: 100, enabled: true }],
     });
     expect(JSON.stringify(body)).not.toMatch(/10\.0\.0\.|o_test/);
   });

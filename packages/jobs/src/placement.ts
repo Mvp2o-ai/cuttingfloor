@@ -140,7 +140,8 @@ export function mayClaimAmong(
  * rented candidate takes it, and its owner is under their limit. Against those: a slot that
  * frees within the boot time on a node that takes it (only for a job that has waited less than
  * the boot time, so none waits much past twice the boot), then the slots of rented servers
- * still booting. The scaler caps the answer (servers at once, hours a day); it never sees them
+ * still booting. A short job that has waited less than the boot time is the API node's to
+ * take while one that takes short work is up, full or not: a burst of them rents nothing. The scaler caps the answer (servers at once, hours a day); it never sees them
  * here.
  */
 export function toStart(
@@ -156,8 +157,8 @@ export function toStart(
   const running = new Map<string, number>();
   for (const { value } of view.entries)
     if (value.state === 'claimed') running.set(value.owner, (running.get(value.owner) ?? 0) + 1);
-  // Full nodes whose soonest job ends within the boot time: one slot each, soon.
-  const freeing = view.nodes
+  // Nodes that take work now, full or not.
+  const live = view.nodes
     .map(({ id, value }) => ({
       id,
       node: value,
@@ -165,12 +166,15 @@ export function toStart(
     }))
     .filter(
       (n): n is { id: string; node: PoolNode; candidate: Candidate } =>
-        n.candidate !== undefined &&
-        qualifies(n.candidate, n.node, view.release, now) &&
-        !open.some((o) => o.id === n.id) &&
-        typeof n.node.frees_in === 'number' &&
-        n.node.frees_in * 1000 < options.bootMs,
+        n.candidate !== undefined && qualifies(n.candidate, n.node, view.release, now),
     );
+  // Full ones whose soonest job ends within the boot time: one slot each, soon.
+  const freeing = live.filter(
+    (n) =>
+      !open.some((o) => o.id === n.id) &&
+      typeof n.node.frees_in === 'number' &&
+      n.node.frees_in * 1000 < options.bootMs,
+  );
   const waiting = view.entries
     .filter(({ value }) => value.state === 'queued')
     .sort((a, b) => a.value.createdAt.localeCompare(b.value.createdAt));
@@ -186,6 +190,7 @@ export function toStart(
     }
     if (!takes(rented, value)) continue;
     if (now - Date.parse(value.createdAt) < options.bootMs) {
+      if (value.short && live.some((n) => takes(n.candidate, value))) continue;
       const at = freeing.findIndex((n) => takes(n.candidate, value));
       if (at >= 0) {
         freeing.splice(at, 1);
