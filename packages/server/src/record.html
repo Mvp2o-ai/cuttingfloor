@@ -180,13 +180,34 @@
   // Every time is on the audio context's clock. heardAt(p): the context time being heard at
   // performance time p (getOutputTimestamp, which accounts for the output delay the browser
   // knows). scheduledAt(p): the context time being scheduled then, R ahead of what is heard.
+  //
+  // One reading of getOutputTimestamp is the audio callback's: a callback that runs late stamps
+  // its frames later than they play, so a single reading puts a tap milliseconds late (CI: 2 to
+  // 9.5 ms, when the test placing the tap read the clock at one moment and the view at another).
+  // Late is the only way it goes, so the offset between the two clocks is the smallest one read
+  // over the last second; the clocks drift apart far less than that in a second.
+  const CLOCK_WINDOW_MS = 1000;
+  const clock = [];
   function stamp() {
     const t = S.ctx.getOutputTimestamp ? S.ctx.getOutputTimestamp() : null;
     return t && t.performanceTime > 0 && t.contextTime > 0 ? t : null;
   }
-  function heardAt(p) {
+  /** Reads the clock once more: the offset (ms) of this reading, kept for the window. */
+  function readClock() {
     const t = stamp();
-    if (t) return t.contextTime + (p - t.performanceTime) / 1000;
+    if (!t) return null;
+    const last = clock[clock.length - 1];
+    if (!last || last.ctx !== t.contextTime) clock.push({ at: t.performanceTime, ctx: t.contextTime, off: t.performanceTime - t.contextTime * 1000 });
+    while (clock.length && clock[0].at < t.performanceTime - CLOCK_WINDOW_MS) clock.shift();
+    return t;
+  }
+  setInterval(() => { if (S.ctx && S.ctx.state === 'running') readClock(); }, 5);
+  function heardAt(p) {
+    if (readClock()) {
+      let off = Infinity;
+      for (const c of clock) off = Math.min(off, c.off);
+      return (p - off) / 1000;
+    }
     return S.ctx.currentTime - S.R + (p - performance.now()) / 1000;
   }
   const scheduledAt = (p) => heardAt(p) + S.R;
@@ -226,6 +247,8 @@
   // (Bluetooth adds what the browser cannot report). When the devices change it no longer holds:
   // kept, it would move every tap of a take on the speaker by the headphones' delay.
   navigator.mediaDevices?.addEventListener?.('devicechange', () => {
+    // Another output plays on its own clock.
+    clock.length = 0;
     if (S.applied?.source !== 'measured') return;
     // A take being played ends here, placed with the delay it was played with: its later taps
     // would carry another correction than its earlier ones.
@@ -263,7 +286,11 @@
     say(speed === 1 ? 'Getting the loop ready…' : `Getting the loop ready at ${speed.toFixed(2)}×…`);
     try {
       const session = await call('record.session', { job_id: S.data.job_id, speed });
-      S.ctx ||= new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive', sampleRate: 48000 });
+      if (!S.ctx) {
+        S.ctx = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive', sampleRate: 48000 });
+        // Suspended, its clock stops while performance time goes on: earlier readings no longer hold.
+        S.ctx.addEventListener('statechange', () => { clock.length = 0; });
+      }
       const get = async (url) => S.ctx.decodeAudioData(await (await fetch(url)).arrayBuffer());
       const [loop, click, accent, ...pads] = await Promise.all([
         get(session.loop.url), get(session.click.url), get(session.click.accent_url),
