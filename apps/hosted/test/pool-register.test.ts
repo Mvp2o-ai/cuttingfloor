@@ -17,6 +17,8 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { poolAdminRoutes } from '../src/pool/admin.ts';
 import { followRelease } from '../src/pool/follow.ts';
 import {
+  discover,
+  discoverTable,
   type PoolDeps,
   parseProbe,
   recommend,
@@ -320,6 +322,113 @@ describe("a borrowed box's worker", () => {
     expect(await follow()).toBe(false);
     await expect(readFile(file, 'utf8')).rejects.toThrow();
     expect(logs.at(-1)).toContain('not an image of ours');
+  });
+});
+
+describe('cuttingfloor pool discover', () => {
+  /** Two hcloud contexts, as on Ken's machine, with servers of every kind discover meets. */
+  const server = (
+    id: number,
+    name: string,
+    ip: string,
+    more: { status?: string; labels?: Record<string, string>; zone?: string } = {},
+  ) => ({
+    id,
+    name,
+    status: more.status ?? 'running',
+    labels: more.labels ?? {},
+    server_type: { name: 'cpx42' },
+    public_net: { ipv4: { ip } },
+    location: { name: 'fsn1', network_zone: more.zone ?? 'eu-central' },
+  });
+  const servers: Record<string, unknown[]> = {
+    shop: [
+      server(1, 'api', '10.1.0.1'),
+      server(2, 'cf-pool-ab12', '10.1.0.2', { labels: { 'cuttingfloor-pool': 'node' } }),
+      server(3, 'quiet-1', '10.1.0.3'),
+      server(4, 'off-1', '10.1.0.4', { status: 'off' }),
+    ],
+    other: [server(5, 'ash-1', '10.2.0.5', { zone: 'us-east' }), server(6, 'locked-1', '10.2.0.6')],
+  };
+  const calls: string[][] = [];
+  const hcloud = async (args: string[]) => {
+    calls.push(args);
+    if (args[0] === 'context') return 'shop\nother\n';
+    const context = args[1] as string;
+    if (args[3] === 'list') return JSON.stringify(servers[context]);
+    // Metrics, % of one core: the quiet box peaks at 150 (1.5 cores) over the week.
+    const id = args.at(-1);
+    const values =
+      id === '3'
+        ? [
+            [1, '20'],
+            [2, '150'],
+            [3, '40'],
+          ]
+        : [[1, '10']];
+    return JSON.stringify({ metrics: { step: 3024, time_series: { cpu: { values } } } });
+  };
+  const ssh: PoolDeps['ssh'] = async (target, script) => {
+    if (target === 'root@10.2.0.6')
+      throw new Error('ssh root@10.2.0.6: Permission denied (publickey)');
+    if (!script.startsWith('SAMPLE='))
+      throw new Error(`discover ran something not the probe on ${target}`);
+    return PROBE;
+  };
+
+  it('ranks every running server it may borrow, skips the pool, the API node and stopped ones, and registers nothing', async () => {
+    calls.length = 0;
+    const d = {
+      ...deps(ssh),
+      hcloud,
+      resolve: async (host: string) => (host === '127.0.0.1' ? ['10.1.0.1'] : ['10.3.0.9']),
+    };
+    const rows = await discover(d, { hosts: ['root@box.example'], sample: 5 });
+    expect(d.lines).toEqual([
+      'skipped api: the API node',
+      'skipped cf-pool-ab12: a rented node of the pool',
+      'skipped off-1: off',
+    ]);
+    expect(rows.map((r) => r.name)).toEqual(['box.example', 'quiet-1', 'ash-1', 'locked-1']);
+    const quiet = rows.find((r) => r.name === 'quiet-1');
+    // The week's p99 (1.5 cores) beats the 0.4 sample: 16 - 4 headroom - 2 * 1.5 = 9 CPUs, 2 slots.
+    expect(quiet).toMatchObject({
+      source: 'shop',
+      zone: 'eu-central',
+      far: false,
+      ownerCpus: 1.5,
+      candidate: { caps: { cpus: 9, slots: 2 }, takes: { sizes: ['short', 'long'] } },
+      blockers: [],
+    });
+    expect(quiet?.ownerCpusFrom).toContain('Hetzner 7-day p99');
+    // A host given by hand: the sample, and its zone unknown.
+    expect(rows[0]).toMatchObject({
+      source: 'host',
+      ownerCpus: 0.4,
+      zone: null,
+      candidate: { caps: { cpus: 11, slots: 2 } },
+    });
+    // Far from the data: long work only, after nearer boxes.
+    expect(rows.find((r) => r.name === 'ash-1')).toMatchObject({
+      far: true,
+      candidate: { priority: 20, takes: { sizes: ['long'] } },
+    });
+    // One it could not reach is listed, blocked, last.
+    expect(rows.at(-1)).toMatchObject({ name: 'locked-1', candidate: null });
+    expect(rows.at(-1)?.blockers[0]).toContain('Permission denied');
+    // Nothing was written: no candidate, no node, and hcloud was only read.
+    expect(await records.collection(POOL_CANDIDATES).find()).toHaveLength(0);
+    expect(await records.collection(POOL_NODES).find()).toHaveLength(0);
+    for (const args of calls)
+      expect(['context list', 'server list', 'server metrics']).toContain(
+        args
+          .filter((a) => !a.startsWith('-') && !['shop', 'other'].includes(a))
+          .slice(0, 2)
+          .join(' '),
+      );
+    const table = discoverTable(rows);
+    expect(table[0]).toMatch(/^name\s+source\s+zone/);
+    expect(table[2]).toMatch(/^quiet-1\s+shop\s+eu-central\s+16\s+64\s+1\.5 \(p99\)\s+9/);
   });
 });
 

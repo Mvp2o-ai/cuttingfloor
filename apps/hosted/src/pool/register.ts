@@ -1,4 +1,5 @@
 import { execFile } from 'node:child_process';
+import { lookup } from 'node:dns/promises';
 import { readFile } from 'node:fs/promises';
 import { createInterface } from 'node:readline/promises';
 import type { Candidate } from '@cuttingfloor/jobs';
@@ -6,6 +7,9 @@ import type { Candidate } from '@cuttingfloor/jobs';
 // `cuttingfloor pool …`: registering a box the render pool may borrow (plans/render-pool/
 // CAPACITY.md). Run by a person, from a machine that can SSH to the box, with an admin key; it
 // reaches the records only through the API node's /pool/admin routes.
+//   discover [--host <ssh-target>]…  every server of every hcloud context here, and each host
+//                                    given, probed read-only and ranked by the room it has to
+//                                    spare; it registers nothing
 //   probe <ssh-target>               reads the box (read-only) and recommends its candidate
 //   register <ssh-target> --name …   writes the candidate a person confirmed, then starts the
 //                                    box's render node, which fetches its own environment once
@@ -130,6 +134,243 @@ async function admin(deps: PoolDeps, method: string, path: string, body?: unknow
   return json;
 }
 
+/** What discover reads from Hetzner (the hcloud CLI's contexts on this machine). */
+export interface DiscoverDeps {
+  /** Runs hcloud with these arguments and returns what it printed. */
+  hcloud: (args: string[]) => Promise<string>;
+  /** The addresses a host name resolves to. */
+  resolve: (host: string) => Promise<string[]>;
+}
+
+/** One place discover found, probed, with what it could give the pool. */
+export interface Discovered {
+  name: string;
+  /** The hcloud context it was listed in, or `host` for one given with --host. */
+  source: string;
+  target: string;
+  ip: string;
+  type: string | null;
+  /** Hetzner's network zone (eu-central, us-east…), when it is a Hetzner server. */
+  zone: string | null;
+  /** Far from the pool's data (S3 and records in eu-central): long work only. */
+  far: boolean;
+  /** The owner's CPU use: Hetzner's 7-day p99, where the context can read it; else the sample. */
+  ownerCpus: number | null;
+  ownerCpusFrom: string;
+  facts: ProbeFacts | null;
+  candidate: Candidate | null;
+  reasons: string[];
+  blockers: string[];
+}
+
+/** The data's network zone: records and files are in Frankfurt / Falkenstein. */
+const DATA_ZONE = 'eu-central';
+const DAY_MS = 86_400_000;
+
+interface HcloudServer {
+  id: number;
+  name: string;
+  status: string;
+  labels: Record<string, string>;
+  server_type: { name: string };
+  public_net: { ipv4?: { ip: string } | null };
+  location: { name: string; network_zone: string };
+}
+
+/** The p99 of a server's CPU over the last 7 days, in cores (Hetzner reports % of one core). */
+async function ownerP99(hcloud: DiscoverDeps['hcloud'], context: string, id: number) {
+  const now = Date.now();
+  const out = await hcloud([
+    '--context',
+    context,
+    'server',
+    'metrics',
+    '--type',
+    'cpu',
+    '--start',
+    new Date(now - 7 * DAY_MS).toISOString().replace(/\.\d+Z$/, 'Z'),
+    '--end',
+    new Date(now).toISOString().replace(/\.\d+Z$/, 'Z'),
+    '-o',
+    'json',
+    String(id),
+  ]);
+  const series = (
+    JSON.parse(out) as {
+      metrics: { step: number; time_series: { cpu?: { values: [number, string][] } } };
+    }
+  ).metrics;
+  const values = (series.time_series.cpu?.values ?? [])
+    .map((v) => Number(v[1]))
+    .sort((a, b) => a - b);
+  if (!values.length) return undefined;
+  const p99 = values[Math.min(values.length - 1, Math.floor(values.length * 0.99))] as number;
+  return { cores: round(p99 / 100), step: series.step };
+}
+
+/**
+ * Capacity search: every server of every hcloud context on this machine, and each host given,
+ * probed read-only and ranked by the job slots it could give. Skipped: the pool's own rented
+ * servers (labelled `cuttingfloor-pool`), the API node (the address the API's host name
+ * resolves to) and servers not running. It registers nothing.
+ */
+export async function discover(
+  deps: PoolDeps & DiscoverDeps,
+  options: { hosts?: string[]; sample?: number } = {},
+): Promise<Discovered[]> {
+  const api = new Set(await deps.resolve(new URL(deps.url).hostname).catch(() => []));
+  const places: Array<
+    Omit<
+      Discovered,
+      'facts' | 'candidate' | 'reasons' | 'blockers' | 'ownerCpus' | 'ownerCpusFrom'
+    > & { id?: number }
+  > = [];
+  const contexts = (await deps.hcloud(['context', 'list', '-o', 'noheader', '-o', 'columns=name']))
+    .split('\n')
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const skipped: string[] = [];
+  for (const context of contexts) {
+    const servers = JSON.parse(
+      await deps.hcloud(['--context', context, 'server', 'list', '-o', 'json']),
+    ) as HcloudServer[];
+    for (const server of servers) {
+      const ip = server.public_net.ipv4?.ip ?? '';
+      if ('cuttingfloor-pool' in server.labels)
+        skipped.push(`${server.name}: a rented node of the pool`);
+      else if (api.has(ip)) skipped.push(`${server.name}: the API node`);
+      else if (server.status !== 'running') skipped.push(`${server.name}: ${server.status}`);
+      else if (!ip) skipped.push(`${server.name}: no public IPv4`);
+      else
+        places.push({
+          id: server.id,
+          name: server.name,
+          source: context,
+          target: `root@${ip}`,
+          ip,
+          type: server.server_type.name,
+          zone: server.location.network_zone,
+          far: server.location.network_zone !== DATA_ZONE,
+        });
+    }
+  }
+  for (const host of options.hosts ?? []) {
+    const name = host.replace(/^.*@/, '');
+    const [ip] = /^\d+\.\d+\.\d+\.\d+$/.test(name)
+      ? [name]
+      : await deps.resolve(name).catch(() => ['']);
+    if (ip && api.has(ip)) {
+      skipped.push(`${host}: the API node`);
+      continue;
+    }
+    places.push({
+      name,
+      source: 'host',
+      target: host,
+      ip: ip ?? '',
+      type: null,
+      zone: null,
+      far: false,
+    });
+  }
+  for (const line of skipped) deps.print(`skipped ${line}`);
+
+  const found: Discovered[] = [];
+  for (const place of places) {
+    let metric: { cores: number; step: number } | undefined;
+    if (place.id !== undefined)
+      metric = await ownerP99(deps.hcloud, place.source, place.id).catch(() => undefined);
+    const { id: _, ...row } = place;
+    try {
+      const probed = await probe(deps, place.target, {
+        far: place.far,
+        sample: options.sample ?? 30,
+        ...(metric ? { peakCpus: metric.cores } : {}),
+      });
+      const fromMetric = metric !== undefined && metric.cores >= probed.facts.busyCpus;
+      found.push({
+        ...row,
+        ownerCpus: Math.max(metric?.cores ?? 0, probed.facts.busyCpus),
+        ownerCpusFrom: fromMetric
+          ? `Hetzner 7-day p99 (${Math.round((metric?.step ?? 0) / 60)}-min averages)`
+          : `a ${probed.facts.sampleSeconds} s sample${metric ? ' (more than the 7-day p99)' : ''}`,
+        facts: probed.facts,
+        candidate: probed.candidate,
+        reasons: [
+          ...probed.reasons,
+          ...(place.zone === null
+            ? [
+                'zone: unknown (not a server of a context here): say --far if it is far from eu-central',
+              ]
+            : []),
+          "memory: the sample only (Hetzner keeps no memory metric): give the owner's peak with --peak-memory-gb at registration",
+        ],
+        blockers: probed.blockers,
+      });
+    } catch (error) {
+      found.push({
+        ...row,
+        ownerCpus: metric?.cores ?? null,
+        ownerCpusFrom: metric ? 'Hetzner 7-day p99' : 'unknown',
+        facts: null,
+        candidate: null,
+        reasons: [],
+        blockers: [`Not probed: ${(error as Error).message.split('\n')[0]}`],
+      });
+    }
+  }
+  // As placement would take them: near before far (far takes long work only, after), then most
+  // slots, then spare CPUs; a blocked one last.
+  return found.sort(
+    (a, b) =>
+      Number(a.blockers.length > 0) - Number(b.blockers.length > 0) ||
+      Number(a.far) - Number(b.far) ||
+      (b.candidate?.caps?.slots ?? 0) - (a.candidate?.caps?.slots ?? 0) ||
+      (b.candidate?.caps?.cpus ?? 0) - (a.candidate?.caps?.cpus ?? 0),
+  );
+}
+
+/** discover's answer as a table, one place a line. */
+export function discoverTable(rows: Discovered[]): string[] {
+  const head = [
+    'name',
+    'source',
+    'zone',
+    'cpus',
+    'mem GB',
+    'owner cpus',
+    'caps cpus',
+    'caps GB',
+    'slots',
+    'takes',
+    'blockers',
+  ];
+  const body = rows.map((r) => [
+    r.name,
+    r.source,
+    r.zone ?? '?',
+    String(r.facts?.cpus ?? '?'),
+    String(r.facts?.memoryGb ?? '?'),
+    r.ownerCpus === null
+      ? '?'
+      : `${r.ownerCpus} (${r.ownerCpusFrom.startsWith('Hetzner') ? 'p99' : 'sample'})`,
+    String(r.candidate?.caps?.cpus ?? '-'),
+    String(r.candidate?.caps?.memoryGb ?? '-'),
+    String(r.candidate?.caps?.slots ?? '-'),
+    r.candidate ? `${r.candidate.takes.lanes.join('+')} ${r.candidate.takes.sizes.join('+')}` : '-',
+    r.blockers.join('; ') || '-',
+  ]);
+  const widths = head.map((h, i) =>
+    Math.max(h.length, ...body.map((row) => (row[i] ?? '').length)),
+  );
+  return [head, ...body].map((row) =>
+    row
+      .map((c, i) => c.padEnd(widths[i] ?? 0))
+      .join('  ')
+      .trimEnd(),
+  );
+}
+
 export async function probe(
   deps: PoolDeps,
   target: string,
@@ -236,6 +477,21 @@ export async function list(deps: PoolDeps) {
   return admin(deps, 'GET', '/pool/admin/candidates');
 }
 
+/** hcloud(1) with an argument list (its contexts live in ~/.config/hcloud/cli.toml), and DNS. */
+export function discoverDeps(): DiscoverDeps {
+  return {
+    hcloud: (args) =>
+      new Promise((resolve, reject) =>
+        execFile('hcloud', args, { maxBuffer: 16 * 1024 * 1024 }, (error, stdout, stderr) =>
+          error
+            ? reject(new Error(`hcloud ${args.join(' ')}: ${stderr || error.message}`))
+            : resolve(stdout),
+        ),
+      ),
+    resolve: async (host) => (await lookup(host, { all: true, family: 4 })).map((a) => a.address),
+  };
+}
+
 /** The real deps: ssh(1) with an argument list, the terminal for a yes. */
 export function cliDeps(env: NodeJS.ProcessEnv): PoolDeps {
   const url = env.CUTTINGFLOOR_URL ?? 'https://api.cuttingfloor.ai';
@@ -269,7 +525,8 @@ export function cliDeps(env: NodeJS.ProcessEnv): PoolDeps {
 }
 
 const USAGE =
-  'usage: cuttingfloor pool probe <ssh-target> [--far] [--peak-cpus N] [--peak-memory-gb N]\n' +
+  'usage: cuttingfloor pool discover [--host <ssh-target>]… [--sample S] [--json]\n' +
+  '       cuttingfloor pool probe <ssh-target> [--far] [--peak-cpus N] [--peak-memory-gb N]\n' +
   '       cuttingfloor pool register <ssh-target> --name N --ip A --owner O --consent-by B --trusted-with-prod-keys-by P [--consent-note T] [--candidate file.json]\n' +
   '       (a box keeps the keys it fetched: after a key rotation, unregister and register it again)\n' +
   '       cuttingfloor pool unregister <name> --host <ssh-target> [--now]\n' +
@@ -279,6 +536,7 @@ const USAGE =
 export async function poolCommand(args: string[], env: NodeJS.ProcessEnv): Promise<void> {
   const [command, first, ...rest] = args;
   const flags = new Map<string, string>();
+  const hosts: string[] = [];
   const words = [first, ...rest].filter((w): w is string => w !== undefined);
   for (let i = 0; i < words.length; i++) {
     const w = words[i] as string;
@@ -286,6 +544,7 @@ export async function poolCommand(args: string[], env: NodeJS.ProcessEnv): Promi
     const next = words[i + 1];
     if (next === undefined || next.startsWith('--')) flags.set(w.slice(2), 'true');
     else {
+      if (w === '--host') hosts.push(next);
       flags.set(w.slice(2), next);
       i++;
     }
@@ -308,6 +567,14 @@ export async function poolCommand(args: string[], env: NodeJS.ProcessEnv): Promi
     if (!v || v === 'true') throw new Error(`--${k} is needed`);
     return v;
   };
+  if (command === 'discover') {
+    const deps = { ...cliDeps({ CUTTINGFLOOR_ADMIN_KEY: 'unused', ...env }), ...discoverDeps() };
+    const sample = numberFlag('sample');
+    const rows = await discover(deps, { hosts, ...(sample !== undefined ? { sample } : {}) });
+    if (flags.has('json')) deps.print(JSON.stringify(rows, null, 2));
+    else for (const line of discoverTable(rows)) deps.print(line);
+    return;
+  }
   if (command === 'probe' && target) {
     const deps = { ...cliDeps({ CUTTINGFLOOR_ADMIN_KEY: 'unused', ...env }) };
     const out = await probe(deps, target, recommendOptions);
