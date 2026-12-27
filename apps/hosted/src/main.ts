@@ -341,10 +341,16 @@ const adminApi =
           : {}),
       })
     : undefined;
-// Hosted, the server's own TypeSafe key answers judge.ask and media.analyze look for every
-// account; no other provider key comes from this process's environment.
+// Hosted, the server's own TypeSafe key answers judge.ask and media.analyze look, and its own
+// Google key media.hear, for every account; no other provider key comes from this process's
+// environment.
 const credentials = new LocalCredentialStore(
-  config.mode === 'local' ? process.env : { TYPESAFE_API_KEY: process.env.TYPESAFE_API_KEY },
+  config.mode === 'local'
+    ? process.env
+    : {
+        TYPESAFE_API_KEY: process.env.TYPESAFE_API_KEY,
+        GOOGLE_API_KEY: process.env.GOOGLE_API_KEY,
+      },
   config.mode === 'local',
 );
 const server = createHttpServer({

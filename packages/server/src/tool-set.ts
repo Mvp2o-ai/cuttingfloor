@@ -10,6 +10,7 @@ import { type ToolContext, type ToolResult, toErrorResult } from './result.ts';
 import type { Runtime } from './runtime.ts';
 import { beatsOf, renderScoreSound } from './score-render.ts';
 import { registerCreateTools } from './tools/create.ts';
+import { registerHearTools } from './tools/hear.ts';
 import { registerInterchangeTools } from './tools/interchange.ts';
 import { registerJudgeTools } from './tools/judge.ts';
 import { registerListenTools } from './tools/listen.ts';
@@ -250,6 +251,7 @@ export function buildTools(deps: ServerDeps): ToolSet {
   registerMediaTools(tools, deps);
   registerSeekTools(tools, deps);
   registerListenTools(tools, deps);
+  registerHearTools(tools, deps);
   registerSoundTools(tools, deps);
   registerJudgeTools(tools, deps);
   registerCreateTools(tools, deps);

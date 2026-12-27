@@ -158,6 +158,10 @@ export const GROUPS: Group[] = [
         tools: ['media.listen', 'media.analyze'],
       },
       {
+        say: 'Hear the sound itself, not a transcript: ask how a recording sounds (a rhythm and how regular it is, a hum, a room’s tone, a noise starting and stopping) and get the answer in words.',
+        tools: ['media.hear'],
+      },
+      {
         say: 'Line up a camera with a separate microphone, or two cameras, from their sound.',
         tools: ['media.correlate'],
       },
