@@ -461,7 +461,12 @@ describe.skipIf(!ffmpeg)('create.lipsync with a stand-in sync. labs', () => {
     const paid = await run('lipsync-2-pro', 'paid-once');
     const failed = await settle(c, paid);
     expect(failed.status).toBe('failed');
-    expect((failed.error as { code: string }).code).toBe('bad_request');
+    const error = failed.error as { code: string; hint: string; detail: Record<string, unknown> };
+    expect(error.code).toBe('bad_request');
+    // Its hint says what a retry does: the same key answers this, a new one pays again.
+    expect(error.detail.paid_call).toBe('sync:gen-2');
+    expect(error.hint).toMatch(/same idempotency_key answers this result again/);
+    expect(error.hint).toMatch(/pays the provider a second time/);
     expect(generations()).toBe(before + 1);
     const replay = await callTool(c, 'create.lipsync', {
       video,

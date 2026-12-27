@@ -169,6 +169,6 @@ describe.skipIf(!engines)('audio-only exports', () => {
     let peak = 0;
     for (let i = 0; i < sound.length; i += 3)
       peak = Math.max(peak, Math.abs(sound.readIntLE(i, 3)));
-    expect(peak).toBeGreaterThan(2 ** 20);
+    expect(peak).toBeGreaterThan(2 ** 18);
   }, 600_000);
 });

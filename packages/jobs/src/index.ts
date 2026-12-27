@@ -56,6 +56,24 @@ export const JOB_TTL_MS = KEEP_MS.job;
  */
 export const PAID_CALL = 'paid_call';
 
+/** What calling again does for a job that ended without its result. */
+function callAgain(job: Job): string {
+  const paid = job.meta?.[PAID_CALL];
+  return paid
+    ? `The provider had already taken this call (${paid}) and bills it: the same idempotency_key answers this result again, and a new idempotency_key (or none) pays the provider a second time`
+    : 'Call the tool again; with the same idempotency_key it starts a fresh job';
+}
+
+/** An error a job ends with, saying so when a retry with its key would answer it again. */
+function endingError(job: Job, error: CfError): CfError {
+  const paid = job.meta?.[PAID_CALL];
+  if (!paid) return error;
+  return new CfError(error.code, error.message, {
+    hint: [error.hint, callAgain(job)].filter(Boolean).join('. '),
+    detail: { ...error.detail, [PAID_CALL]: paid },
+  });
+}
+
 /** A job's record: `owners/{owner}/jobs/{job_id}.json` on the filesystem. */
 export const JOBS = defineCollection<Job>({
   name: 'jobs',
@@ -592,7 +610,7 @@ export class JobRunner {
           'stalled',
           `${active.job.tool} stopped making progress: nothing moved for ${minutes(quiet)} (stuck at ${at})`,
           {
-            hint: `It was stopped and its slot freed. Call the tool again; with the same idempotency_key it starts a fresh job${active.kept ? `. ${active.kept}` : ''}`,
+            hint: `It was stopped and its slot freed. ${callAgain(active.latest())}${active.kept ? `. ${active.kept}` : ''}`,
             detail: {
               progress: active.fraction,
               ...(active.message ? { status_message: active.message } : {}),
@@ -644,8 +662,8 @@ export class JobRunner {
         statusMessage: 'interrupted',
         result: errorResult(
           new CfError('interrupted', 'The server restarted while this job was running', {
-            hint: 'Call the tool again; with the same idempotency_key it starts a fresh job',
-            detail: { resume: true },
+            hint: callAgain(job),
+            detail: job.meta?.[PAID_CALL] ? { [PAID_CALL]: job.meta[PAID_CALL] } : { resume: true },
           }),
         ),
       });
@@ -1045,7 +1063,7 @@ export class JobRunner {
         await this.#end(active.latest(), {
           status: 'completed',
           statusMessage: 'failed',
-          result: errorResult(cf),
+          result: errorResult(endingError(active.latest(), cf)),
         });
       }
     } finally {
