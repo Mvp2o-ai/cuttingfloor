@@ -226,15 +226,24 @@ describe.skipIf(!up)('MongoDB records: what only this store promises', () => {
     'a new collection’s first write and its indexes at once: the indexes are there',
     async (r) => {
       // Each collection is new to the database, so its first write and its indexes both make it.
+      // A read asks for its indexes (and makes nothing); the first write follows at a different
+      // moment for each, so some land while the index is being made.
       const specs = Array.from(
-        { length: 24 },
+        { length: 40 },
         (_, i): CollectionSpec<Thing> => ({
           name: `first_${i}`,
           scope: 'global',
           fs: { dir: `f${i}` },
         }),
       );
-      await Promise.all(specs.map((spec) => r.collection(spec).put('k', { name: 'first' })));
+      await Promise.all(
+        specs.map(async (spec, i) => {
+          const things = r.collection(spec);
+          await things.get('k');
+          await new Promise((done) => setTimeout(done, i % 20));
+          await things.put('k', { name: 'first' });
+        }),
+      );
       await r.idle();
       const db = await r.database();
       for (const spec of specs) {
