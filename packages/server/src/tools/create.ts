@@ -114,6 +114,14 @@ const annotations = (title: string) => ({
  * The flow every tool that makes media shares: idempotency, the recipe cache (the same recipe
  * gives the media made before), then a job that makes the file and imports it.
  */
+/**
+ * About how long text takes to say, for the work a voiceover job counts (whether it is short):
+ * speech runs near 14 characters a second, Mandarin near 4.
+ */
+function speechSeconds(text: string, language: string, speed: number): number {
+  return Math.ceil(text.length / (language === 'zh' ? 4 : 14) / speed);
+}
+
 export function mediaCreator(deps: ServerDeps) {
   const rt = deps.runtime;
   /** Shared flow: idempotency, the recipe cache, then a job that makes the file and imports it. */
@@ -338,6 +346,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
         undefined,
         'sandbox',
         args.assets.map((a) => a.media_id),
+        args.duration_seconds,
       );
     }),
   );
@@ -380,6 +389,7 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
         undefined,
         'sandbox',
         args.assets.map((a) => a.media_id),
+        1,
       );
     }),
   );
@@ -433,6 +443,9 @@ export function registerCreateTools(server: ToolHost, deps: ServerDeps): void {
               return rt.media.saveAnalysis(deps.owner(), record.media_id, 'transcript', transcript);
             }
           : undefined,
+        'engine',
+        [],
+        speechSeconds(args.text, voiceLanguage(args.voice), args.speed),
       );
     }),
   );

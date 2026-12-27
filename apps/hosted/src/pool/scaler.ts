@@ -1,7 +1,13 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { defineCollection, type Records } from '@cuttingfloor/core';
-import { POOL_NODES, POOL_RELEASE, type PoolNode, poolDemand } from '@cuttingfloor/jobs';
+import {
+  POOL_NODES,
+  POOL_RELEASE,
+  POOL_START_FAILURE,
+  type PoolNode,
+  poolDemand,
+} from '@cuttingfloor/jobs';
 import { type PoolProvider, PoolProviderError, type PoolServer } from './provider.ts';
 
 // The render pool's scaler: one loop on the API nodes (the one holding the `pool-scaler` lease)
@@ -16,6 +22,8 @@ import { type PoolProvider, PoolProviderError, type PoolServer } from './provide
 //   caps   3 nodes at once and 36 node-hours a UTC day, each started hour counted. At 36 the
 //          nodes stop claiming and finish what they run, so a day ends at 36 + 3 at worst: a
 //          node is deleted, running or not, rather than start an hour past that;
+//   fail   a start the provider refuses or fails is tried again after a wait (an hour after the
+//          account's limits, else 15 minutes); meanwhile API nodes take long work too;
 //   loss   a node silent for 5 minutes, or not ready 15 minutes after it was made, is deleted
 //          (its jobs go back to the queue); a server of the pool with no record, after 10.
 
@@ -39,6 +47,8 @@ const SILENT = 5 * MINUTE;
 const ORPHAN = 10 * MINUTE;
 /** After the account's limits refuse a server: no start is tried for this long. */
 const LIMIT_BACKOFF = HOUR;
+/** After any other failed start (no address, no server type, the provider's API): this long. */
+const START_BACKOFF = 15 * MINUTE;
 /** Deleted nodes' records stay this long: the day's hours are counted from them. */
 const GONE_KEPT = 48 * HOUR;
 /** The environment token is good this long after the node was made. */
@@ -307,6 +317,8 @@ export class Scaler {
       .replaceAll('{{TOKEN}}', token)
       .replaceAll('{{ENV_URL}}', this.#o.envUrl)
       .replaceAll('{{IMAGE}}', release);
+    let code = 'unavailable';
+    let message = 'none of its server types is available';
     for (const type of this.#types) {
       try {
         const server = await this.#o.provider.create({ name, type: type.name, userData });
@@ -321,24 +333,35 @@ export class Scaler {
         this.#log(`started ${name} (${server.type}, ${server.id}) for ${release}`);
         return true;
       } catch (error) {
-        const code = error instanceof PoolProviderError ? error.code : 'other';
-        this.#log(`could not start ${name} as ${type.name}: ${(error as Error).message}`);
+        code = error instanceof PoolProviderError ? error.code : 'other';
+        message = (error as Error).message;
+        this.#log(`could not start ${name} as ${type.name}: ${message}`);
         if (code === 'unavailable') continue;
-        if (code === 'limit') {
-          this.#backoffUntil = now + LIMIT_BACKOFF;
-          await this.#alert(
-            `limit-${day(now)}`,
-            "Hetzner refused a render server: the account's limits",
-            [
-              (error as Error).message,
-              'No render server is started for an hour. Long jobs wait meanwhile. The limits are raised in the Hetzner console.',
-            ],
-          );
-        }
         break;
       }
     }
     await this.#gone(name, now);
+    const limit = code === 'limit';
+    this.#backoffUntil = now + (limit ? LIMIT_BACKOFF : START_BACKOFF);
+    await this.#o.records.collection(POOL_START_FAILURE).put('current', {
+      at: new Date(now).toISOString(),
+      code,
+      until: new Date(this.#backoffUntil).toISOString(),
+    });
+    if (limit)
+      await this.#alert(
+        `limit-${day(now)}`,
+        "Hetzner refused a render server: the account's limits",
+        [
+          message,
+          'No render server is started for an hour; the API server runs long jobs meanwhile. The limits are raised in the Hetzner console.',
+        ],
+      );
+    else
+      await this.#alert(`start-${code}-${day(now)}`, 'A render server could not be started', [
+        `${code}: ${message}`,
+        'Another start is tried in 15 minutes; the API server runs long jobs meanwhile.',
+      ]);
     return false;
   }
 

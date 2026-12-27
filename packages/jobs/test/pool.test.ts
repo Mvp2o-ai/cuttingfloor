@@ -12,6 +12,7 @@ import {
   type JobWork,
   POOL_NODES,
   POOL_RELEASE,
+  POOL_START_FAILURE,
   type StartOptions,
   WAITING_FOR_NODE,
 } from '@cuttingfloor/jobs';
@@ -134,6 +135,41 @@ describe('render pool', () => {
     // Its queue entry went with it, and the node said what it does.
     await until(async () => (await p.queue.get(job.id)) === undefined);
     expect(await p.nodes.get('node-1')).toMatchObject({ release: 'r1', slots: 1, state: 'ready' });
+    p.stop();
+  });
+
+  it('runs long work on the API node while the pool cannot start a render node, until its retry', async () => {
+    const p = await pool();
+    const failure = p.records.collection(POOL_START_FAILURE);
+    const at = new Date().toISOString();
+    await failure.put('current', {
+      at,
+      code: 'other',
+      until: new Date(Date.now() + 60_000).toISOString(),
+    });
+    const api = p.server('api-1', 'api');
+    await api.startPool();
+    // Called while the start failed: it runs here at once.
+    const now = await p.call(api, 'o', 'a');
+    await until(async () => (await api.store.get(now.id, 'o'))?.status === 'completed');
+    expect(p.t.runs.get('a')).toEqual(['api-1']);
+
+    // Past the retry it waits for a render node again...
+    await failure.put('current', { at, code: 'other', until: at });
+    const later = await p.call(api, 'o', 'b');
+    await until(
+      async () => (await api.store.get(later.id, 'o'))?.statusMessage === WAITING_FOR_NODE,
+    );
+    await new Promise((r) => setTimeout(r, 200));
+    expect(p.t.runs.has('b')).toBe(false);
+    // ...and is taken from the queue if that start fails too.
+    await failure.put('current', {
+      at,
+      code: 'other',
+      until: new Date(Date.now() + 60_000).toISOString(),
+    });
+    await until(async () => (await api.store.get(later.id, 'o'))?.status === 'completed');
+    expect(p.t.runs.get('b')).toEqual(['api-1']);
     p.stop();
   });
 

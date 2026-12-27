@@ -20,6 +20,7 @@ import {
   POOL_LANES,
   POOL_NODES,
   POOL_RELEASE,
+  POOL_START_FAILURE,
   type QueueEntry,
 } from './pool.ts';
 
@@ -30,7 +31,9 @@ export {
   POOL_LANES,
   POOL_NODES,
   POOL_RELEASE,
+  POOL_START_FAILURE,
   type PoolNode,
+  type PoolStartFailure,
   poolDemand,
   type QueueEntry,
   WORKER_ENV,
@@ -655,7 +658,8 @@ export class JobRunner {
 
   /**
    * Queues a job for the pool. On an API node a short one runs here at once when no render node
-   * has room for it; anything else waits for a render node to claim it.
+   * has room for it, and a long one too while the pool can't start a render node; anything else
+   * waits for a render node to claim it.
    */
   async #queue(job: Job, work: JobWork, options: StartOptions): Promise<void> {
     const pool = this.#pool as PoolOptions;
@@ -674,7 +678,7 @@ export class JobRunner {
     });
     if (
       pool.role === 'api' &&
-      short &&
+      (short || (await this.#startsFail())) &&
       !(await this.#nodeHasRoom()) &&
       (await this.#claim(job.id))
     ) {
@@ -703,6 +707,12 @@ export class JobRunner {
     return (await this.store.records.collection(POOL_NODES).find()).some((n) =>
       hasRoom(n.value, pool.release, now),
     );
+  }
+
+  /** Whether the pool can't start a render node now: its last try failed, and it waits to retry. */
+  async #startsFail(): Promise<boolean> {
+    const failure = await this.store.records.collection(POOL_START_FAILURE).get('current');
+    return failure !== undefined && Date.parse(failure.until) > Date.now();
   }
 
   /** Pool jobs this render node runs now (they hold its slots). */
@@ -761,8 +771,8 @@ export class JobRunner {
 
   /**
    * Claims queued work this server may take: a render node any, up to its free slots, while API
-   * nodes serve its release; an API node short work only, and only while no render node has
-   * room. The owner with the fewest jobs running anywhere goes first, then the oldest job; an
+   * nodes serve its release; an API node short work only (any while the pool can't start a render
+   * node), and only while no render node has room. The owner with the fewest jobs running anywhere goes first, then the oldest job; an
    * owner at their limit across servers waits.
    */
   async #tick(): Promise<void> {
@@ -782,12 +792,16 @@ export class JobRunner {
       }
       if (free <= 0) return;
       const entries = await this.#queueRecords.find();
+      const any =
+        pool.role === 'node' ||
+        (entries.some(({ value }) => value.state === 'queued' && !value.short) &&
+          (await this.#startsFail()));
       const running = new Map<string, number>();
       for (const { value } of entries)
         if (value.state === 'claimed')
           running.set(value.owner, (running.get(value.owner) ?? 0) + 1);
       const waiting = entries
-        .filter(({ value }) => value.state === 'queued' && (pool.role === 'node' || value.short))
+        .filter(({ value }) => value.state === 'queued' && (any || value.short))
         .sort(
           (a, b) =>
             (running.get(a.value.owner) ?? 0) - (running.get(b.value.owner) ?? 0) ||
