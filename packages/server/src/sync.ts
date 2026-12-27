@@ -31,6 +31,8 @@ export interface SyncLipsync {
   allowPrivate: boolean;
   signal: AbortSignal;
   progress: (fraction: number, message: string) => void;
+  /** Told the generation's id once sync. labs has taken it (and bills it). */
+  started?: (id: string) => Promise<void>;
 }
 
 /**
@@ -250,6 +252,7 @@ export async function syncLipsync(
       options: { sync_mode: req.syncMode },
     },
   });
+  await req.started?.(gen.id);
   const started = Date.now();
   while (gen.status !== 'COMPLETED') {
     if (gen.status === 'FAILED' || gen.status === 'REJECTED') {

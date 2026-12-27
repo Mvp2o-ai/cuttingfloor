@@ -2,7 +2,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Workspace } from '@cuttingfloor/core';
-import { FileJobStore, JobRunner } from '@cuttingfloor/jobs';
+import { FileJobStore, JobRunner, PAID_CALL } from '@cuttingfloor/jobs';
 import { CfError } from '@cuttingfloor/schema';
 import { afterAll, describe, expect, it, vi } from 'vitest';
 
@@ -157,6 +157,18 @@ describe('JobRunner', () => {
       result: { isError: true, content: [], structuredContent: { code: 'render_failed' } },
     });
     expect(await store.findIdempotent('o', 'create.motion', 'e')).toBeUndefined();
+    // Unless the provider had taken a call it bills: then the error answers again.
+    const billed = await store.create({
+      owner: 'o',
+      tool: 'create.lipsync',
+      idempotencyKey: 'p',
+      meta: { [PAID_CALL]: 'sync:gen-1' },
+    });
+    await store.update(billed, {
+      status: 'completed',
+      result: { isError: true, content: [], structuredContent: { code: 'bad_request' } },
+    });
+    expect((await store.findIdempotent('o', 'create.lipsync', 'p'))?.id).toBe(billed.id);
   });
 
   it('shares one data root between servers: whose jobs, remote cancel, dead servers', async () => {

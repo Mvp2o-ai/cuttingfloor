@@ -223,11 +223,23 @@ describe.skipIf(!ffmpeg)('create.lipsync with a stand-in sync. labs', () => {
             suggestion: 'Shorten the input media or upgrade your plan',
           });
         }
+        // lipsync-2-pro stands for a generation the provider takes (and bills) and then fails.
+        if (entry.body?.model === 'lipsync-2-pro') {
+          return json(res, 201, { id: 'gen-2', status: 'PENDING' });
+        }
         polls = 0;
         return json(res, 201, {
           id: 'gen-1',
           status: 'PENDING',
           createdAt: new Date().toISOString(),
+        });
+      }
+      if (url.pathname === '/v2/generate/gen-2' && req.method === 'GET') {
+        return json(res, 200, {
+          id: 'gen-2',
+          status: 'FAILED',
+          error: 'No face found',
+          errorCode: 'generation_face_not_found',
         });
       }
       if (url.pathname === '/v2/generate/gen-1' && req.method === 'GET') {
@@ -426,6 +438,49 @@ describe.skipIf(!ffmpeg)('create.lipsync with a stand-in sync. labs', () => {
     expect(e2.hint).toMatch(/X-Cuttingfloor-Key-Sync/);
     expect(JSON.stringify(refused)).not.toContain('sk-wrong');
     expect(await allFiles(join(dir, 'data'))).not.toContain('sk-wrong');
+  }, 120_000);
+
+  it('a retry with the same idempotency key pays the provider once: an error after it took the call answers again', async () => {
+    const c = await connect({ 'X-Cuttingfloor-Key-Sync': SYNC_KEY });
+    const video = await importUrl(c, 'talk.mp4');
+    const audio = await importUrl(c, 'line.wav');
+    const generations = () => seen.filter((s) => s.path === '/v2/generate').length;
+    const run = async (model: string, key: string) => {
+      const r = await callTool(c, 'create.lipsync', {
+        video,
+        audio,
+        model,
+        start_seconds: 0,
+        end_seconds: 1,
+        idempotency_key: key,
+      });
+      return (r.structuredContent as { job_id: string }).job_id;
+    };
+    // Taken and billed, then failed at the provider: the same key answers that job again.
+    const before = generations();
+    const paid = await run('lipsync-2-pro', 'paid-once');
+    const failed = await settle(c, paid);
+    expect(failed.status).toBe('failed');
+    expect((failed.error as { code: string }).code).toBe('bad_request');
+    expect(generations()).toBe(before + 1);
+    const replay = await callTool(c, 'create.lipsync', {
+      video,
+      audio,
+      model: 'lipsync-2-pro',
+      start_seconds: 0,
+      end_seconds: 1,
+      idempotency_key: 'paid-once',
+    });
+    expect(replay.isError).toBe(true);
+    expect(replay.structuredContent).toMatchObject({ code: 'bad_request' });
+    expect(generations()).toBe(before + 1);
+    // Refused before the provider took it: nothing was billed, so the same key runs again.
+    const refused = await run('sync-3', 'refused-first');
+    expect((await settle(c, refused)).status).toBe('failed');
+    const again = await run('sync-3', 'refused-first');
+    expect(again).not.toBe(refused);
+    await settle(c, again);
+    expect(generations()).toBe(before + 3);
   }, 120_000);
 
   it('refuses media without the stream it needs, before any job', async () => {
