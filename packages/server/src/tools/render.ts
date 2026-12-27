@@ -289,6 +289,7 @@ export function registerRenderTools(server: ToolHost, deps: ServerDeps): void {
             },
             // ...and gives its job slot to other work meanwhile.
             aside,
+            ...(spec.audioOnly ? { picture: false } : {}),
           });
           const started = Date.now();
           const { frames, width, height } = await exportTimeline(doc, args.preset, sources, out, {

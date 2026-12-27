@@ -346,7 +346,13 @@ export async function exportTimeline(
   const disk = await diskGuard(join(dest, '..'), options.signal);
   const dir = await mkdtemp(join(tmpdir(), 'cf-export-'));
   try {
-    const project = await writeMltProject(dir, doc, { width, height, sources, range });
+    const project = await writeMltProject(dir, doc, {
+      width,
+      height,
+      sources,
+      range,
+      ...(spec.audioOnly ? { soundOnly: true } : {}),
+    });
     const total = range.end - range.start;
     const first = twoPass ? join(dir, 'master.fifo') : dest;
     if (twoPass) await run(BIN.mkfifo, [first]);
