@@ -6,8 +6,10 @@ import { poolReplay } from './pool-replay.ts';
 
 // `cuttingfloor render-worker`: a render node of the pool. It takes no requests: it claims jobs
 // API nodes queued, makes each one's tool call again here (which runs its work), and tells the
-// pool what it does. It is given only its records, files and signed links (WORKER_ENV): no
-// account, payment or mail keys, so it runs no account checks, sweeps, email or watermark gate.
+// pool what it does. It is given only its records and files, under the worker's own MongoDB user
+// and bucket key (WORKER_ENV): no link-signing key (the links it writes are signed by API nodes
+// as they are read), no account, payment or mail keys, so it runs no account checks, sweeps,
+// email or watermark gate.
 const config = configFromEnv();
 if (config.pool?.role !== 'node') {
   process.stderr.write('render-worker needs CUTTINGFLOOR_POOL_ROLE=node\n');

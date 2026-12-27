@@ -15,8 +15,8 @@ import type { Candidate } from '@cuttingfloor/jobs';
 //                                    box's render node, which fetches its own environment once
 //   unregister <name> --host …       it takes nothing new, finishes what it runs, then stops
 //   list                             the candidates and their nodes
-// A registered box's node keeps the environment it fetched once (the record store, file store
-// and link-signing keys): after any of those keys is rotated, unregister and register it again.
+// A registered box's node keeps the environment it fetched once (the worker keys: its records
+// user and bucket key): after either is rotated, unregister and register it again.
 
 const BORROWED = new URL('../../../../deploy/hetzner/pool/borrowed/', import.meta.url);
 const GB = 1024 ** 2; // kB in a GB
@@ -415,7 +415,7 @@ export async function register(
   deps.print(JSON.stringify({ name: options.name, ...candidate, probe: undefined }, null, 2));
   if (
     !(await deps.confirm(
-      `${target}'s render node will hold production keys (records, files, link signing) until it is unregistered, and keep them across key rotations until it is registered again. ${options.trustedBy} decided it may: is that so?`,
+      `${target}'s render node will hold the worker keys (a records user and bucket key that reach every account's media, jobs and files) until it is unregistered, and keep them across key rotations until it is registered again. ${options.trustedBy} decided it may: is that so?`,
     ))
   )
     throw new Error('Not registered: production keys not confirmed');

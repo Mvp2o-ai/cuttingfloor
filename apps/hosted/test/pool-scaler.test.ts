@@ -638,8 +638,16 @@ describe('the day’s hours', () => {
 describe('the pool routes over HTTP', () => {
   let http: Server;
   let base: string;
-  const env = {
-    ...Object.fromEntries(WORKER_ENV.map((name) => [name, `value-of-${name}`])),
+  // The API node's own env: its sources for WORKER_ENV, and beside them its own records user,
+  // bucket key and link-signing key, which no node is ever given.
+  const env: Record<string, string> = {
+    ...Object.fromEntries(Object.values(WORKER_ENV).map((from) => [from, `value-of-${from}`])),
+    CUTTINGFLOOR_MONGODB_USER: 'api_user_x',
+    CUTTINGFLOOR_MONGODB_PASSWORD: 'api_password_x',
+    CUTTINGFLOOR_MONGODB_URI: 'mongodb+srv://api_user_x:api_password_x@h/',
+    CUTTINGFLOOR_S3_ACCESS_KEY_ID: 'api_s3_key_x',
+    CUTTINGFLOOR_S3_SECRET_ACCESS_KEY: 'api_s3_secret_x',
+    CUTTINGFLOOR_URL_SECRET: 'url_secret_x',
     STRIPE_SECRET_KEY: 'sk_live_x',
     WORKOS_API_KEY: 'workos_x',
     CUTTINGFLOOR_KEY_SECRET: 'key_x',
@@ -694,7 +702,7 @@ describe('the pool routes over HTTP', () => {
     );
     expect(Object.keys(got).sort()).toEqual(
       [
-        ...WORKER_ENV,
+        ...Object.keys(WORKER_ENV),
         'CUTTINGFLOOR_NODE',
         'CUTTINGFLOOR_RELEASE',
         'CUTTINGFLOOR_POOL_ROLE',
@@ -708,9 +716,19 @@ describe('the pool routes over HTTP', () => {
       CUTTINGFLOOR_POOL_ROLE: 'node',
       CUTTINGFLOOR_POOL_SLOTS: '4',
       CUTTINGFLOOR_MAX_JOBS: '4',
-      CUTTINGFLOOR_S3_SECRET_ACCESS_KEY: 'value-of-CUTTINGFLOOR_S3_SECRET_ACCESS_KEY',
+      // The worker's own user and bucket key, under the names a server reads.
+      CUTTINGFLOOR_MONGODB_USER: 'value-of-CUTTINGFLOOR_WORKER_MONGODB_USER',
+      CUTTINGFLOOR_MONGODB_PASSWORD: 'value-of-CUTTINGFLOOR_WORKER_MONGODB_PASSWORD',
+      CUTTINGFLOOR_S3_ACCESS_KEY_ID: 'value-of-CUTTINGFLOOR_WORKER_S3_ACCESS_KEY_ID',
+      CUTTINGFLOOR_S3_SECRET_ACCESS_KEY: 'value-of-CUTTINGFLOOR_WORKER_S3_SECRET_ACCESS_KEY',
     });
+    expect(got.CUTTINGFLOOR_URL_SECRET).toBeUndefined();
     for (const secret of [
+      'api_user_x',
+      'api_password_x',
+      'api_s3_key_x',
+      'api_s3_secret_x',
+      'url_secret_x',
       'sk_live_x',
       'workos_x',
       'key_x',
@@ -724,6 +742,27 @@ describe('the pool routes over HTTP', () => {
     // Once only.
     expect((await fetchEnv(token, ip)).status).toBe(403);
     expect((await records.collection(POOL_NODES).get(name))?.env_token_hash).toBe('');
+  });
+
+  it("gives no node an environment while this server lacks the worker's own keys", async () => {
+    const { token, ip } = await booted();
+    const { CUTTINGFLOOR_WORKER_S3_SECRET_ACCESS_KEY: _gone, ...without } = env;
+    const route = poolRoutes({ records, env: without, now: () => clock });
+    const bare = createServer((req, res) => {
+      void route(req, res, new URL(req.url ?? '/', 'http://x'));
+    });
+    await new Promise<void>((r) => bare.listen(0, '127.0.0.1', r));
+    const res = await fetch(`http://127.0.0.1:${(bare.address() as AddressInfo).port}/pool/env`, {
+      method: 'POST',
+      headers: { authorization: `Bearer ${token}`, 'x-forwarded-for': ip },
+    });
+    await new Promise((r) => bare.close(r));
+    expect(res.status).toBe(503);
+    const text = await res.text();
+    expect(text).toContain('CUTTINGFLOOR_WORKER_S3_SECRET_ACCESS_KEY');
+    expect(text).not.toMatch(/api_|value-of-/);
+    // The token is left for when the keys are there: the node's next try gets its environment.
+    expect((await fetchEnv(token, ip)).status).toBe(200);
   });
 
   it('refuses the token 15 minutes after the node was made', async () => {

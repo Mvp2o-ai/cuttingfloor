@@ -413,6 +413,23 @@ describe.skipIf(!up)('MongoDB records: when the database or an index fails', () 
     }
   });
 
+  it('with indexes off (a render node), it makes no collection or index, at the start or on use', async () => {
+    const records = testRecords({ indexes: false });
+    try {
+      await records.ready();
+      const db = await records.database();
+      expect(await db.listCollections({ name: 'things' }).toArray()).toEqual([]);
+      await records.collection(things, { owner: 'o' }).put('t1', { name: 'one', state: 'x' });
+      expect(await records.collection(things, { owner: 'o' }).get('t1')).toMatchObject({
+        name: 'one',
+      });
+      await records.idle();
+      expect((await db.collection('things').indexes()).map((i) => i.name)).toEqual(['_id_']);
+    } finally {
+      await records.drop();
+    }
+  });
+
   it('first used after the start, it says so once and the record store still works', async () => {
     const records = testRecords();
     const lines: string[] = [];

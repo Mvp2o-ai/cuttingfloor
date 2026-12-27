@@ -9,6 +9,7 @@ import {
   poolDemand,
   qualifies,
   WORKER_ENV,
+  WORKER_KEYS,
 } from '@cuttingfloor/jobs';
 import {
   ENV_TOKEN_MS,
@@ -24,9 +25,9 @@ import {
 // The pool's two routes on an API node:
 //   GET  /healthz/pool  the render nodes, today's node-hours and the queue: counts and states
 //                       only (no addresses, no owners);
-//   POST /pool/env      a booting node's environment (WORKER_ENV and its own name, release and
-//                       slots), once, for the token in its user data, from its own address,
-//                       within 15 minutes of being made.
+//   POST /pool/env      a booting node's environment (WORKER_ENV, with the worker's own keys,
+//                       and its own name, release and slots), once, for the token in its user
+//                       data, from its own address, within 15 minutes of being made.
 
 export function poolRoutes(options: {
   records: Records;
@@ -47,6 +48,15 @@ export function poolRoutes(options: {
     if (url.pathname !== '/pool/env') return false;
     if (req.method !== 'POST') {
       json(res, 405, { code: 'method_not_allowed', message: 'POST only' });
+      return true;
+    }
+    // Never this server's own keys in their place: without the worker's, no node starts.
+    const missing = WORKER_KEYS.filter((name) => !options.env[name]);
+    if (missing.length) {
+      json(res, 503, {
+        code: 'service_unavailable',
+        message: `This server has no worker keys (${missing.join(', ')}): no node is given an environment`,
+      });
       return true;
     }
     const token = /^Bearer (\S{20,})$/.exec(req.headers.authorization ?? '')?.[1];
@@ -78,8 +88,8 @@ export function poolRoutes(options: {
       : undefined;
     const vcpus = POOL_TYPES.find((t) => t.name === node.type)?.vcpus ?? 4;
     const values: Record<string, string> = {};
-    for (const name of WORKER_ENV) {
-      const value = options.env[name];
+    for (const [name, from] of Object.entries(WORKER_ENV)) {
+      const value = options.env[from];
       if (value) values[name] = value;
     }
     // The release it was made for, which the API node wrote as pool_release (its own

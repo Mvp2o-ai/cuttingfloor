@@ -107,7 +107,8 @@ export function registerSoundTools(server: ToolHost, deps: ServerDeps): void {
       }
       const admit = await admitJob(deps.limits);
       const job = await store.create({ ...init, statusMessage: 'starting' });
-      rt.jobs.start(job, work as never, admit);
+      // On an API node: sharing publishes in the account's name, which a render node can't read.
+      rt.jobs.start(job, work as never, { ...admit, here: true });
       return jobReply(job);
     }),
   );

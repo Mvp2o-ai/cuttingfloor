@@ -187,3 +187,16 @@ Treat an authorization error from WorkOS as a separate unresolved configuration 
 - The scaling loop: a small script adds or removes servers through the Hetzner API (`hcloud server create/delete`, billed by the hour) according to how busy the workers are.
 - Leaving the pool: a server leaves by finishing its jobs; one that dies has its jobs ended `interrupted` by the others within about 2 minutes.
 - No Kubernetes is needed for this. k3s (`hetzner-k3s`) is the route if managing the servers by hand gets heavy.
+
+## The render pool's worker keys
+
+A render node (rented by the scaler, or a borrowed box) gets its environment once from `POST /pool/env` (`WORKER_ENV`, `packages/jobs/src/pool.ts`). It holds the worker keys, never the API node's own, and no `CUTTINGFLOOR_URL_SECRET`: the links it writes carry `sig=unsigned`, open nothing, and are signed by an API node for the file's owner when they are read. A node given a URL secret refuses to start. The API node serves nothing while any of the four worker variables is unset.
+- **MongoDB:** a user with the custom role `cuttingfloorWorker` on the `cuttingfloor` database: only the collections in `WORKER_COLLECTIONS`, and nothing of accounts, credits, keys or mail. The role is made from the code: `atlas customDbRoles update cuttingfloorWorker $(node scripts/worker-role.ts cuttingfloor)` after a change to `WORKER_COLLECTIONS` (a test makes every new collection one or the other). A node makes no collections or indexes; API nodes of the release make them first.
+- **S3:** Hetzner keys can't be scoped, and each one reaches every bucket of its project. So the worker key belongs to a project with no buckets, and `cuttingfloor-prod`'s bucket policy lets that one key in for the object actions a node uses. It reaches no other bucket. The sounds bucket is public, and only API nodes write it (`sounds.share` runs there).
+- `CUTTINGFLOOR_WORKER_MONGODB_USER`, `CUTTINGFLOOR_WORKER_MONGODB_PASSWORD`, `CUTTINGFLOOR_WORKER_S3_ACCESS_KEY_ID` and `CUTTINGFLOOR_WORKER_S3_SECRET_ACCESS_KEY` go in the API node's env file.
+
+Rotating them:
+1. Make the new user or key (keep the old one).
+2. Put the new values in `/opt/cuttingfloor/cuttingfloor.env` (back it up first) and roll the API node out.
+3. Rented nodes take the new values as the scaler replaces them. Borrowed boxes keep what they fetched: `cuttingfloor pool unregister`, then `register` each one again.
+4. Once no node uses it (`/healthz/pool`), delete the old user or key, and take an old key out of the bucket policy.

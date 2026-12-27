@@ -93,8 +93,9 @@ export interface Candidate {
   owner?: string;
   consent?: { by: string; at: string; note?: string };
   /**
-   * A borrowed box's node holds the pool's record store, file store and link-signing keys for as
-   * long as it is registered: who decided this box may, and when. Only a person sets it.
+   * A borrowed box's node holds the worker keys (its MongoDB user and bucket key, which reach
+   * every account's media, jobs and files) for as long as it is registered: who decided this box
+   * may, and when. Only a person sets it.
    */
   trusted_with_prod_keys?: { by: string; at: string };
   /** What the probe measured when it was registered. */
@@ -156,30 +157,71 @@ export const POOL_START_FAILURE = defineCollection<PoolStartFailure>({
   fs: { dir: 'pool-start-failure' },
 });
 
+/**
+ * The collections a render node's MongoDB user may use, and how (the worker role, made from this
+ * by scripts/worker-role.ts): the jobs it runs and the media, timelines, scores, files and meter
+ * their work reads and writes. Nothing of accounts, credits, keys, mail or the call's admission.
+ */
+export const WORKER_COLLECTIONS: Readonly<
+  Record<string, readonly ('find' | 'insert' | 'update' | 'remove')[]>
+> = {
+  jobs: ['find', 'insert', 'update', 'remove'],
+  job_queue: ['find', 'insert', 'update', 'remove'],
+  job_cancels: ['find', 'insert', 'update', 'remove'],
+  job_keys: ['find', 'insert', 'update', 'remove'],
+  pool_nodes: ['find', 'insert', 'update'],
+  pool_release: ['find'],
+  pool_candidates: ['find'],
+  pool_start_failure: ['find'],
+  media: ['find', 'insert', 'update', 'remove'],
+  media_index: ['find', 'insert', 'update', 'remove'],
+  gone: ['find', 'insert', 'update', 'remove'],
+  timelines: ['find', 'insert', 'update', 'remove'],
+  scores: ['find', 'insert', 'update', 'remove'],
+  score_tracks: ['find', 'insert', 'update', 'remove'],
+  score_heads: ['find', 'insert', 'update', 'remove'],
+  outputs: ['find', 'insert', 'update', 'remove'],
+  floor: ['find', 'insert', 'update', 'remove'],
+  blobs: ['find', 'insert', 'update', 'remove'],
+  meter: ['find', 'insert', 'update'],
+  calls: ['find', 'insert'],
+  progress_meters: ['find', 'insert', 'update', 'remove'],
+};
+
 /** A render node not heard from for this long has no room, whatever it last said. */
 export const NODE_SEEN_MS = 45_000;
 
 /**
- * The environment a render node gets (and nothing else from the API node's): its records, files
- * and signed links. No account, payment, mail or provider secrets: a node runs users' HTML.
+ * The environment a render node gets (and nothing else from the API node's), by the name it is
+ * served under and the API node's variable it comes from: its records and files, under the
+ * worker's own MongoDB user and bucket key (WORKER_COLLECTIONS, the bucket's policy), never the
+ * API node's. No link-signing key (API nodes sign its links), no account, payment, mail or
+ * provider secrets: a node runs users' HTML.
  */
-export const WORKER_ENV = [
-  'CUTTINGFLOOR_RECORDS',
-  'CUTTINGFLOOR_MONGODB_HOST',
-  'CUTTINGFLOOR_MONGODB_USER',
-  'CUTTINGFLOOR_MONGODB_PASSWORD',
-  'CUTTINGFLOOR_MONGODB_DB',
-  'CUTTINGFLOOR_BLOBS',
-  'CUTTINGFLOOR_S3_ENDPOINT',
-  'CUTTINGFLOOR_S3_REGION',
-  'CUTTINGFLOOR_S3_BUCKET',
-  'CUTTINGFLOOR_S3_ACCESS_KEY_ID',
-  'CUTTINGFLOOR_S3_SECRET_ACCESS_KEY',
-  'CUTTINGFLOOR_S3_CHECKSUM',
-  'CUTTINGFLOOR_URL_SECRET',
-  'CUTTINGFLOOR_PUBLIC_URL',
-  'CUTTINGFLOOR_ACCOUNT_URL',
-  'CUTTINGFLOOR_DEMO_OWNER',
+export const WORKER_ENV = {
+  CUTTINGFLOOR_RECORDS: 'CUTTINGFLOOR_RECORDS',
+  CUTTINGFLOOR_MONGODB_HOST: 'CUTTINGFLOOR_MONGODB_HOST',
+  CUTTINGFLOOR_MONGODB_USER: 'CUTTINGFLOOR_WORKER_MONGODB_USER',
+  CUTTINGFLOOR_MONGODB_PASSWORD: 'CUTTINGFLOOR_WORKER_MONGODB_PASSWORD',
+  CUTTINGFLOOR_MONGODB_DB: 'CUTTINGFLOOR_MONGODB_DB',
+  CUTTINGFLOOR_BLOBS: 'CUTTINGFLOOR_BLOBS',
+  CUTTINGFLOOR_S3_ENDPOINT: 'CUTTINGFLOOR_S3_ENDPOINT',
+  CUTTINGFLOOR_S3_REGION: 'CUTTINGFLOOR_S3_REGION',
+  CUTTINGFLOOR_S3_BUCKET: 'CUTTINGFLOOR_S3_BUCKET',
+  CUTTINGFLOOR_S3_ACCESS_KEY_ID: 'CUTTINGFLOOR_WORKER_S3_ACCESS_KEY_ID',
+  CUTTINGFLOOR_S3_SECRET_ACCESS_KEY: 'CUTTINGFLOOR_WORKER_S3_SECRET_ACCESS_KEY',
+  CUTTINGFLOOR_S3_CHECKSUM: 'CUTTINGFLOOR_S3_CHECKSUM',
+  CUTTINGFLOOR_PUBLIC_URL: 'CUTTINGFLOOR_PUBLIC_URL',
+  CUTTINGFLOOR_ACCOUNT_URL: 'CUTTINGFLOOR_ACCOUNT_URL',
+  CUTTINGFLOOR_DEMO_OWNER: 'CUTTINGFLOOR_DEMO_OWNER',
+} as const;
+
+/** The worker's own credentials: without every one, no node is given an environment. */
+export const WORKER_KEYS = [
+  'CUTTINGFLOOR_WORKER_MONGODB_USER',
+  'CUTTINGFLOOR_WORKER_MONGODB_PASSWORD',
+  'CUTTINGFLOOR_WORKER_S3_ACCESS_KEY_ID',
+  'CUTTINGFLOOR_WORKER_S3_SECRET_ACCESS_KEY',
 ] as const;
 
 /** The work the pool has: what waits, what waits that only a render node may take, what runs. */

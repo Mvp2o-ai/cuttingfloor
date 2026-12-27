@@ -53,6 +53,11 @@ export interface MongoRecordsOptions {
   node?: string;
   /** How long to look for the database before giving up. Default 10 s. */
   connectTimeoutMs?: number;
+  /**
+   * Makes no collection or index (a render node, whose user may only use its own collections):
+   * the servers that hold the whole database make them. Default true.
+   */
+  indexes?: boolean;
 }
 
 export const MONGO_HOME = 'fsn1';
@@ -290,6 +295,7 @@ export class MongoRecords implements Records {
       leaseMs: options.leaseMs ?? 60_000,
       node: options.node ?? 'node',
       connectTimeoutMs: options.connectTimeoutMs ?? 10_000,
+      indexes: options.indexes ?? true,
     };
     this.#holder = `${this.#o.node}.${randomBytes(6).toString('hex')}`;
   }
@@ -671,6 +677,10 @@ export class MongoRecords implements Records {
   #prepare(spec: CollectionSpec<unknown>, log = false, quiet = false): Promise<string[]> {
     const name = `${spec.name}\0${spec.kind ?? ''}`;
     let done = this.#prepared.get(name);
+    if (!done && !this.#o.indexes) {
+      done = Promise.resolve([]);
+      this.#prepared.set(name, done);
+    }
     if (!done) {
       done = this.#indexes(spec, log || spec.fs.ext === '.jsonl').then(
         (failed) => {
