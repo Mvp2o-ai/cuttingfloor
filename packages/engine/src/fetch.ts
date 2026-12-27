@@ -150,6 +150,30 @@ export async function download(
   throw new CfError('bad_request', `More than ${MAX_REDIRECTS} redirects`);
 }
 
+/**
+ * The strong ETag a URL answers a HEAD with now (redirects followed and checked as a download's
+ * are), or null: no strong ETag, or not a 200. Nothing of the file is read.
+ */
+export async function currentEtag(
+  url: string,
+  options: Pick<DownloadOptions, 'timeoutMs' | 'signal' | 'allowPrivate'>,
+): Promise<string | null> {
+  let current = new URL(url);
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (current.protocol !== 'http:' && current.protocol !== 'https:') return null;
+    if (current.username || current.password) return null;
+    const response = await request(current, options, 'HEAD');
+    response.resume();
+    const status = response.statusCode ?? 0;
+    if (status >= 300 && status < 400 && response.headers.location) {
+      current = new URL(response.headers.location, current);
+      continue;
+    }
+    return status === 200 ? strongEtag(response.headers.etag) : null;
+  }
+  return null;
+}
+
 /** An ETag header when it is a strong validator (RFC 9110 8.8.3): quoted, without W/. */
 export function strongEtag(header: string | undefined): string | null {
   return header && /^"[^"]*"$/.test(header.trim()) ? header.trim() : null;
@@ -166,7 +190,11 @@ function isWebPage(chunk: Buffer): boolean {
   return head.startsWith('<!doctype html') || head.startsWith('<html');
 }
 
-function request(url: URL, options: DownloadOptions): Promise<http.IncomingMessage> {
+function request(
+  url: URL,
+  options: Pick<DownloadOptions, 'timeoutMs' | 'signal' | 'allowPrivate' | 'ifNoneMatch'>,
+  method: 'GET' | 'HEAD' = 'GET',
+): Promise<http.IncomingMessage> {
   return new Promise((resolve, reject) => {
     const lookup: LookupFunction = (hostname, opts, callback) => {
       dnsLookup(hostname, { ...opts, all: true }, (error, addresses) => {
@@ -203,9 +231,10 @@ function request(url: URL, options: DownloadOptions): Promise<http.IncomingMessa
       return;
     }
     const mod = url.protocol === 'https:' ? https : http;
-    const req = mod.get(
+    const req = mod.request(
       url,
       {
+        method,
         lookup,
         timeout: options.timeoutMs,
         headers: {
@@ -228,6 +257,7 @@ function request(url: URL, options: DownloadOptions): Promise<http.IncomingMessa
       () => req.destroy(new CfError('cancelled', 'Cancelled')),
       { once: true },
     );
+    req.end();
   });
 }
 

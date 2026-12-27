@@ -33,7 +33,7 @@ import {
 } from '@cuttingfloor/schema';
 import { createBLAKE3 } from 'hash-wasm';
 import { BIN, run } from './exec.ts';
-import { directDownloadUrl, download } from './fetch.ts';
+import { currentEtag, directDownloadUrl, download } from './fetch.ts';
 import { conformReasons, type Probe, probe } from './probe.ts';
 import { wordSpeakers } from './speakers.ts';
 import { LOUDNESS_STATS, parseChannelLevels } from './speech.ts';
@@ -139,6 +139,9 @@ export interface MediaConfig {
     url: string,
   ) => Promise<{ owner: string; record: MediaRecord } | undefined>;
 }
+
+/** How long a revalidating HEAD may go unanswered before the import goes on to a GET. */
+const HEAD_TIMEOUT_MS = 10_000;
 
 export type Progress = (fraction: number, message: string) => void;
 
@@ -720,11 +723,27 @@ export class MediaLibrary {
         const given = record.source.url;
         const direct = directDownloadUrl(given);
         // A copy from this url, held here or shared from the demo account, is asked after by its
-        // ETag: unchanged (304), it is shared rather than downloaded again.
+        // ETag: unchanged, it is shared rather than downloaded again. A HEAD asks first, as a
+        // server may answer a conditional GET's 304 only once it has read the whole file; a HEAD
+        // that fails or answers anything else leaves it to the conditional GET.
         const held =
           (await this.findByUrl(owner, given).then((r) => r && { owner, record: r })) ??
           (await this.config.sharedFromUrl?.(owner, given));
         const etag = held && 'url' in held.record.source ? held.record.source.etag : undefined;
+        const unchanged = async (): Promise<MediaRecord> => {
+          const { record: known, owner: from } = held as NonNullable<typeof held>;
+          record.source = { ...record.source, etag: etag as string };
+          record.fingerprint = known.fingerprint;
+          return this.#share(owner, record, known, progress, from);
+        };
+        if (etag) {
+          const now = await currentEtag(direct, {
+            timeoutMs: Math.min(this.config.downloadTimeoutMs, HEAD_TIMEOUT_MS),
+            allowPrivate: this.config.allowPrivateUrls,
+            signal,
+          }).catch(() => null);
+          if (now === etag) return await unchanged();
+        }
         const got = await download(direct, dest, {
           ...(etag ? { ifNoneMatch: etag } : {}),
           maxBytes: Math.min(this.config.maxDownloadBytes, options.maxBytes ?? Infinity),
@@ -773,11 +792,8 @@ export class MediaLibrary {
           }
           throw error;
         });
+        if (got.notModified && held) return await unchanged();
         if (got.etag) record.source = { ...record.source, etag: got.etag };
-        if (got.notModified && held) {
-          record.fingerprint = held.record.fingerprint;
-          return await this.#share(owner, record, held.record, progress, held.owner);
-        }
         // A share link's own path names a web page ("view"); the file's name comes with it.
         if (
           direct !== record.source.url &&

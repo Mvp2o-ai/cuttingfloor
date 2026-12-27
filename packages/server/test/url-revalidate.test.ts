@@ -1,6 +1,7 @@
-// A url imported again is asked after by the strong ETag it served: unchanged (304), the held
-// copy is shared into a new media without downloading the file; changed, weak or no ETag, it
-// downloads as before. Another account revalidates only the demo account's copy of a demo clip.
+// A url imported again is asked after by the strong ETag it served: a HEAD answering that ETag,
+// or else a conditional GET's 304, shares the held copy into a new media without downloading the
+// file; changed, weak or no ETag, it downloads as before. Another account revalidates only the
+// demo account's copy of a demo clip.
 // Skips on hosts without FFmpeg; the Docker test target runs it.
 import { execFile } from 'node:child_process';
 import { readFile } from 'node:fs/promises';
@@ -25,10 +26,16 @@ const DEMO = 'user_demo_guests';
 let env: TestEnv;
 let site: ReturnType<typeof createHttpServer>;
 let base: string;
-/** What each url serves: its bytes and the ETag header sent with them (none when absent). */
-const served = new Map<string, { body: Buffer; etag?: string }>();
-/** Every request the site answered: its path, the If-None-Match it carried, the status sent. */
-let requests: Array<{ path: string; ifNoneMatch?: string; status: number }>;
+/**
+ * What each url serves: its bytes, the ETag header sent with them (none when absent), and whether
+ * it answers a HEAD (noHead: 405, as a server without one does).
+ */
+const served = new Map<
+  string,
+  { body: Buffer; etag?: string; noHead?: boolean; hangHead?: boolean }
+>();
+/** Every request the site answered: method, path, the If-None-Match it carried, the status sent. */
+let requests: Array<{ method: string; path: string; ifNoneMatch?: string; status: number }>;
 
 const clip = async (name: string, seconds: number) => {
   const file = join(env.mediaDir, name);
@@ -65,10 +72,25 @@ describe.skipIf(!ffmpeg)('url imports revalidated by ETag', () => {
       const path = req.url ?? '';
       const ifNoneMatch = req.headers['if-none-match'];
       const file = served.get(path);
-      const status = !file ? 404 : file.etag && ifNoneMatch === file.etag ? 304 : 200;
-      requests.push({ path, ...(ifNoneMatch ? { ifNoneMatch } : {}), status });
-      if (status !== 200 || !file) {
-        res.writeHead(status, file?.etag ? { etag: file.etag } : {});
+      const method = req.method ?? 'GET';
+      const status = !file
+        ? 404
+        : method === 'HEAD' && file.noHead
+          ? 405
+          : file.etag && ifNoneMatch === file.etag
+            ? 304
+            : 200;
+      requests.push({ method, path, ...(ifNoneMatch ? { ifNoneMatch } : {}), status });
+      // A HEAD that is never answered.
+      if (method === 'HEAD' && file?.hangHead) return;
+      if (status !== 200 || !file || method === 'HEAD') {
+        if (status === 200 && file)
+          res.writeHead(200, {
+            'content-type': 'video/mp4',
+            'content-length': file.body.length,
+            ...(file.etag ? { etag: file.etag } : {}),
+          });
+        else res.writeHead(status, file?.etag ? { etag: file.etag } : {});
         res.end();
         return;
       }
@@ -109,16 +131,15 @@ describe.skipIf(!ffmpeg)('url imports revalidated by ETag', () => {
     return { media_id: started.media_id, ...media };
   };
 
-  it('shares the held copy on a 304, and downloads changed bytes under the same url', async () => {
+  it('shares the held copy when a HEAD answers its ETag, and downloads changed bytes under the same url', async () => {
     served.set('/clip.mp4', { body: a, etag: '"sha256:aaa"' });
     const user = await connect(env.runtime, 'user_repeat');
     const first = await imported(user, '/clip.mp4');
-    expect(requests).toEqual([{ path: '/clip.mp4', status: 200 }]);
+    expect(requests).toEqual([{ method: 'GET', path: '/clip.mp4', status: 200 }]);
 
+    // Only a HEAD: no GET is sent at all.
     const again = await imported(user, '/clip.mp4');
-    expect(requests.slice(1)).toEqual([
-      { path: '/clip.mp4', ifNoneMatch: '"sha256:aaa"', status: 304 },
-    ]);
+    expect(requests.slice(1)).toEqual([{ method: 'HEAD', path: '/clip.mp4', status: 200 }]);
     expect(again.media_id).not.toBe(first.media_id);
     expect(again.status).toBe('ready');
     expect(first.duration_seconds).toBeCloseTo(2, 0);
@@ -134,14 +155,44 @@ describe.skipIf(!ffmpeg)('url imports revalidated by ETag', () => {
     served.set('/clip.mp4', { body: b, etag: '"sha256:bbb"' });
     const changed = await imported(user, '/clip.mp4');
     expect(requests.slice(2)).toEqual([
-      { path: '/clip.mp4', ifNoneMatch: '"sha256:aaa"', status: 200 },
+      { method: 'HEAD', path: '/clip.mp4', status: 200 },
+      { method: 'GET', path: '/clip.mp4', ifNoneMatch: '"sha256:aaa"', status: 200 },
     ]);
     expect(changed.duration_seconds).toBeCloseTo(3, 0);
-    // ...and it is the new ETag the next import asks after.
-    await imported(user, '/clip.mp4');
-    expect(requests.slice(3)).toEqual([
-      { path: '/clip.mp4', ifNoneMatch: '"sha256:bbb"', status: 304 },
+    // ...and it is the new ETag the next import finds.
+    const latest = await imported(user, '/clip.mp4');
+    expect(requests.slice(4)).toEqual([{ method: 'HEAD', path: '/clip.mp4', status: 200 }]);
+    expect(latest.duration_seconds).toBeCloseTo(3, 0);
+  }, 300_000);
+
+  it('falls back to a conditional GET where the url answers no HEAD', async () => {
+    served.set('/nohead.mp4', { body: a, etag: '"sha256:nohead"', noHead: true });
+    const user = await connect(env.runtime, 'user_nohead');
+    const first = await imported(user, '/nohead.mp4');
+    const again = await imported(user, '/nohead.mp4');
+    expect(requests).toEqual([
+      { method: 'GET', path: '/nohead.mp4', status: 200 },
+      { method: 'HEAD', path: '/nohead.mp4', status: 405 },
+      { method: 'GET', path: '/nohead.mp4', ifNoneMatch: '"sha256:nohead"', status: 304 },
     ]);
+    expect(again.media_id).not.toBe(first.media_id);
+    expect(again.status).toBe('ready');
+    expect(again.duration_seconds).toBe(first.duration_seconds);
+  }, 300_000);
+
+  it('goes on to the conditional GET when a HEAD goes unanswered', async () => {
+    served.set('/slow.mp4', { body: a, etag: '"sha256:slow"', hangHead: true });
+    const user = await connect(env.runtime, 'user_slow');
+    await imported(user, '/slow.mp4');
+    const since = Date.now();
+    const again = await imported(user, '/slow.mp4');
+    expect(again.status).toBe('ready');
+    expect(requests.map((r) => [r.method, r.status, r.ifNoneMatch ?? null])).toEqual([
+      ['GET', 200, null],
+      ['HEAD', 200, null],
+      ['GET', 304, '"sha256:slow"'],
+    ]);
+    expect(Date.now() - since).toBeLessThan(30_000);
   }, 300_000);
 
   it('downloads every time without a strong ETag', async () => {
@@ -150,7 +201,9 @@ describe.skipIf(!ffmpeg)('url imports revalidated by ETag', () => {
     const user = await connect(env.runtime, 'user_plain');
     for (const path of ['/plain.mp4', '/plain.mp4', '/weak.mp4', '/weak.mp4'])
       await imported(user, path);
-    expect(requests.every((r) => r.status === 200 && !r.ifNoneMatch)).toBe(true);
+    expect(requests.every((r) => r.method === 'GET' && r.status === 200 && !r.ifNoneMatch)).toBe(
+      true,
+    );
     expect(requests).toHaveLength(4);
   }, 300_000);
 
@@ -168,8 +221,8 @@ describe.skipIf(!ffmpeg)('url imports revalidated by ETag', () => {
     // The demo account's file of a url that is not a demo clip is never offered to another.
     await imported(visitor, '/other.mp4');
     expect(requests).toEqual([
-      { path: '/demo.mp4', ifNoneMatch: '"sha256:demo"', status: 304 },
-      { path: '/other.mp4', status: 200 },
+      { method: 'HEAD', path: '/demo.mp4', status: 200 },
+      { method: 'GET', path: '/other.mp4', status: 200 },
     ]);
   }, 300_000);
 });
