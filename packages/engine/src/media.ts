@@ -1,4 +1,4 @@
-import { randomBytes } from 'node:crypto';
+import { createHash, randomBytes } from 'node:crypto';
 import { open, realpath, stat } from 'node:fs/promises';
 import { basename, extname, isAbsolute, join, sep } from 'node:path';
 import {
@@ -51,7 +51,8 @@ export interface MediaRecord {
   /** Where it came from: a path, a URL, an upload, a render, or a create.* tool and its recipe. */
   source:
     | { path: string }
-    | { url: string; attached?: boolean }
+    /** etag: the strong ETag the url served the file with, to revalidate it by. */
+    | { url: string; attached?: boolean; etag?: string }
     | { upload: string; file_name?: string; via?: 'media.upload' | 'account_page' | 'data_uri' }
     | {
         job: string;
@@ -128,6 +129,14 @@ export interface MediaConfig {
   sharedFrom?: (
     owner: string,
     fingerprint: string,
+  ) => Promise<{ owner: string; record: MediaRecord } | undefined>;
+  /**
+   * The same, by the url an import fetches, for a revalidated copy (its ETag still the file's)
+   * when the owner holds none from that url.
+   */
+  sharedFromUrl?: (
+    owner: string,
+    url: string,
   ) => Promise<{ owner: string; record: MediaRecord } | undefined>;
 }
 
@@ -613,6 +622,24 @@ export class MediaLibrary {
       : undefined;
   }
 
+  /**
+   * A ready media imported from this url with a strong ETag, its file still held: a copy an
+   * import of the url can revalidate rather than download again.
+   */
+  async findByUrl(owner: string, url: string): Promise<MediaRecord | undefined> {
+    const index = await this.#index(owner).get(urlKey(url));
+    if (!index) return undefined;
+    const record = await this.find(owner, index.media_id);
+    return record?.status === 'ready' &&
+      'url' in record.source &&
+      record.source.url === url &&
+      record.source.etag &&
+      isBlob(record.file) &&
+      (await this.#held(record.file))
+      ? record
+      : undefined;
+  }
+
   /** Created media made from the same recipe, while it lives. */
   async findByRecipe(owner: string, recipe: string): Promise<MediaRecord | undefined> {
     return this.findByFingerprint(owner, `recipe-${recipe}`);
@@ -692,7 +719,14 @@ export class MediaLibrary {
         const dest = await scratch.reserve(key);
         const given = record.source.url;
         const direct = directDownloadUrl(given);
+        // A copy from this url, held here or shared from the demo account, is asked after by its
+        // ETag: unchanged (304), it is shared rather than downloaded again.
+        const held =
+          (await this.findByUrl(owner, given).then((r) => r && { owner, record: r })) ??
+          (await this.config.sharedFromUrl?.(owner, given));
+        const etag = held && 'url' in held.record.source ? held.record.source.etag : undefined;
         const got = await download(direct, dest, {
+          ...(etag ? { ifNoneMatch: etag } : {}),
           maxBytes: Math.min(this.config.maxDownloadBytes, options.maxBytes ?? Infinity),
           ...(options.maxBytes !== undefined &&
           options.maxBytes < this.config.maxDownloadBytes &&
@@ -739,6 +773,11 @@ export class MediaLibrary {
           }
           throw error;
         });
+        if (got.etag) record.source = { ...record.source, etag: got.etag };
+        if (got.notModified && held) {
+          record.fingerprint = held.record.fingerprint;
+          return await this.#share(owner, record, held.record, progress, held.owner);
+        }
         // A share link's own path names a web page ("view"); the file's name comes with it.
         if (
           direct !== record.source.url &&
@@ -852,6 +891,7 @@ export class MediaLibrary {
       }
       record.status = 'ready';
       await this.save(owner, record);
+      await this.#rememberUrl(owner, record);
       progress(1, 'ready');
       return record;
     } catch (error) {
@@ -897,14 +937,15 @@ export class MediaLibrary {
       isBlob(ref) && (blobs.remote || ref.startsWith(theirs));
     const shared = (key: BlobKey) =>
       blobs.share(key, this.#key(owner, record.media_id, basename(key)));
-    // A downloaded or sent copy gives way to known's; the user's own file in place stays.
+    // A downloaded or sent copy gives way to known's, as does none (a url revalidated, not
+    // downloaded); the user's own file in place stays.
     if (
-      isBlob(record.file) &&
-      (blobs.remote || record.file.startsWith(mine)) &&
+      (record.file === null ||
+        (isBlob(record.file) && (blobs.remote || record.file.startsWith(mine)))) &&
       held(known.file) &&
       record.file !== known.file
     ) {
-      await blobs.delete(record.file);
+      if (record.file) await blobs.delete(record.file);
       record.file = await shared(known.file);
     }
     record.size = known.size;
@@ -928,8 +969,15 @@ export class MediaLibrary {
     record.status = 'ready';
     await this.save(owner, record);
     await this.#index(owner).put(record.fingerprint as string, { media_id: record.media_id });
+    await this.#rememberUrl(owner, record);
     progress(1, 'ready');
     return record;
+  }
+
+  /** A url import with a strong ETag is found again by its url (findByUrl). */
+  async #rememberUrl(owner: string, record: MediaRecord): Promise<void> {
+    if ('url' in record.source && record.source.etag)
+      await this.#index(owner).put(urlKey(record.source.url), { media_id: record.media_id });
   }
 
   /** Every media the owner has, newest use first, with when each expires. Doesn't count as a use. */
@@ -1353,6 +1401,11 @@ export function sourceRef(record: MediaRecord, purpose: 'preview' | 'export'): s
       : (record.mezzanine ?? record.file);
   if (!file) throw notReady(record, null);
   return file;
+}
+
+/** The media index's key for the media last imported from a url (findByUrl). */
+function urlKey(url: string): string {
+  return `url-${createHash('sha256').update(url).digest('hex')}`;
 }
 
 /**
