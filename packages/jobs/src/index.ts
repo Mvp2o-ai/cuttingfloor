@@ -684,9 +684,9 @@ export class JobRunner {
   }
 
   /**
-   * Queues a job for the pool. On an API node a short one runs here at once when no render node
-   * has room for it, and a long one too while the pool can't start a render node; anything else
-   * waits for a render node to claim it.
+   * Queues a job for the pool. On an API node it runs here at once when the placement policy
+   * puts this node first for it (short work first; long work too while the pool can't start a
+   * render node and none has room); anything else waits for the node that may claim it.
    */
   async #queue(job: Job, work: JobWork, options: StartOptions): Promise<void> {
     const pool = this.#pool as PoolOptions;
