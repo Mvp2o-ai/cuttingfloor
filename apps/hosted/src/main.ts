@@ -8,7 +8,7 @@ import { AccessCheck } from './access.ts';
 import { ADMIN_KEYS, AdminApi } from './admin-api.ts';
 import { AppsSeen } from './apps-seen.ts';
 import { recordDownload } from './downloads.ts';
-import { ResendProvider } from './email.ts';
+import { Mailer, ResendProvider } from './email.ts';
 import { recordSignInStep } from './funnel.ts';
 import { createHttpServer, type HttpOptions, parseApiKeys, toolDeps } from './http.ts';
 import { Kazi, type VideoShare } from './kazi.ts';
@@ -18,6 +18,9 @@ import { FileLedger, type Ledger, MongoLedger } from './ledger.ts';
 import { Lifecycle } from './lifecycle.ts';
 import { discoverAuthorizationServer, JwtTokenVerifier } from './oauth.ts';
 import { paddleFromEnv } from './paddle-credits.ts';
+import { HetznerProvider } from './pool/hetzner.ts';
+import { poolRoutes } from './pool/routes.ts';
+import { Scaler } from './pool/scaler.ts';
 import { poolReplay } from './pool-replay.ts';
 import { ProviderKeys } from './provider-keys.ts';
 import { Rights } from './rights.ts';
@@ -325,6 +328,52 @@ if (sequence && !process.env.RESEND_WEBHOOK_SECRET)
   process.stderr.write(
     'sequence: RESEND_WEBHOOK_SECRET unset; bounces and complaints are not heard\n',
   );
+// The render pool (apps/hosted/src/pool): render nodes on Hetzner for long jobs, started and
+// deleted by the scaler on whichever API node holds its lease. Its token is for the pool's own
+// project; no render node is started without it. The routes answer either way.
+const poolToken = process.env.CUTTINGFLOOR_POOL_HCLOUD_TOKEN;
+if (poolToken && !(records instanceof MongoRecords)) {
+  process.stderr.write(
+    'CUTTINGFLOOR_POOL_HCLOUD_TOKEN needs CUTTINGFLOOR_RECORDS=mongo: render nodes share the records\n',
+  );
+  process.exit(1);
+}
+// An API node of the pool leaves long work to render nodes: without a scaler to start them, that
+// work would wait for good.
+if (config.pool?.role === 'api' && !poolToken && !standby) {
+  process.stderr.write(
+    'CUTTINGFLOOR_POOL_ROLE=api needs CUTTINGFLOOR_POOL_HCLOUD_TOKEN: long jobs wait for render nodes, which the scaler starts\n',
+  );
+  process.exit(1);
+}
+const poolRoute = poolRoutes({ records, env: process.env });
+// Alerts reach Ken through a sender of their own, so account email can stay off meanwhile.
+const alertKey = process.env.CUTTINGFLOOR_ALERT_EMAIL_KEY;
+const alertTo = process.env.CUTTINGFLOOR_ALERT_TO;
+const alertMailer = alertKey && alertTo && !standby ? new Mailer(alertKey) : undefined;
+const scaler =
+  poolToken && publicUrl && !standby
+    ? new Scaler({
+        records,
+        provider: new HetznerProvider({
+          token: poolToken,
+          sshKey: process.env.CUTTINGFLOOR_POOL_SSH_KEY ?? 'cuttingfloor-pool',
+          location: process.env.CUTTINGFLOOR_POOL_LOCATION ?? 'fsn1',
+        }),
+        envUrl: `${publicUrl}/pool/env`,
+        ...(alertMailer && alertTo
+          ? {
+              alert: (a) =>
+                alertMailer.send({ to: alertTo, subject: a.subject, lines: a.lines, key: a.key }),
+            }
+          : {}),
+      })
+    : undefined;
+if (poolToken && !alertMailer)
+  process.stderr.write(
+    'pool: CUTTINGFLOOR_ALERT_EMAIL_KEY or CUTTINGFLOOR_ALERT_TO unset; alerts are logged only\n',
+  );
+scaler?.start();
 const adminApi =
   lifecycle && access && adminKeys && rights && publicUrl
     ? new AdminApi({
@@ -384,12 +433,15 @@ const httpOptions: HttpOptions = {
           apps.seen(owner, app);
         },
         account: (owner: string) => lifecycle.account(owner),
-        route: async (req, res, url) =>
-          (await adminApi?.route(req, res, url)) ||
-          (await sequence?.route(req, res, url)) ||
-          lifecycle.route(req, res, url),
       }
     : {}),
+  route: async (req, res, url) =>
+    (await poolRoute(req, res, url)) ||
+    (lifecycle
+      ? (await adminApi?.route(req, res, url)) ||
+        (await sequence?.route(req, res, url)) ||
+        lifecycle.route(req, res, url)
+      : false),
   ...(config.mode === 'hosted'
     ? {
         onDownload: (seen) =>
@@ -431,6 +483,7 @@ for (const signal of ['SIGTERM', 'SIGINT'] as const) {
   process.on(signal, () => {
     lifecycle?.stop();
     sequence?.stop();
+    void scaler?.stop();
     runtime.stop();
     // The record store closes after the requests in flight have ended (they still read and
     // write it), handing its leases back so another server takes the periodic work over.
