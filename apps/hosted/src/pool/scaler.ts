@@ -201,13 +201,17 @@ export class Scaler {
     if (!release || atCap || now < this.#backoffUntil) return;
     const fresh = await nodes.find();
     const current = fresh.filter((e) => live.includes(e.id));
-    const slots = current
-      .filter(
-        (e) =>
-          (e.value.state === 'booting' || e.value.state === 'ready') && e.value.release === release,
-      )
-      .reduce((sum, e) => sum + (e.value.slots ?? slotsFor(vcpusOf(e.value.type))), 0);
-    const onPool = current.reduce((sum, e) => sum + (demand.byNode[e.id] ?? 0), 0);
+    // The nodes that take work: booting or ready, on the release served. Jobs a draining node
+    // still runs finish there, so they are no demand for another node.
+    const taking = current.filter(
+      (e) =>
+        (e.value.state === 'booting' || e.value.state === 'ready') && e.value.release === release,
+    );
+    const slots = taking.reduce(
+      (sum, e) => sum + (e.value.slots ?? slotsFor(vcpusOf(e.value.type))),
+      0,
+    );
+    const onPool = taking.reduce((sum, e) => sum + (demand.byNode[e.id] ?? 0), 0);
     const gap = demand.queuedLong + onPool - slots;
     if (gap <= 0) return;
     const first = this.#types[0];
