@@ -29,6 +29,7 @@
   },
   "devDependencies": {
     "@cuttingfloor/motion": "workspace:*",
-    "@modelcontextprotocol/ext-tasks": "0.2.2"
+    "@modelcontextprotocol/ext-tasks": "0.2.2",
+    "yaml": "2.9.1"
   }
 }
