@@ -222,6 +222,28 @@ describe.skipIf(!up)('MongoDB records: what only this store promises', () => {
     expect((await of('late')).scope).toEqual([{ used_at: 1 }, 2 * 86_400]);
   });
 
+  each(
+    'a new collection’s first write and its indexes at once: the indexes are there',
+    async (r) => {
+      // Each collection is new to the database, so its first write and its indexes both make it.
+      const specs = Array.from(
+        { length: 24 },
+        (_, i): CollectionSpec<Thing> => ({
+          name: `first_${i}`,
+          scope: 'global',
+          fs: { dir: `f${i}` },
+        }),
+      );
+      await Promise.all(specs.map((spec) => r.collection(spec).put('k', { name: 'first' })));
+      await r.idle();
+      const db = await r.database();
+      for (const spec of specs) {
+        const names = (await db.collection(spec.name).indexes()).map((i) => i.name);
+        expect(names, spec.name).toEqual(['_id_', 'scope']);
+      }
+    },
+  );
+
   each('a log entry carries when it was written; expire drops only the old ones', async (r) => {
     const log = r.log(lines, { owner: 'alice', part: 'p' });
     await log.append({ n: 1 });
