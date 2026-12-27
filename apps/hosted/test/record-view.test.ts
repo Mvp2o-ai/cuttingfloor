@@ -230,7 +230,7 @@ describe.skipIf(!browserFound)('the play-along view', () => {
     for (;;) {
       // When context time c is heard, by the test's own reading of the audio clock: a reading
       // taken in a late audio callback is stamped late, so the offset between the clocks is
-      // the smallest read over the last second (sampled every 5 ms from the first call).
+      // the smallest read over the last quarter second (sampled every 5 ms from the first call), as the view does.
       const [at, now] = (await view.evaluate((c) => {
         const w = window as unknown as CfWin & {
           __clock?: Array<{ at: number; off: number }>;
@@ -241,7 +241,7 @@ describe.skipIf(!browserFound)('the play-along view', () => {
           if (!w.__clock) w.__clock = [];
           const clock = w.__clock;
           clock.push({ at, off: at - (ts.contextTime as number) * 1000 });
-          while (clock.length && (clock[0]?.at ?? at) < at - 1000) clock.shift();
+          while (clock.length && (clock[0]?.at ?? at) < at - 250) clock.shift();
           return clock;
         };
         if (!w.__clock) setInterval(read, 5);

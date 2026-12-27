@@ -185,8 +185,10 @@
   // its frames later than they play, so a single reading puts a tap milliseconds late (CI: 2 to
   // 9.5 ms, when the test placing the tap read the clock at one moment and the view at another).
   // Late is the only way it goes, so the offset between the two clocks is the smallest one read
-  // over the last second; the clocks drift apart far less than that in a second.
-  const CLOCK_WINDOW_MS = 1000;
+  // over the last quarter second. A late callback stands alone among its neighbours; when the
+  // output's own delay steps up (CI: 9.6 ms, once, early in a page), a longer window kept the
+  // offset from before the step and put the taps of the next second that much late.
+  const CLOCK_WINDOW_MS = 250;
   const clock = [];
   function stamp() {
     const t = S.ctx.getOutputTimestamp ? S.ctx.getOutputTimestamp() : null;
