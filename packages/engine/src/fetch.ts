@@ -20,6 +20,20 @@ export interface DownloadOptions {
   /** Tests only: allow loopback and private addresses. */
   allowPrivate?: boolean;
   onProgress?: (bytes: number, total: number | null) => void;
+  /**
+   * The strong ETag of a copy already held: sent as If-None-Match, and a 304 answers that the
+   * file is unchanged (nothing is written to `dest`).
+   */
+  ifNoneMatch?: string;
+}
+
+export interface Downloaded {
+  bytes: number;
+  filename: string | null;
+  /** The response's ETag when it is strong (a weak one says nothing of the bytes). */
+  etag: string | null;
+  /** The server answered 304 to ifNoneMatch: the held copy is the file. */
+  notModified?: true;
 }
 
 const MAX_REDIRECTS = 5;
@@ -62,7 +76,7 @@ export async function download(
   url: string,
   dest: string,
   options: DownloadOptions,
-): Promise<{ bytes: number; filename: string | null }> {
+): Promise<Downloaded> {
   await mkdir(dirname(dest), { recursive: true });
   let current = new URL(url);
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
@@ -80,6 +94,10 @@ export async function download(
       response.resume();
       current = new URL(response.headers.location, current);
       continue;
+    }
+    if (status === 304 && options.ifNoneMatch) {
+      response.resume();
+      return { bytes: 0, filename: null, etag: options.ifNoneMatch, notModified: true };
     }
     if (status !== 200) {
       response.resume();
@@ -123,9 +141,18 @@ export async function download(
       String(response.headers['content-disposition'] ?? ''),
     );
     const fromPath = decodeURIComponent(current.pathname.split('/').pop() ?? '');
-    return { bytes, filename: disposition?.[1] ?? (fromPath || null) };
+    return {
+      bytes,
+      filename: disposition?.[1] ?? (fromPath || null),
+      etag: strongEtag(response.headers.etag),
+    };
   }
   throw new CfError('bad_request', `More than ${MAX_REDIRECTS} redirects`);
+}
+
+/** An ETag header when it is a strong validator (RFC 9110 8.8.3): quoted, without W/. */
+export function strongEtag(header: string | undefined): string | null {
+  return header && /^"[^"]*"$/.test(header.trim()) ? header.trim() : null;
 }
 
 /** Whether a response's first bytes are an HTML document. */
@@ -178,7 +205,14 @@ function request(url: URL, options: DownloadOptions): Promise<http.IncomingMessa
     const mod = url.protocol === 'https:' ? https : http;
     const req = mod.get(
       url,
-      { lookup, timeout: options.timeoutMs, headers: { 'user-agent': 'cuttingfloor' } },
+      {
+        lookup,
+        timeout: options.timeoutMs,
+        headers: {
+          'user-agent': 'cuttingfloor',
+          ...(options.ifNoneMatch ? { 'if-none-match': options.ifNoneMatch } : {}),
+        },
+      },
       resolve,
     );
     req.on('timeout', () => req.destroy(new CfError('bad_request', 'Download timed out')));

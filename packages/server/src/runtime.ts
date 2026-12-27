@@ -515,6 +515,11 @@ export class Runtime {
               config.demoUrls ?? DEMO_CLIP_URLS,
               () => this.media,
             ),
+            sharedFromUrl: demoCopyAt(
+              config.demoOwner,
+              config.demoUrls ?? DEMO_CLIP_URLS,
+              () => this.media,
+            ),
           }
         : {}),
     });
@@ -1250,6 +1255,16 @@ function exportsInWords<T>(value: T, links = new Map<string, string>()): T {
     for (const c of result.content ?? []) if (c.type === 'text') c.text = text;
   }
   return value;
+}
+
+/** The demo account's revalidatable copy of a demo clip, imported from this one of `demoUrls`. */
+function demoCopyAt(demoOwner: string, demoUrls: string[], media: () => MediaLibrary) {
+  const urls = new Set(demoUrls);
+  return async (_owner: string, url: string) => {
+    if (!urls.has(url)) return undefined;
+    const record = await media().findByUrl(demoOwner, url);
+    return record ? { owner: demoOwner, record } : undefined;
+  };
 }
 
 /** The demo account's ready copy of a demo clip (one of `demoUrls`) holding these bytes. */
