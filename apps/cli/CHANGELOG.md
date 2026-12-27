@@ -1,5 +1,20 @@
 # cuttingfloor
 
+## 0.120.0
+
+### Minor Changes
+
+- 61ee366: Long renders run on render servers of their own: exports, long analyses, motion and model work wait for a render server (started within a few minutes when none has room) instead of sharing the server that answers calls, so editing stays quick while they run. A deploy no longer cuts a long export, and a job whose render server is lost starts over once on another.
+
+### Patch Changes
+
+- 2193598: Fix: WAV and MP3 exports render only the sound tracks. No picture is opened, decoded or composited, so audio exports of busy timelines take a fraction of the time and memory, with the same sound sample for sample.
+- f13e77c: Fix: a call repeated with the same idempotency_key after its job ended in an error now runs again instead of answering the old error. Before, a create.motion that failed in a sandbox restart came back failed on every retry with the same key. One exception: a create.lipsync that sync. labs had already taken (and billed) answers its error again, so a retry never pays the provider twice.
+- 99a261c: Long edits with many cross-faded clips no longer run the server out of memory while exporting: a track uses as many render layers as clips play at once, so the renderer keeps only the sources in use open instead of every source it has reached. The picture and sound are unchanged, frame for frame.
+- d6ad1da: Fix: taps recorded in the play-along view land where they were played even on a busy device. A tap used to be placed with one reading of the audio clock, which a late audio callback could put several milliseconds off.
+- d73526a: Long edits with many speed-changed clips (beat-matched mixes, slow motion) no longer run the server out of memory while exporting: once the render has passed a retimed clip, its source is released instead of staying open to the end. The picture and sound are unchanged.
+- cbc6425: Faster: importing a link again, when it serves a strong ETag and the file hasn't changed, no longer downloads it. The server asks with a HEAD, and with If-None-Match where the HEAD doesn't settle it; an unchanged file's copy already held becomes the new media at once. The demo clips the Kazi demos open with share the demo account's copy this way, for guests and signed-in visitors alike.
+
 ## 0.119.1
 
 ### Patch Changes
