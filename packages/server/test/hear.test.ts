@@ -55,7 +55,7 @@ beforeAll(async () => {
     res.writeHead(200, { 'content-type': 'application/json' });
     res.end(
       JSON.stringify({
-        modelVersion: 'gemini-4-neon',
+        modelVersion: 'gemini-helium',
         candidates: [{ content: { parts: [{ text: JSON.stringify(answers) }] } }],
       }),
     );
@@ -177,14 +177,14 @@ describe.skipIf(!ffmpeg)('media.hear', () => {
     expect(got.isError).toBe(false);
     expect(got.structured).toEqual({
       media_id,
-      model: 'gemini-4-neon',
+      model: 'gemini-helium',
       start_seconds: 1,
       end_seconds: 2.5,
       answers: { hum: 'heard hum', rhythm: 'heard rhythm' },
       note: expect.stringContaining('start_seconds'),
     });
     const req = seen.at(-1) as Seen;
-    expect(req.url).toBe('/v1beta/models/gemini-4-neon:generateContent');
+    expect(req.url).toBe('/v1beta/models/gemini-helium:generateContent');
     // The key goes in its header only: never in the URL, the body or the result.
     expect(req.url).not.toContain(KEY);
     expect(JSON.stringify(req.body)).not.toContain(KEY);
