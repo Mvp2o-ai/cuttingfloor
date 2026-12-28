@@ -467,7 +467,8 @@ export async function unregister(
   deps.print(
     await deps.ssh(
       options.host,
-      'cd /opt/cuttingfloor-pool && docker compose -p cuttingfloor-pool down && systemctl disable --now cuttingfloor-pool-update.path && echo stopped',
+      // Compose as the box has it: Docker's plugin, else the standalone docker-compose.
+      'cd /opt/cuttingfloor-pool && { docker compose version >/dev/null 2>&1 && docker compose -p cuttingfloor-pool down || docker-compose -p cuttingfloor-pool down; } && systemctl disable --now cuttingfloor-pool-update.path && echo stopped',
     ),
   );
   await admin(deps, 'POST', `/pool/admin/nodes/${name}/gone`).catch(() => undefined);
