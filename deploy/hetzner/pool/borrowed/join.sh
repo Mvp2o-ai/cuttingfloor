@@ -6,7 +6,13 @@
 set -eu
 : "${TOKEN:?}" "${ENV_URL:?}" "${IMAGE:?}"
 command -v docker >/dev/null || { echo "join: no docker on this box" >&2; exit 1; }
-docker compose version >/dev/null || { echo "join: no docker compose on this box" >&2; exit 1; }
+# Compose as the box has it: Docker's plugin, else the standalone docker-compose.
+if docker compose version >/dev/null 2>&1; then compose() { docker compose "$@"; }
+elif command -v docker-compose >/dev/null 2>&1; then compose() { docker-compose "$@"; }
+else
+  echo "cuttingfloor-pool: no docker compose on this box" >&2
+  exit 1
+fi
 dir=/opt/cuttingfloor-pool
 mkdir -p "$dir/release" /var/lib/cuttingfloor-pool
 chown 1000:1000 "$dir/release" /var/lib/cuttingfloor-pool
@@ -25,5 +31,5 @@ echo "CUTTINGFLOOR_IMAGE=$IMAGE" > .env
 grep -E '^CUTTINGFLOOR_POOL_(CPUS|MEMORY)=' cuttingfloor.env >> .env || true
 systemctl daemon-reload
 systemctl enable --now cuttingfloor-pool-update.path
-docker compose -p cuttingfloor-pool up -d
+compose -p cuttingfloor-pool up -d
 echo "join: render node started ($IMAGE)"

@@ -491,11 +491,38 @@ describe.skipIf(process.platform !== 'linux')('the box scripts', () => {
     const { stdout } = await update(next);
     expect(stdout).toContain(`updating ${RELEASE} -> ${next}`);
     expect(await readFile(join(pool, 'docker.log'), 'utf8')).toBe(
-      `pull ${next}\ncompose -p cuttingfloor-pool up -d\n`,
+      `compose version\npull ${next}\ncompose -p cuttingfloor-pool up -d\n`,
     );
     expect(await readFile(join(pool, '.env'), 'utf8')).toBe(`CUTTINGFLOOR_IMAGE=${next}\n`);
     expect(await readFile(join(pool, 'cuttingfloor.env'), 'utf8')).toBe(
       `CUTTINGFLOOR_RELEASE=${next}\nX=1\n`,
+    );
+    await rm(pool, { recursive: true, force: true });
+  });
+
+  it('update.sh uses the standalone docker-compose where Docker has no compose plugin', async () => {
+    const pool = await mkdtemp(join(tmpdir(), 'cf-pool-box-'));
+    const bin = join(pool, 'bin');
+    await mkdir(join(pool, 'release'));
+    await mkdir(bin);
+    const log = join(pool, 'calls.log');
+    // Docker without the plugin (`docker compose` fails), and docker-compose beside it.
+    await writeFile(
+      join(bin, 'docker'),
+      `#!/bin/sh\n[ "$1" = compose ] && exit 1\necho "docker $@" >> ${log}\n`,
+    );
+    await writeFile(join(bin, 'docker-compose'), `#!/bin/sh\necho "docker-compose $@" >> ${log}\n`);
+    await chmod(join(bin, 'docker'), 0o755);
+    await chmod(join(bin, 'docker-compose'), 0o755);
+    await writeFile(join(pool, '.env'), `CUTTINGFLOOR_IMAGE=${RELEASE}\n`);
+    await writeFile(join(pool, 'cuttingfloor.env'), `CUTTINGFLOOR_RELEASE=${RELEASE}\n`);
+    const next = 'ghcr.io/mvp2o-ai/cuttingfloor:def456';
+    await writeFile(join(pool, 'release', 'next'), `${next}\n`);
+    await run('sh', [new URL('update.sh', dir).pathname], {
+      env: { ...process.env, POOL_DIR: pool, PATH: `${bin}:${process.env.PATH}` },
+    });
+    expect(await readFile(log, 'utf8')).toBe(
+      `docker pull ${next}\ndocker-compose -p cuttingfloor-pool up -d\n`,
     );
     await rm(pool, { recursive: true, force: true });
   });

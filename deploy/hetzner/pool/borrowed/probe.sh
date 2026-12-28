@@ -8,7 +8,7 @@ echo "cpus=$(nproc)"
 awk '/^MemTotal:/{print "mem_kb="$2} /^MemAvailable:/{print "avail_kb="$2}' /proc/meminfo
 df -Pk / | awk 'NR==2{print "disk_free_kb="$4}'
 echo "docker=$(docker version --format '{{.Server.Version}}' 2>/dev/null || echo none)"
-echo "compose=$(docker compose version --short 2>/dev/null || echo none)"
+echo "compose=$(docker compose version --short 2>/dev/null || docker-compose version --short 2>/dev/null || echo none)"
 if command -v runsc >/dev/null 2>&1; then echo "runsc=yes"; else echo "runsc=none"; fi
 echo "os=$(. /etc/os-release 2>/dev/null; echo "${PRETTY_NAME:-unknown}")"
 echo "load=$(cut -d' ' -f1-3 /proc/loadavg)"

@@ -13,9 +13,16 @@ current=$(sed -n 's/^CUTTINGFLOOR_IMAGE=//p' .env)
 if [ "$next" = "$current" ]; then
   exit 0
 fi
+# Compose as the box has it: Docker's plugin, else the standalone docker-compose.
+if docker compose version >/dev/null 2>&1; then compose() { docker compose "$@"; }
+elif command -v docker-compose >/dev/null 2>&1; then compose() { docker-compose "$@"; }
+else
+  echo "cuttingfloor-pool: no docker compose on this box" >&2
+  exit 1
+fi
 echo "cuttingfloor-pool: updating $current -> $next"
 docker pull "$next"
 sed -i "s|^CUTTINGFLOOR_IMAGE=.*|CUTTINGFLOOR_IMAGE=$next|" .env
 sed -i "s|^CUTTINGFLOOR_RELEASE=.*|CUTTINGFLOOR_RELEASE=$next|" cuttingfloor.env
-docker compose -p cuttingfloor-pool up -d
+compose -p cuttingfloor-pool up -d
 echo "cuttingfloor-pool: running $next"
