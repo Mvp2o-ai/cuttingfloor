@@ -29,6 +29,11 @@ import {
 //                       and its own name, release and slots), once, for the token in its user
 //                       data, from its own address, within 15 minutes of being made.
 
+/** The worker keys this server lacks: with any missing, no node is given an environment. */
+export function missingWorkerKeys(env: NodeJS.ProcessEnv): string[] {
+  return WORKER_KEYS.filter((name) => !env[name]);
+}
+
 export function poolRoutes(options: {
   records: Records;
   env: NodeJS.ProcessEnv;
@@ -51,7 +56,7 @@ export function poolRoutes(options: {
       return true;
     }
     // Never this server's own keys in their place: without the worker's, no node starts.
-    const missing = WORKER_KEYS.filter((name) => !options.env[name]);
+    const missing = missingWorkerKeys(options.env);
     if (missing.length) {
       json(res, 503, {
         code: 'service_unavailable',

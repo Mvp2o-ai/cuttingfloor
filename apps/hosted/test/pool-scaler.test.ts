@@ -17,7 +17,7 @@ import {
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { parse } from 'yaml';
 import { HetznerProvider, POOL_LABEL } from '../src/pool/hetzner.ts';
-import { poolRoutes } from '../src/pool/routes.ts';
+import { missingWorkerKeys, poolRoutes } from '../src/pool/routes.ts';
 import { hoursToday, POOL_ALERTS, Scaler, tokenHash } from '../src/pool/scaler.ts';
 
 // The render pool's scaler against a fake Hetzner Cloud API served over HTTP (the live proof
@@ -763,6 +763,21 @@ describe('the pool routes over HTTP', () => {
     expect(text).not.toMatch(/api_|value-of-/);
     // The token is left for when the keys are there: the node's next try gets its environment.
     expect((await fetchEnv(token, ip)).status).toBe(200);
+  });
+
+  it('names the worker keys a server lacks, which keep an API node with a pool token from starting', () => {
+    expect(missingWorkerKeys(env)).toEqual([]);
+    expect(
+      missingWorkerKeys({
+        ...env,
+        CUTTINGFLOOR_WORKER_MONGODB_PASSWORD: '',
+        CUTTINGFLOOR_WORKER_S3_ACCESS_KEY_ID: undefined,
+      }),
+    ).toEqual(['CUTTINGFLOOR_WORKER_MONGODB_PASSWORD', 'CUTTINGFLOOR_WORKER_S3_ACCESS_KEY_ID']);
+    // This server's own keys are no stand-in for them.
+    expect(
+      missingWorkerKeys({ CUTTINGFLOOR_MONGODB_USER: 'u', CUTTINGFLOOR_S3_ACCESS_KEY_ID: 'k' }),
+    ).toHaveLength(4);
   });
 
   it('refuses the token 15 minutes after the node was made', async () => {
