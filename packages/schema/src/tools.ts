@@ -2733,7 +2733,7 @@ export const ExportReleaseInput = z
   .object({
     job_id: JobId.optional().describe('An export.video job, or the create.* job that made a media'),
     media_id: MediaId.optional().describe(
-      'A media made by an export, a create.* tool or a still: removes the watermark from its own file',
+      'A media made by an export, a create.* tool or a still: its own file becomes the clean copy',
     ),
   })
   .refine((v) => Boolean(v.job_id) !== Boolean(v.media_id), {
@@ -2746,7 +2746,9 @@ export const ExportReleaseResult = z.object({
   credits: z
     .number()
     .describe('Credits this call spent: 0 when the file was already released or never marked'),
-  price: z.number().describe('What removing the watermark costs; 0 for a file that never has one'),
+  price: z
+    .number()
+    .describe('What the clean copy costs; 0 for a file that never has the watermark'),
   balance: z
     .number()
     .nullable()

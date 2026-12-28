@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.121.2
+
+### Patch Changes
+
+- b40dcc8: export.release is titled "Buy clean copy" and says what it does: the server keeps every file clean and adds the watermark only on download, so the tool unlocks the clean copy for credits. It is marked destructive, since spent credits can't be refunded.
+
 ## 0.121.1
 
 ### Patch Changes

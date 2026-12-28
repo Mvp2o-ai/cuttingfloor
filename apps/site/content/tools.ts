@@ -536,7 +536,7 @@ export const TOOLS: ToolEntry[] = [
   },
   {
     name: 'export.release',
-    title: 'Remove watermark',
+    title: 'Buy clean copy',
     readOnly: false,
     longRunning: 'never',
   },
