@@ -357,9 +357,10 @@ describe('protocol surface', () => {
       ].sort(),
     );
     // The exports can replace an earlier file (overwrite: true); media.analyze replaces the stored
-    // result; sounds.unshare deletes the public file.
+    // result; sounds.unshare deletes the public file; export.release spends credits for good.
     expect(where('destructiveHint')).toEqual(
       [
+        'export.release',
         'export.timeline',
         'export.video',
         'job.cancel',

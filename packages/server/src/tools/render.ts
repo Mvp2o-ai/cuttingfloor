@@ -366,23 +366,24 @@ export function registerRenderTools(server: ToolHost, deps: ServerDeps): void {
   server.registerTool(
     'export.release',
     {
-      title: 'Remove watermark',
+      title: 'Buy clean copy',
       description: (deps.payer === 'kazi'
         ? [
-            'Removes the watermark from a finished file that still has one (watermarked: true on its export result, media.get or media.list): made elsewhere, or made here when the user\'s Kazi credits did not cover it. Charges its release_credits (priced by length) once to the user\'s Kazi credits (_meta["ai.apifunnel/credits"]). Afterwards every link to it (url, page_url, media.get) serves the clean file, and this returns fresh ones.',
-            'Tell the user the price and get their go-ahead first. Releasing again, or a file without the watermark, costs nothing. Not enough credits: quota_exceeded, and the watermarked file still downloads.',
+            "Buys the clean copy of a finished file that downloads with a cuttingfloor watermark (watermarked: true on its export result, media.get or media.list): made elsewhere, or made here when the user's Kazi credits did not cover it. The server keeps every file clean and adds the mark only on the way out; this charges its release_credits (priced by length) once to the user's Kazi credits (_meta[\"ai.apifunnel/credits\"]), which can't be refunded. Afterwards every link to it (url, page_url, media.get) serves the clean file, and this returns fresh ones.",
+            'Tell the user the price and get their go-ahead first. Asking again, or for a file that never had the watermark, costs nothing. Not enough credits: quota_exceeded, and the watermarked file still downloads.',
           ]
         : [
-            "Removes the watermark from a finished file that has a cuttingfloor watermark (watermarked: true on its export result, media.get or media.list), spending its release_credits (priced by length) once from the user's credits. Afterwards every link to it (url, page_url, media.get) serves the clean file, and this returns fresh ones.",
-            'Tell the user the price and get their go-ahead first. Releasing again, or a file that never had the watermark, spends nothing. Not enough credits: quota_exceeded, and the watermarked file still downloads.',
+            "Buys the clean copy of a finished file made here that downloads with a cuttingfloor watermark (watermarked: true on its export result, media.get or media.list). The server keeps every file clean and adds the mark only on the way out; this spends its release_credits (priced by length) once from the user's credits, which can't be refunded. Afterwards every link to it (url, page_url, media.get) serves the clean file, and this returns fresh ones. Files from elsewhere never get the mark and can't be changed by this.",
+            'Tell the user the price and get their go-ahead first. Asking again, or for a file that never had the watermark, spends nothing. Not enough credits: quota_exceeded, and the watermarked file still downloads.',
           ]
       ).join(' '),
       inputSchema: ExportReleaseInput,
       outputSchema: ExportReleaseResult,
       annotations: {
-        title: 'Remove watermark',
+        title: 'Buy clean copy',
         readOnlyHint: false,
-        destructiveHint: false,
+        // It spends credits, which can't be undone.
+        destructiveHint: true,
         idempotentHint: true,
         openWorldHint: false,
       },
