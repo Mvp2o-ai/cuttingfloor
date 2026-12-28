@@ -63,6 +63,12 @@ const SIGNED_LINK =
   /https?:\/\/[^/\s"\\]+\/(outputs|watch)\/([A-Za-z0-9_-]{1,64}\/(?:j|f|m)_[0-9a-z]{26}\/[^/?\s"\\]+)\?exp=(\d+)&sig=([A-Za-z0-9_-]+)/g;
 
 /**
+ * The signature a render node puts on the links it writes: it holds no signing key, so the link
+ * opens nothing until an API node signs it again for the file's own owner (freshLinks, handOut).
+ */
+export const UNSIGNED = 'unsigned';
+
+/**
  * The `_meta` key of a result's short-lived link that plays a watermarked file it names, for a
  * view or an app (the model never reads `_meta`); PLAY_URLS holds one per file id.
  */
@@ -466,6 +472,11 @@ export class Runtime {
   #onToolCall = new Set<(owner: string, entry: CallEntry) => void>();
 
   constructor(config: RuntimeConfig) {
+    if (config.pool?.role === 'node' && config.urlSecret) {
+      throw new Error(
+        'A render node holds no link-signing key: unset CUTTINGFLOOR_URL_SECRET (its links are signed by the API nodes)',
+      );
+    }
     if (config.s3 && !config.records && !config.s3FileRecords) {
       throw new Error(
         'CUTTINGFLOOR_BLOBS=s3 needs CUTTINGFLOOR_RECORDS=mongo: a bucket is shared by servers, which share records only in MongoDB (CUTTINGFLOOR_S3_FILE_RECORDS=1 allows files for development and tests)',
@@ -481,6 +492,8 @@ export class Runtime {
               uri: config.records.uri,
               db: config.records.db,
               ...(config.node ? { node: config.node } : {}),
+              // A render node's user may use only its own collections: API nodes make them.
+              ...(config.pool?.role === 'node' ? { indexes: false } : {}),
             }),
           }
         : {}),
@@ -521,14 +534,16 @@ export class Runtime {
               files: config.soundFiles ?? SOUND_FILES,
             })
           : undefined);
-      this.sharing = files
-        ? new SoundSharing({
-            db: () => records.database(),
-            files,
-            embed: (files, signal) => clapSounds(files, { signal }),
-            model: CLAP_MODEL,
-          })
-        : undefined;
+      // A render node shares nothing: sounds.share runs on API nodes, which already counted a use.
+      this.sharing =
+        files && config.pool?.role !== 'node'
+          ? new SoundSharing({
+              db: () => records.database(),
+              files,
+              embed: (files, signal) => clapSounds(files, { signal }),
+              model: CLAP_MODEL,
+            })
+          : undefined;
     } else {
       if (!/^https?:\/\/./.test(sounds)) {
         throw new Error('CUTTINGFLOOR_SOUNDS must be mongo or an http(s) url');
@@ -634,13 +649,16 @@ export class Runtime {
       node: config.node ?? 'local',
       // A job waiting on a person (score.record's take) runs on no server until they act.
       running: async () =>
-        (await this.jobs.store.working()).filter(
-          (j) =>
-            j.meta?.waits_until === undefined &&
-            // One queued for the render pool and not claimed yet runs on no server.
-            !(j.call && j.node === undefined) &&
-            (j.node ?? this.config.node) === this.config.node,
-        ).length,
+        // A render node counts its claims: its records user can't list every owner's jobs.
+        config.pool?.role === 'node'
+          ? this.jobs.poolRunning
+          : (await this.jobs.store.working()).filter(
+              (j) =>
+                j.meta?.waits_until === undefined &&
+                // One queued for the render pool and not claimed yet runs on no server.
+                !(j.call && j.node === undefined) &&
+                (j.node ?? this.config.node) === this.config.node,
+            ).length,
     });
     this.uploads = new Uploads(this.ws, {
       secret: () => this.secret(),
@@ -658,7 +676,7 @@ export class Runtime {
   async start(options: { sweep?: boolean } = {}): Promise<void> {
     await this.ws.records.ready();
     await this.ws.blobs.ready();
-    await this.secret();
+    if (this.config.pool?.role !== 'node') await this.secret();
     // A render node shares the frame cache with the API nodes: it leaves theirs alone.
     if (this.config.pool?.role !== 'node')
       await this.ws.blobs.deletePrefix(this.ws.blobs.keys.cache('frames'));
@@ -839,6 +857,9 @@ export class Runtime {
 
   async secret(): Promise<Buffer> {
     if (this.#secret) return this.#secret;
+    // Not even secret.key: a key made on the node's own disk signs links nothing else opens.
+    if (this.config.pool?.role === 'node')
+      throw new Error('A render node holds no link-signing key: links are signed on API nodes');
     if (this.config.urlSecret) {
       this.#secret = urlSecretKey(this.config.urlSecret);
       return this.#secret;
@@ -869,9 +890,12 @@ export class Runtime {
   ): Promise<{ url: string; pageUrl: string; expiresAt: string }> {
     const exp = Date.now() + ttlMs;
     const path = `/outputs/${ownerKey(owner)}/${jobId}/${encodeURIComponent(file)}`;
-    const sig = createHmac('sha256', await this.secret())
-      .update(`${path}\n${exp}`)
-      .digest('base64url');
+    const sig =
+      this.config.pool?.role === 'node'
+        ? UNSIGNED
+        : createHmac('sha256', await this.secret())
+            .update(`${path}\n${exp}`)
+            .digest('base64url');
     const query = `?exp=${exp}&sig=${sig}`;
     return {
       url: `${this.config.publicUrl}${path}${query}`,
@@ -884,11 +908,18 @@ export class Runtime {
    * The same value with every signed output link in it signed again, from now: a finished job
    * keeps the links it was made with, and those stop working outputUrlTtlMs after the job ends
    * while its file lives on (7 days). Reading the job hands out working links instead. Only
-   * links this server signed are renewed (the old signature must check out, expired or not), and
-   * each old expiry time in the value moves to the new one.
+   * links this server signed (the old signature must check out, expired or not) and a render
+   * node's unsigned links to the job owner's own files are renewed (signLinks), and each old
+   * expiry time in the value moves to the new one.
    */
   async freshLinks<T>(value: T, kazi?: KaziPay, deliver = true): Promise<T> {
-    const marked = await this.#markState(await this.#freshLinks(value), kazi, deliver);
+    // Each job's links for its own owner: a render node's unsigned ones are signed only for them.
+    const fresh = (
+      Array.isArray(value)
+        ? await Promise.all(value.map((job) => this.signLinks(job, (job as Partial<Job>)?.owner)))
+        : await this.signLinks(value, (value as Partial<Job> | undefined)?.owner)
+    ) as T;
+    const marked = await this.#markState(fresh, kazi, deliver);
     // The file's name, said in the words, before a watermarked file's link is taken out.
     const names = new Map<string, string>();
     if (this.gate && marked !== undefined && marked !== null)
@@ -1058,8 +1089,13 @@ export class Runtime {
     };
   }
 
-  async #freshLinks<T>(value: T): Promise<T> {
-    if (value === undefined || value === null) return value;
+  /**
+   * The value with every output link in it signed again, from now: those this server's key
+   * signed, and a render node's unsigned ones to files of `owner` (whoever reads them) only.
+   */
+  async signLinks<T>(value: T, owner: string | undefined): Promise<T> {
+    // A render node signs nothing: what it hands out goes through an API node first.
+    if (value === undefined || value === null || this.config.pool?.role === 'node') return value;
     const text = JSON.stringify(value);
     const found = [...text.matchAll(SIGNED_LINK)];
     if (!found.length) return value;
@@ -1071,9 +1107,13 @@ export class Runtime {
       const [link, , rest, oldExp, sig] = m as unknown as [string, string, string, string, string];
       if (renewed.has(link)) continue;
       const path = `/outputs/${rest}`;
-      const expected = createHmac('sha256', secret).update(`${path}\n${oldExp}`).digest();
-      const given = Buffer.from(sig, 'base64url');
-      if (given.length !== expected.length || !timingSafeEqual(given, expected)) continue;
+      if (sig === UNSIGNED) {
+        if (owner === undefined || rest.split('/')[0] !== ownerKey(owner)) continue;
+      } else {
+        const expected = createHmac('sha256', secret).update(`${path}\n${oldExp}`).digest();
+        const given = Buffer.from(sig, 'base64url');
+        if (given.length !== expected.length || !timingSafeEqual(given, expected)) continue;
+      }
       const fresh = createHmac('sha256', secret).update(`${path}\n${exp}`).digest('base64url');
       const page = m[1] === 'watch' ? '/watch' : '/outputs';
       renewed.set(link, `${this.config.publicUrl}${page}/${rest}?exp=${exp}&sig=${fresh}`);

@@ -54,7 +54,9 @@ export {
   type PoolStartFailure,
   poolDemand,
   type QueueEntry,
+  WORKER_COLLECTIONS,
   WORKER_ENV,
+  WORKER_KEYS,
 } from './pool.ts';
 
 /**
@@ -1056,6 +1058,13 @@ export class JobRunner {
     };
   }
 
+  /** The working jobs this server claimed from the pool's queue. */
+  async #claimedHere(): Promise<Job[]> {
+    const entries = await this.#queueRecords.find({ state: 'claimed', node: this.node });
+    const jobs = await Promise.all(entries.map((e) => this.store.get(e.id, e.value.owner)));
+    return jobs.filter((j): j is Job => j?.status === 'working');
+  }
+
   /**
    * Ends `interrupted` the working jobs no server is running: this server's own from before a
    * restart (`startup`), and any whose heartbeat stopped. Safe to run on every server at once.
@@ -1063,7 +1072,9 @@ export class JobRunner {
   async recover(options: { startup?: boolean } = { startup: true }): Promise<number> {
     const now = Date.now();
     const cutoff = now - this.#staleMs;
-    const working = await this.store.working();
+    // A render node looks only at what it claimed: its records user can't list every owner's.
+    const working =
+      this.#pool?.role === 'node' ? await this.#claimedHere() : await this.store.working();
     // A job that waits on a person (meta.waits_until: score.record's take) runs on no server
     // until they act: it is left alone until then, and ends expired after.
     const waiting = (j: Job) => j.meta?.waits_until !== undefined;

@@ -309,13 +309,18 @@ function drainTools(tools: ToolSet, runtime: Runtime): void {
 }
 
 /**
- * Every result leaves without a link to a file that has the watermark (Runtime.handOut): its
- * page in place of its /watch/ link, a play link for views in `_meta`, no download.
+ * Every result leaves with its links signed for the caller (Runtime.signLinks) and without a
+ * link to a file that has the watermark (Runtime.handOut): its page in place of its /watch/
+ * link, a play link for views in `_meta`, no download.
  */
 function handOutTools(tools: ToolSet, deps: ServerDeps): void {
   wrapTools(tools, (_name, handler) => async (args, ctx) => {
-    const result = await handler(args, ctx);
-    if (!result || result.isError || !deps.runtime.gate) return result;
+    const given = await handler(args, ctx);
+    if (!given || given.isError) return given;
+    // A stored result (a job done before) may carry a render node's unsigned links: signed now,
+    // for the caller's own files only.
+    const result = await deps.runtime.signLinks(given, deps.owner());
+    if (!deps.runtime.gate) return result;
     return (await deps.runtime.handOut(deps.owner(), result as never)) as typeof result;
   });
 }

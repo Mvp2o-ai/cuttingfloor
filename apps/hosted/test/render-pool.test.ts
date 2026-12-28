@@ -1,3 +1,4 @@
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -9,7 +10,7 @@ import {
   POOL_NODES,
   WAITING_FOR_NODE,
 } from '@cuttingfloor/jobs';
-import { createServer, Runtime, type RuntimeConfig } from '@cuttingfloor/server';
+import { createServer, Runtime, type RuntimeConfig, UNSIGNED } from '@cuttingfloor/server';
 import { Client } from '@modelcontextprotocol/client';
 import { InMemoryTransport } from '@modelcontextprotocol/server';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -23,6 +24,7 @@ import { poolReplay } from '../src/pool-replay.ts';
 // needed: export.timeline writes its file in JS.
 
 const OWNER = 'user_01ABCDEFGHJKMNPQRSTVWXYZ42';
+const OTHER = 'user_01ZZZZZZZZZZZZZZZZZZZZZZ42';
 const SEQ = { width: 1280, height: 720, fps: { num: 25, den: 1 } };
 const cleanup: Array<() => Promise<void>> = [];
 
@@ -52,7 +54,8 @@ async function server(dataDir: string, node: string, role: 'api' | 'node'): Prom
     inlineMaxBytes: 1024,
     motionUrl: null,
     node,
-    urlSecret: Buffer.alloc(32, 7).toString('base64'),
+    // Only API nodes hold the link-signing key.
+    ...(role === 'api' ? { urlSecret: Buffer.alloc(32, 7).toString('base64') } : {}),
     pool: { role, release: 'r1', slots: 1 },
   };
   const runtime = new Runtime(config);
@@ -67,7 +70,42 @@ async function server(dataDir: string, node: string, role: 'api' | 'node'): Prom
   return runtime;
 }
 
+/** The output links in a value. */
+function links(value: unknown): URL[] {
+  return [
+    ...new Set(JSON.stringify(value ?? null).match(/https?:\/\/[^"\\\s]+\?exp=\d+&sig=[\w-]+/g)),
+  ].map((l) => new URL(l));
+}
+
 describe('the render pool', () => {
+  it('a render node holds no link-signing key, not even one of its own on disk', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'cf-render-pool-'));
+    cleanup.push(() => rm(dir, { recursive: true, force: true }));
+    const base = {
+      dataDir: join(dir, 'data'),
+      mode: 'hosted' as const,
+      publicUrl: 'http://127.0.0.1:8787',
+      mediaRoots: [],
+      exportsDir: null,
+      maxJobs: 1,
+      outputUrlTtlMs: 3_600_000,
+      maxDownloadBytes: 1024,
+      allowPrivateUrls: false,
+      inlineMaxBytes: 1024,
+      motionUrl: null,
+      node: 'node-1',
+      pool: { role: 'node' as const, release: 'r1', slots: 1 },
+    };
+    expect(
+      () => new Runtime({ ...base, urlSecret: Buffer.alloc(32, 7).toString('base64') }),
+    ).toThrow(/no link-signing key/);
+    const node = await server(join(dir, 'data'), 'node-1', 'node');
+    await expect(node.secret()).rejects.toThrow(/no link-signing key/);
+    expect(existsSync(join(dir, 'data', 'secret.key'))).toBe(false);
+    const { url } = await node.signOutput(OWNER, 'j_00000000000000000000000000', 'a.mp4');
+    expect(new URL(url).searchParams.get('sig')).toBe(UNSIGNED);
+  });
+
   it('runs an export the API node queued on a render node, made again from its call', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'cf-render-pool-'));
     cleanup.push(() => rm(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 }));
@@ -91,7 +129,11 @@ describe('the render pool', () => {
 
     const made = await call('timeline.create', { name: 'Cut', sequence: SEQ });
     const timeline = made.structuredContent?.timeline_id as string;
-    const started = await call('export.timeline', { timeline_id: timeline, format: 'otio' });
+    const started = await call('export.timeline', {
+      timeline_id: timeline,
+      format: 'otio',
+      idempotency_key: 'k1',
+    });
     const jobId = started.structuredContent?.job_id as string;
     const queue = api.ws.records.collection(JOB_QUEUE);
     // The API node keeps the call with the job and leaves it to the pool.
@@ -115,12 +157,47 @@ describe('the render pool', () => {
     const done = (await api.jobs.store.get(jobId, OWNER)) as Job;
     expect(done.node).toBe('node-1');
     expect(done.result?.isError).toBeFalsy();
+    // The node holds no signing key: the link it stored opens nothing.
+    const stored = links(done.result);
+    expect(stored.length).toBeGreaterThan(0);
+    for (const link of stored) {
+      expect(link.searchParams.get('sig')).toBe(UNSIGNED);
+      expect(await api.outputTarget(link.pathname, link.searchParams.get('exp'), UNSIGNED)).toBe(
+        undefined,
+      );
+    }
+    // Nor is it signed for anyone but the job's owner.
+    expect(links(await api.signLinks(done.result, OTHER)).map((l) => l.href)).toEqual(
+      stored.map((l) => l.href),
+    );
 
-    // The client reads it from the API node as from any job.
+    // The client reads it from the API node as from any job, its links signed for its owner.
     const got = await call('job.get', { job_id: jobId });
     expect(got.isError).toBeFalsy();
     expect(got.structuredContent).toMatchObject({ status: 'completed' });
     expect(JSON.stringify(got.structuredContent)).toContain('.otio');
+    const handed = links(got.structuredContent);
+    expect(handed.length).toBeGreaterThan(0);
+    for (const link of handed) {
+      expect(link.searchParams.get('sig')).not.toBe(UNSIGNED);
+      expect(
+        await api.outputTarget(
+          link.pathname.replace(/^\/watch\//, '/outputs/'),
+          link.searchParams.get('exp'),
+          link.searchParams.get('sig'),
+        ),
+      ).toMatchObject({ name: expect.stringMatching(/\.otio$/) });
+    }
+    // A repeat of the call answers with the stored job (jobReply), its links signed as well.
+    const again = await call('export.timeline', {
+      timeline_id: timeline,
+      format: 'otio',
+      idempotency_key: 'k1',
+    });
+    expect(again.structuredContent).toMatchObject({ job_id: jobId, status: 'completed' });
+    const repeated = links(again.structuredContent);
+    expect(repeated.length).toBeGreaterThan(0);
+    for (const link of repeated) expect(link.searchParams.get('sig')).not.toBe(UNSIGNED);
     await until(async () => (await queue.get(jobId)) === undefined);
     await client.close();
   });

@@ -20,7 +20,7 @@ import { discoverAuthorizationServer, JwtTokenVerifier } from './oauth.ts';
 import { paddleFromEnv } from './paddle-credits.ts';
 import { poolAdminRoutes } from './pool/admin.ts';
 import { HetznerProvider } from './pool/hetzner.ts';
-import { poolRoutes } from './pool/routes.ts';
+import { missingWorkerKeys, poolRoutes } from './pool/routes.ts';
 import { Scaler } from './pool/scaler.ts';
 import { smsAlerts } from './pool/sms.ts';
 import { poolReplay } from './pool-replay.ts';
@@ -345,6 +345,15 @@ if (poolToken && !(records instanceof MongoRecords)) {
 if (config.pool?.role === 'api' && !poolToken && !standby) {
   process.stderr.write(
     'CUTTINGFLOOR_POOL_ROLE=api needs CUTTINGFLOOR_POOL_HCLOUD_TOKEN: long jobs wait for render nodes, which the scaler starts\n',
+  );
+  process.exit(1);
+}
+// Without the worker keys no node gets its environment: each the scaler started would boot,
+// fail and be deleted at its boot timeout, billed, for as long as long work waits.
+const noWorkerKeys = missingWorkerKeys(process.env);
+if (poolToken && noWorkerKeys.length) {
+  process.stderr.write(
+    `CUTTINGFLOOR_POOL_HCLOUD_TOKEN needs the worker keys render nodes are given (${noWorkerKeys.join(', ')}): see deploy/hetzner/README.md\n`,
   );
   process.exit(1);
 }

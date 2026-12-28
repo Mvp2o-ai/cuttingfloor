@@ -216,7 +216,9 @@ export function registerInterchangeTools(server: ToolHost, deps: ServerDeps): vo
             { type: 'resource_link', uri: result.uri, name, mimeType: result.mime_type },
           ]) as never;
         },
-        admit,
+        // A file that names media by their download links is made where links are signed: an
+        // API node (a render node holds no signing key, and nothing signs a file's links again).
+        rt.ws.blobs.remote && !collect && !captions ? { ...admit, here: true } : admit,
       );
       return jobReply(job);
     }),

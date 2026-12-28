@@ -61,7 +61,9 @@ beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), 'cf-pool-reg-'));
   records = new FsRecords(root);
   await records.collection(POOL_RELEASE).put('current', { release: RELEASE, at: '' });
-  const env = Object.fromEntries(WORKER_ENV.map((name) => [name, `value-of-${name}`]));
+  const env = Object.fromEntries(
+    Object.values(WORKER_ENV).map((from) => [from, `value-of-${from}`]),
+  );
   const pool = poolRoutes({ records, env });
   const admin = poolAdminRoutes({
     records,

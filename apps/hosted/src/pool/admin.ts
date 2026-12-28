@@ -70,9 +70,9 @@ export function candidateProblem(c: Candidate): string | undefined {
     return "A candidate that keeps headroom can't take the sandbox lane: its containers run outside the worker's caps";
   if (c.kind === 'borrowed' && !c.consent)
     return "A borrowed box needs its owner's consent (consent.by, consent.at)";
-  // Its worker holds the pool's record store, file store and signing keys until it is stopped.
+  // Its worker holds the worker keys (its records user and bucket key) until it is stopped.
   if (c.kind === 'borrowed' && !c.trusted_with_prod_keys)
-    return "A borrowed box's node holds production keys: a person must say it may (trusted_with_prod_keys.by, .at)";
+    return "A borrowed box's node holds the worker keys, which reach every account's media, jobs and files: a person must say it may (trusted_with_prod_keys.by, .at)";
   return undefined;
 }
 
