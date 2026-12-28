@@ -8,7 +8,7 @@ export async function kaziLink(
   via: string | undefined,
   env: { key?: string; server?: string },
   call: typeof fetch = fetch,
-  /** Where Kazi opens: a share (the demos by default), and the arguments its hand-off call takes. */
+  /** Where Kazi opens: a share (the demos by default), and the facts its agent is told (arguments). */
   to: {
     share?: string;
     arguments?: Record<string, unknown>;

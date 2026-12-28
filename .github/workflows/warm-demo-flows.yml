@@ -1,7 +1,7 @@
 name: Warm demo flows
 
 # Keeps each demo clip that has a url imported and analysed on the account Kazi's guest chats use,
-# so a guest's arrival import comes back analysed. Media goes 7 days after last use; every 3 days
+# so any import of it (a guest's, or a copy in someone's Kazi files) comes back analysed. Media goes 7 days after last use; every 3 days
 # keeps it.
 on:
   schedule:

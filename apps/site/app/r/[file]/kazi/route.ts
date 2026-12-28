@@ -8,8 +8,8 @@ import { FILE_ID, releaseOf } from '../../../lib/release.ts';
 
 // "Or get it with Kazi" on a review copy's pages: the one-time link into Kazi, signed in with this
 // same email, where their videos already are and a clean copy uses Kazi credits. Kazi's clean-copy
-// share shows an export's file on arrival (its hand-off call takes the job_id) and removes the
-// watermark only once they say yes; a file no export made opens the share without one. The file is found only
+// share is told the export's job_id (the hand-off's arguments) and removes the watermark only
+// once they say yes; a file no export made opens the share without one. The file is found only
 // on the signed-in viewer's own account (the release page signs them in first), so a shared link
 // opens nothing for a stranger. Anything else goes back to the release page.
 export async function GET(request: Request, { params }: { params: Promise<{ file: string }> }) {

@@ -51,7 +51,7 @@ export class Kazi {
    * same account, on the playbook share `share_code` (the same key, as both sides are ours).
    * `name` names a Kazi account made for them; one they already have keeps its own. `via` is the
    * AI app they came from (chatgpt, claude), so the demo leads with how to add cuttingfloor there.
-   * `arguments` go to the share's hand-off call (the share's definition says which names it takes).
+   * `arguments` are facts Kazi tells the share's agent (an export's job_id, say).
    */
   handoff(body: {
     email: string;

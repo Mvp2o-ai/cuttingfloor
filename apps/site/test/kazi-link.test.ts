@@ -32,7 +32,7 @@ describe('the Kazi link', () => {
     });
   });
 
-  it("asks for another share and its hand-off call's arguments, when given", async () => {
+  it('asks for another share and the facts for its agent (arguments), when given', async () => {
     const s = server(Response.json({ url: 'https://app.apifunnel.ai/handoff/tok' }));
     const args = { job_id: 'j_abcdefghijklmnopqrstuvwxyz' };
     await kaziLink('user_1', undefined, ENV, s.call, {
