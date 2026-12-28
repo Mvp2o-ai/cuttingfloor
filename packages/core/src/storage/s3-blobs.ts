@@ -44,6 +44,24 @@ export const S3_MAX_PART_BYTES = 64 * MIB;
  * `list`, `freeable` or `deletePrefix` stands for everything the owner has, as it does on the
  * filesystem (`media/{owner}/` with its slash is the media alone).
  */
+/**
+ * What every key in the bucket starts with (the layout above): a render node's bucket key is let
+ * in on these alone (scripts/worker-bucket-policy.ts), so a new kind of key goes here too.
+ */
+export const S3_KEY_PREFIXES = ['media/', 'derived/', 'outputs/', 'tmp/'] as const;
+
+/** The requests that make an object, which hand the bucket's owner full control of it. */
+const BUCKET_OWNER_WRITES = new Set([
+  'PutObjectCommand',
+  'CreateMultipartUploadCommand',
+  'CopyObjectCommand',
+]);
+
+/** The key of a probe the store writes and removes again (`tmp/…`). */
+export function probeKey(): string {
+  return `tmp/probe-${randomBytes(8).toString('hex')}`;
+}
+
 export const S3_BLOB_KEYS: BlobKeys = {
   media: (owner, mediaId, name) => `media/${ownerKey(owner)}/${mediaId}/${name}`,
   derived: (owner, mediaId, ...name) =>
@@ -323,6 +341,19 @@ export class S3BlobStore implements BlobStore {
           httpAgent: { keepAlive: true, maxSockets: sockets },
         },
       });
+      // An object belongs to the project of the key that wrote it: a render node's key is of
+      // another project than the bucket's, so each write hands the bucket's owner full control,
+      // or the API nodes' key could not read what a node made.
+      client.middlewareStack.add(
+        (next, context) => async (args) => {
+          if (BUCKET_OWNER_WRITES.has(context.commandName ?? '')) {
+            const input = args.input as { ACL?: string };
+            input.ACL ??= 'bucket-owner-full-control';
+          }
+          return next(args);
+        },
+        { step: 'initialize', name: 'bucketOwnerFullControl' },
+      );
       return { sdk, client };
     })();
     return this.#loaded;
@@ -437,7 +468,7 @@ export class S3BlobStore implements BlobStore {
   async conditionalWrites(): Promise<boolean> {
     if (this.#conditional !== undefined) return this.#conditional;
     const { sdk, client } = await this.#s3();
-    const key = `tmp/probe-${randomBytes(8).toString('hex')}`;
+    const key = probeKey();
     try {
       await client.send(
         new sdk.PutObjectCommand({ Bucket: this.bucket, Key: key, Body: Buffer.from('1') }),
