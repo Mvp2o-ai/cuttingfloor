@@ -48,7 +48,81 @@ export interface PoolNode {
   running?: number;
   seen_at?: string;
   ready_at?: string;
+  /** The `pool_candidates` record whose rules it works under; without one it takes no work. */
+  candidate?: string;
+  /** The host it runs on, measured at its last report; `other*` is the host's use apart from it. */
+  host?: HostUse;
+  /** Seconds until the soonest of its running jobs ends, from that job's estimate; null: no estimate. */
+  frees_in?: number | null;
 }
+
+export interface HostUse {
+  cpus: number;
+  memoryGb: number;
+  otherCpus: number;
+  otherMemoryGb: number;
+  at: string;
+}
+
+/**
+ * A place pool work may run: an API node, a box already paid for (borrowed), or the class of
+ * servers the scaler rents. Written at registration, editable without a deploy; nothing in code
+ * names a box. Each queued job goes to the first candidate by `priority` that takes it and
+ * qualifies now (placement.ts).
+ */
+export interface Candidate {
+  /** rented: the scaler makes and deletes its servers; api and borrowed are never deleted. */
+  kind: 'api' | 'borrowed' | 'rented';
+  /** Lower goes first. */
+  priority: number;
+  enabled: boolean;
+  takes: { lanes: (typeof POOL_LANES)[number][]; sizes: ('short' | 'long')[] };
+  /**
+   * What the worker runs under: its jobs at once on each node, and its container's limits
+   * (absent: the whole host). Rented: none, each server's slots follow its type.
+   */
+  caps?: { cpus?: number; memoryGb?: number; slots: number };
+  /**
+   * What the host's own use must leave free with the worker at its caps: it takes new work only
+   * while other use + caps + headroom fit the host. Absent: the box is the pool's alone.
+   */
+  headroom?: { cpus: number; memoryGb: number };
+  /** Where it is (e.g. eu-central), as the probe found it. */
+  zone?: string;
+  /** A borrowed box's owner, and their yes. */
+  owner?: string;
+  consent?: { by: string; at: string; note?: string };
+  /**
+   * A borrowed box's node holds the pool's record store, file store and link-signing keys for as
+   * long as it is registered: who decided this box may, and when. Only a person sets it.
+   */
+  trusted_with_prod_keys?: { by: string; at: string };
+  /** What the probe measured when it was registered. */
+  probe?: { at: string; facts: Record<string, unknown> };
+}
+
+export const POOL_CANDIDATES = defineCollection<Candidate>({
+  name: 'pool_candidates',
+  scope: 'global',
+  fs: { dir: 'pool-candidates' },
+});
+
+/**
+ * The candidate API nodes work under. An API node writes it at its first start, if it is not
+ * there, and never again, so an edit to it stays: short work of every lane, first, at most two
+ * at once on each API node (the 7-day model: two cut rented hours by an eighth over one). Two
+ * suits an 8-vCPU API node; on a smaller one it is an edit of this record's caps.slots, not code.
+ */
+export const API_CANDIDATE: { name: string; seed: Candidate } = {
+  name: 'api',
+  seed: {
+    kind: 'api',
+    priority: 0,
+    enabled: true,
+    takes: { lanes: [...POOL_LANES], sizes: ['short'] },
+    caps: { slots: 2 },
+  },
+};
 
 export const POOL_NODES = defineCollection<PoolNode>({
   name: 'pool_nodes',
@@ -107,16 +181,6 @@ export const WORKER_ENV = [
   'CUTTINGFLOOR_ACCOUNT_URL',
   'CUTTINGFLOOR_DEMO_OWNER',
 ] as const;
-
-/** Whether a render node can take a job now, by what it last said of itself. */
-export function hasRoom(node: PoolNode, release: string, now = Date.now()): boolean {
-  return (
-    node.state === 'ready' &&
-    node.release === release &&
-    Date.parse(node.seen_at ?? '') > now - NODE_SEEN_MS &&
-    (node.running ?? 0) < (node.slots ?? 0)
-  );
-}
 
 /** The work the pool has: what waits, what waits that only a render node may take, what runs. */
 export async function poolDemand(records: Records): Promise<{

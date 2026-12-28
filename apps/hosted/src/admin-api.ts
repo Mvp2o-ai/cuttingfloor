@@ -553,6 +553,11 @@ export class AdminApi {
     }
   }
 
+  /** Whether a request carries an admin's key (or is the site's, for a signed-in admin). */
+  async isAdmin(req: IncomingMessage): Promise<boolean> {
+    return 'owner' in (await this.#caller(req));
+  }
+
   /** The admin calling, by their key; or why they may not. */
   async #caller(
     req: IncomingMessage,

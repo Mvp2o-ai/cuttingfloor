@@ -26,7 +26,7 @@ import {
   setRenderLimit,
   watchRenderQueue,
 } from '@cuttingfloor/engine';
-import { FileJobStore, type Job, type JobResult, JobRunner } from '@cuttingfloor/jobs';
+import { FileJobStore, hostSampler, type Job, type JobResult, JobRunner } from '@cuttingfloor/jobs';
 import { CfError, KEEP, type LibrarySound, type SoundShareInput } from '@cuttingfloor/schema';
 import { CALLS, CALLS_TTL_MS, type CallEntry, jobEnd, recordCall } from './calls.ts';
 import { DEMO_CLIP_URLS } from './demo-clips.ts';
@@ -572,6 +572,8 @@ export class Runtime {
         ? {
             pool: {
               ...config.pool,
+              // The host's use apart from this server, for candidates that keep room for it.
+              host: hostSampler(),
               replay: (job: Job) => {
                 if (!this.replay) throw new Error('this server cannot make a call again yet');
                 return this.replay(job);

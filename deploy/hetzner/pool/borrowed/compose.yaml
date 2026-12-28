@@ -1,0 +1,26 @@
+# A render node on a box the pool borrows (a registered candidate, `cuttingfloor pool register`):
+# the worker alone, under its candidate's caps. No sandbox launcher (a box that keeps room for
+# its owner takes no sandbox work: those containers would run outside the caps), no ports, and
+# no Docker socket. Run as compose project `cuttingfloor-pool`, apart from the box's own.
+services:
+  worker:
+    image: ${CUTTINGFLOOR_IMAGE}
+    container_name: cuttingfloor-pool-worker
+    command: ["cuttingfloor", "render-worker"]
+    restart: unless-stopped
+    # From the API node, once: the records, files and signed links (WORKER_ENV) and this node's
+    # name, release, job slots and limits.
+    env_file: [cuttingfloor.env]
+    logging: { driver: journald }
+    healthcheck: { disable: true }
+    environment:
+      CUTTINGFLOOR_MODE: hosted
+      CUTTINGFLOOR_MEDIA_ROOTS: ""
+      # Where it writes the release the API nodes serve once it is idle on an older one; the
+      # box's cuttingfloor-pool-update.path then runs update.sh.
+      CUTTINGFLOOR_RELEASE_FILE: /release/next
+    volumes:
+      - /var/lib/cuttingfloor-pool:/data
+      - ./release:/release
+    cpus: ${CUTTINGFLOOR_POOL_CPUS:-0}
+    mem_limit: ${CUTTINGFLOOR_POOL_MEMORY:-0}

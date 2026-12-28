@@ -18,6 +18,7 @@ import { FileLedger, type Ledger, MongoLedger } from './ledger.ts';
 import { Lifecycle } from './lifecycle.ts';
 import { discoverAuthorizationServer, JwtTokenVerifier } from './oauth.ts';
 import { paddleFromEnv } from './paddle-credits.ts';
+import { poolAdminRoutes } from './pool/admin.ts';
 import { HetznerProvider } from './pool/hetzner.ts';
 import { poolRoutes } from './pool/routes.ts';
 import { Scaler } from './pool/scaler.ts';
@@ -348,6 +349,11 @@ if (config.pool?.role === 'api' && !poolToken && !standby) {
   process.exit(1);
 }
 const poolRoute = poolRoutes({ records, env: process.env });
+// Registering capacity: an admin's key only (the AdminApi below checks it).
+const poolAdminRoute = poolAdminRoutes({
+  records,
+  isAdmin: async (req) => (await adminApi?.isAdmin(req)) ?? false,
+});
 // Alerts reach Ken by text message (Twilio), as one-mcp's model alerts do.
 const alertSms = standby ? undefined : smsAlerts(process.env);
 const scaler =
@@ -431,6 +437,7 @@ const httpOptions: HttpOptions = {
     : {}),
   route: async (req, res, url) =>
     (await poolRoute(req, res, url)) ||
+    (await poolAdminRoute(req, res, url)) ||
     (lifecycle
       ? (await adminApi?.route(req, res, url)) ||
         (await sequence?.route(req, res, url)) ||

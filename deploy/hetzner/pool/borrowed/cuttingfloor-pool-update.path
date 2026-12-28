@@ -1,0 +1,8 @@
+[Unit]
+Description=cuttingfloor render node: follow the release the API nodes serve
+
+[Path]
+PathChanged=/opt/cuttingfloor-pool/release/next
+
+[Install]
+WantedBy=multi-user.target

@@ -21,6 +21,9 @@ services:
       CUTTINGFLOOR_MOTION_URL: http://motion:8790
     volumes:
       - /var/lib/cuttingfloor:/data
+    # Its candidate's caps on a box it shares (0: no limit, the whole server).
+    cpus: ${CUTTINGFLOOR_POOL_CPUS:-0}
+    mem_limit: ${CUTTINGFLOOR_POOL_MEMORY:-0}
 
   # The sandboxes, as on the API node (../compose.yaml): a fresh gVisor container per render.
   motion:
