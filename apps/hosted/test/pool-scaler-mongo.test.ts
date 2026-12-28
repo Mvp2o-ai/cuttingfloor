@@ -100,7 +100,22 @@ describe.skipIf(!up)('the render pool scaler on MongoDB', () => {
     expect(holder).toBeTruthy();
 
     // The env route, served from the other API node's store.
-    const route = poolRoutes({ records: b, env: { CUTTINGFLOOR_RECORDS: 'mongo' } });
+    // The API node's own records user and bucket key beside the worker's: only the worker's go out.
+    const route = poolRoutes({
+      records: b,
+      env: {
+        CUTTINGFLOOR_RECORDS: 'mongo',
+        CUTTINGFLOOR_MONGODB_USER: 'api_user_x',
+        CUTTINGFLOOR_MONGODB_PASSWORD: 'api_password_x',
+        CUTTINGFLOOR_S3_ACCESS_KEY_ID: 'api_s3_key_x',
+        CUTTINGFLOOR_S3_SECRET_ACCESS_KEY: 'api_s3_secret_x',
+        CUTTINGFLOOR_URL_SECRET: 'url_secret_x',
+        CUTTINGFLOOR_WORKER_MONGODB_USER: 'worker_user_x',
+        CUTTINGFLOOR_WORKER_MONGODB_PASSWORD: 'worker_password_x',
+        CUTTINGFLOOR_WORKER_S3_ACCESS_KEY_ID: 'worker_s3_key_x',
+        CUTTINGFLOOR_WORKER_S3_SECRET_ACCESS_KEY: 'worker_s3_secret_x',
+      },
+    });
     const http: Server = createServer((req, res) => {
       void route(req, res, new URL(req.url ?? '/', 'http://x')).then((done) => {
         if (!done) res.writeHead(404).end();
@@ -115,7 +130,16 @@ describe.skipIf(!up)('the render pool scaler on MongoDB', () => {
     const [first, second] = await Promise.all([ask(), ask()]);
     expect([first.status, second.status].sort()).toEqual([200, 403]);
     const ok = first.status === 200 ? first : second;
-    expect(await ok.text()).toContain(`CUTTINGFLOOR_NODE=${provider.servers[0]?.name}`);
+    const served = await ok.text();
+    expect(served).toContain(`CUTTINGFLOOR_NODE=${provider.servers[0]?.name}`);
+    for (const line of [
+      'CUTTINGFLOOR_MONGODB_USER=worker_user_x',
+      'CUTTINGFLOOR_MONGODB_PASSWORD=worker_password_x',
+      'CUTTINGFLOOR_S3_ACCESS_KEY_ID=worker_s3_key_x',
+      'CUTTINGFLOOR_S3_SECRET_ACCESS_KEY=worker_s3_secret_x',
+    ])
+      expect(served).toContain(line);
+    expect(served).not.toMatch(/api_|url_secret_x|CUTTINGFLOOR_URL_SECRET/);
     expect(
       (await b.collection(POOL_NODES).get(provider.servers[0]?.name ?? ''))?.env_token_hash,
     ).toBe('');
