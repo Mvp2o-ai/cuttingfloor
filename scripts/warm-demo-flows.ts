@@ -1,6 +1,6 @@
-// Warms a demo flow's clip on the account Kazi's guest chats use, so a guest's arrival import
-// comes back analysed: an import of bytes the account already holds shares that media's files
-// and stored analyses. Run again before media expires (7 days after last use) to keep it warm.
+// Warms a demo flow's clip on the account Kazi's guest chats use, so any import of it comes
+// back analysed: an import of its url, or of the same bytes from elsewhere (a Kazi account's own
+// copy), shares this account's media files and stored analyses. Run again before media expires (7 days after last use) to keep it warm.
 //
 //   CF_KEY=cf_… node scripts/warm-demo-flows.ts [<file url>...] [--base https://api.cuttingfloor.ai]
 //

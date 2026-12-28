@@ -979,7 +979,7 @@ export class Lifecycle {
     // The AI app they came from (chatgpt, claude): a hint for Kazi, so a bad one is left out.
     const via =
       typeof body.via === 'string' && /^[a-z0-9-]{1,32}$/.test(body.via) ? body.via : undefined;
-    // What the share's hand-off call runs with (its job_id, say); the share decides which it takes.
+    // Facts for the share's agent (an export's job_id, say), passed on as given.
     const args = handoffArguments(body.arguments);
     // Why the site sent them (sign-up, clean-copy): kept here for the report, never sent to Kazi.
     const reason =
