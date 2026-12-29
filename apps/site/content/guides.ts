@@ -1,4 +1,5 @@
 import { FREE_CREDITS } from '@cuttingfloor/plans';
+import type { KaziPlace } from '../app/kazi.tsx';
 import { CLEAN_PRICE, KEPT } from '../app/pricing.ts';
 import { API_URL } from './clients.ts';
 import { LANGS, type Lang } from './langs.ts';
@@ -43,6 +44,8 @@ export type Guide = {
    * on the REST API, whose page shows the ways to call it instead of the agents.
    */
   audience?: 'builder';
+  /** The job's own live demo in Kazi, when it has one: a button under the answer. */
+  live?: KaziPlace;
 };
 
 export const GUIDES: Guide[] = [
@@ -309,6 +312,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'add-sound-effects-to-shorts',
+    live: 'sound-effects',
     lang: 'en',
     title: 'How to add sound effects to your Shorts with AI',
     metaTitle: 'Add sound effects to your Shorts, Reels and TikToks with AI | cuttingfloor',
@@ -1383,6 +1387,7 @@ export const GUIDES: Guide[] = [
   // say to bring your own narration in any other.
   {
     slug: 'turn-your-thesis-into-a-video',
+    live: 'thesis',
     lang: 'en',
     title: 'How to turn your thesis into a video with AI',
     metaTitle: 'Turn your thesis or defense slides into a narrated video with AI | cuttingfloor',
@@ -1449,6 +1454,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'convertir-tu-tesis-en-video',
+    live: 'thesis',
     lang: 'es',
     title: 'Cómo convertir tu tesis en un video con IA',
     metaTitle:
@@ -1513,6 +1519,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'hawwil-risalatak-ila-video',
+    live: 'thesis',
     lang: 'ar',
     of: 'turn-your-thesis-into-a-video',
     title: 'كيف تحوّل رسالتك أو مذكرتك أو أطروحتك إلى فيديو بالذكاء الاصطناعي',
@@ -1580,6 +1587,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'transformer-sa-these-en-video',
+    live: 'thesis',
     lang: 'fr',
     of: 'turn-your-thesis-into-a-video',
     title: 'Comment transformer sa thèse ou son mémoire en vidéo avec l’IA',
@@ -1648,6 +1656,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'transformar-sua-tese-em-video',
+    live: 'thesis',
     lang: 'pt',
     of: 'turn-your-thesis-into-a-video',
     title: 'Como transformar sua tese, dissertação ou TCC em vídeo com IA',
@@ -1715,6 +1724,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'tham-witthayaniphon-pen-video',
+    live: 'thesis',
     lang: 'th',
     of: 'turn-your-thesis-into-a-video',
     title: 'วิธีเปลี่ยนวิทยานิพนธ์ให้เป็นวิดีโอด้วย AI',
@@ -1782,6 +1792,7 @@ export const GUIDES: Guide[] = [
   },
   {
     slug: 'thesis-ko-video-banayen',
+    live: 'thesis',
     lang: 'ur',
     of: 'turn-your-thesis-into-a-video',
     title: 'AI کی مدد سے اپنے تھیسس کو ویڈیو کیسے بنائیں',

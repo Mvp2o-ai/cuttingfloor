@@ -13,6 +13,7 @@ import { BUILDER_WAYS } from '../../content/ways.ts';
 import { AgentBlock } from '../agents/block.tsx';
 import { DemoCards } from '../demos/cards.tsx';
 import { WayCard } from '../how-to-connect/card.tsx';
+import { TryKazi } from '../kazi.tsx';
 import { LiveCard } from '../live-card.tsx';
 import { SITE_URL } from '../seo.ts';
 import { Breadcrumbs, Footer, formatDate, JsonLd, Nav, SIGN_UP } from '../shell.tsx';
@@ -287,6 +288,7 @@ export function GuideView({ g }: { g: Guide }) {
           <span className="label">{t.label}</span>
           <h1 className="display">{g.title}</h1>
           <p className="lede wt-answer">{g.answer}</p>
+          {g.live && <TryKazi place={g.live} lang={g.lang} />}
           {!builder && (
             <English lang={g.lang}>
               <LiveCard />
