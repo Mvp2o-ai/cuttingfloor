@@ -140,6 +140,11 @@ export default async function SoundEffects() {
               </li>
             ))}
           </ul>
+          <p className="live-after">
+            Making an explainer? <a href="/motion-graphics">Turn a script into motion graphics</a>,
+            with a sound on every hit. Presenting a thesis?{' '}
+            <a href="/guides/turn-your-thesis-into-a-video">Make it a narrated video</a>.
+          </p>
         </section>
 
         {sounds.length ? (

@@ -22,7 +22,9 @@ export const KAZI_LINKS = {
   'demo-memory': 'YILSUsgTRG',
   'demo-explainer': 'sNyWwyygY9',
   // The sound effects demo flow: a silent Big Buck Bunny scene given its sounds (/sound-effects).
-  'sound-effects': 'PsFVYwBiOA',
+  'sound-effects': 'OIxCH7BbcM',
+  // The motion graphics door (/motion-graphics): the explainer demo's guest chat until its own flow.
+  'motion-graphics': 'sNyWwyygY9',
   // The sports highlights demo flow: a whole game in the viewer, made into a reel to taste.
   'demo-sports': 'qN1JQMzkP4',
   'demo-hoops': 'qN1JQMzkP4',

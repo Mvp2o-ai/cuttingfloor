@@ -50,6 +50,11 @@ const ENGLISH: Route[] = [
     title: 'Add sound effects to any video, just by asking',
     updated: '2026-12-17',
   },
+  {
+    path: '/motion-graphics',
+    title: 'Make a motion graphics video from your script, just by asking',
+    updated: '2026-12-29',
+  },
   { path: '/pricing', title: 'Pricing', updated: '2026-11-01' },
   {
     path: '/connect',
