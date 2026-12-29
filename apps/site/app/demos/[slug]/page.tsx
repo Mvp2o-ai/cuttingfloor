@@ -89,7 +89,7 @@ export default async function DemoPage({ params }: Props) {
           <div className="dm-hero-lede">
             <p className="lede wt-answer">{d.description}</p>
             <LiveCard clip={false} />
-            <TryKazi place={demoPlace(d.id)} />
+            <TryKazi place={demoPlace(d.id)} from={`/demos/${d.slug}`} />
             <nav className="dm-jump" aria-label="The editing journey">
               <a className="link-big quiet" href="#before" data-track="Demo jump: journey">
                 See the full editing journey ↓

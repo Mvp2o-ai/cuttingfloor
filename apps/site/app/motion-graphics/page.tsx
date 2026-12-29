@@ -57,7 +57,7 @@ export default function MotionGraphics() {
               </ul>
               <a
                 className="live-go"
-                href={kaziUrl('motion-graphics')}
+                href={kaziUrl('motion-graphics', '/motion-graphics')}
                 rel="noopener"
                 data-track="Live demo: motion graphics"
               >

@@ -288,7 +288,7 @@ export function GuideView({ g }: { g: Guide }) {
           <span className="label">{t.label}</span>
           <h1 className="display">{g.title}</h1>
           <p className="lede wt-answer">{g.answer}</p>
-          {g.live && <TryKazi place={g.live} lang={g.lang} />}
+          {g.live && <TryKazi place={g.live} lang={g.lang} from={path} />}
           {!builder && (
             <English lang={g.lang}>
               <LiveCard />
