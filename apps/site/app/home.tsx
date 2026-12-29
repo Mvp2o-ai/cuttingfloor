@@ -15,6 +15,7 @@ import { ConnectNow, STOP } from './connect-now.tsx';
 import { DemoCards, DemoThumbs } from './demos/cards.tsx';
 import { kaziUrl } from './kazi.tsx';
 import { LiveCard } from './live-card.tsx';
+import { Popular } from './popular.tsx';
 import { money, SHORT_CREDITS, SHORT_SECONDS } from './pricing.ts';
 import { Prompts } from './prompts.tsx';
 import { structuredData } from './seo.ts';
@@ -259,6 +260,8 @@ export function HomeView({ lang }: { lang: SiteLang }) {
             </div>
           </div>
         </section>
+
+        <Popular lang={lang} />
 
         <section className="cell floor" aria-label={t.floor.aria}>
           <video src="/floor.mp4" poster="/floor.jpg" muted loop playsInline autoPlay />

@@ -28,6 +28,7 @@ export const TOP_TWINS = [
   'fixes',
   'mcp',
   'sound-effects',
+  'motion-graphics',
   'spotlights',
   'presentation-video',
 ] as const;

@@ -6690,6 +6690,52 @@ figure.allow-access {
 }
 /* ---------- end the app look ---------- */
 
+/* ---------- home: most made ---------- */
+.popular {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+  gap: 24px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.popular li {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+.popular video {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  background: #000;
+  border: 1px solid var(--rule);
+}
+.popular h3 {
+  margin: 4px 0 0;
+}
+.popular h3 a {
+  color: inherit;
+  text-decoration: none;
+}
+.popular dl {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+}
+.popular dt {
+  color: var(--mute);
+}
+.popular dd {
+  margin: 0;
+}
+.popular-go {
+  margin-top: auto;
+  color: var(--key);
+  font-weight: 600;
+}
+
 /* ---------- /sound-effects ---------- */
 
 /* Requests for your AI, each with its ChatGPT, Claude and copy links underneath. */
