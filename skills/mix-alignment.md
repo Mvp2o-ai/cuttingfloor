@@ -1,7 +1,7 @@
 ---
 name: mix-alignment
 description: Mix alignment with cuttingfloor - reading a recorded DJ mix against its songs to find, for every song, where it plays in the mix, from which point in the song, at what speed and pitch, and where each change starts, takes over and ends, so the set can be rebuilt or studied change by change. Use when someone gives a DJ mix, a radio mix or a megamix and asks to "do it like this", "follow the same blends", "copy his transitions", "make a video version of this mix", or to find where each song in a mix starts and how it was mixed.
-version: 1
+version: 2
 type: playbook
 source: system
 author: Ken Wiltshire
@@ -31,9 +31,10 @@ A recorded mix is a map you can read back: every song in it is the song's own re
 ## Decision table
 | Situation | The assistant should |
 |---|---|
-| No slice of a song matches anywhere near its place | The DJ played another version (a remix, the album or radio edit, a soundtrack cut): find the version whose slices match; for a video set the picture may come from the song's own video |
+| No slice of a song matches anywhere near its place | First try speeds with the pitch moved (step 1): a record played 4% fast with its pitch raised matches nothing at its own pitch and looks exactly like a wrong version. Only if no speed matches, the DJ played another version (a remix, the album or radio edit, a soundtrack cut): find the version whose slices match; for a video set the picture may come from the song's own video |
 | A stretch matches none of the listed songs | An unlisted song: identify it from its words (`media.analyze` `transcript` on that range) and a lyric search, or leave it out and join its neighbours with one deliberate change, and say so |
 | The mix's file runs on in silence after the last song | The set ends at the last sound (`media.analyze` `silence`) |
+| A neighbouring song outscores the right one with its source second standing still | A held chord or a loop matches anything in the key: compare only the songs either side of the tracklist's place, and trust a match whose source second moves on with the mix |
 | Several songs in one key, their slices all score high | Trust only matches clearly above `next_best` and the line of earlier and later slices, not single scores |
 | The song's only upload is a still picture (an album cover) | Align its audio all the same; the picture comes from the song's own video or the nearest real one (same artist and era) |
 | Speeds of neighbours differ by more than 1% | Expected: the DJ rode the pitch through the overlap; hold both to one tempo there (beatmatching) and each to its own speed elsewhere |
