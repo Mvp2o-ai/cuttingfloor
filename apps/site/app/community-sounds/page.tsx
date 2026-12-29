@@ -40,7 +40,7 @@ export default async function CommunitySoundsPage() {
             <div className="csound-try">
               <a
                 className="live-go"
-                href={kaziUrl('sound-effects')}
+                href={kaziUrl('sound-effects', '/community-sounds')}
                 rel="noopener"
                 data-track="Live demo: community sounds"
               >

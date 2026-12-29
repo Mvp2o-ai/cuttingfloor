@@ -20,7 +20,7 @@ export function markdown(): string {
     title: TITLE,
     summary: DESCRIPTION,
     updated: ROUTES.find((r) => r.path === '/motion-graphics')?.updated,
-    body: `## Live demo\n\nOne click opens Kazi in your browser, free, with no sign-up: ${kaziUrl('motion-graphics')}. Your AI:\n\n${list(STEPS)}\n\n[${AFTER.label}](${abs(AFTER.src)}) · [${BEFORE.label}](${abs(BEFORE.src)}) · ${pageLink('every step and tool call', DEMO)}.\n\n## Ask your AI\n\nEach opens a new chat with the request typed in; your AI needs cuttingfloor connected once (${pageLink('connect', '/connect')}).\n\n${list(
+    body: `## Live demo\n\nOne click opens Kazi in your browser, free, with no sign-up: ${kaziUrl('motion-graphics', '/motion-graphics')}. Your AI:\n\n${list(STEPS)}\n\n[${AFTER.label}](${abs(AFTER.src)}) · [${BEFORE.label}](${abs(BEFORE.src)}) · ${pageLink('every step and tool call', DEMO)}.\n\n## Ask your AI\n\nEach opens a new chat with the request typed in; your AI needs cuttingfloor connected once (${pageLink('connect', '/connect')}).\n\n${list(
       ASKS.map((a) => `${a} [ChatGPT](${chatgptUrl(a)}) · [Claude](${claudeUrl(a)})`),
     )}\n\n## Questions\n\n${FAQS.map((f) => `**${f.q}** ${f.a}`).join('\n\n')}`,
   });

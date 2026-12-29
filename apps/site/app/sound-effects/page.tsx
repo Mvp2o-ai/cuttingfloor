@@ -68,7 +68,7 @@ export default async function SoundEffects() {
               </ul>
               <a
                 className="live-go"
-                href={kaziUrl('sound-effects')}
+                href={kaziUrl('sound-effects', '/sound-effects')}
                 rel="noopener"
                 data-track="Live demo: sound effects"
               >
