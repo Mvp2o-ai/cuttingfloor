@@ -1,7 +1,7 @@
 ---
 name: make-a-continuous-video-mix
 description: Make a continuous video mix with cuttingfloor - a playlist of songs on a theme (a genre, an era, a holiday, a mood) and their music videos turned into one long set with no stops, the songs beatmatched into each other like a DJ set and the videos dissolving into each other at the same moments, ordered so the tempo climbs and eases gently, each song playing its best part before the next takes over, with a small credit for each song and chapters, ready to put on a screen at a party. Use when someone asks for a party playlist video, a DJ-style or blended mix of music videos, a megamix, a "mixtape" of videos, or songs that "flow into each other" with no gaps.
-version: 4
+version: 5
 type: playbook
 source: system
 author: Ken Wiltshire
@@ -37,6 +37,7 @@ A video mix is a DJ set you can watch. Nothing stops: each song hands over to th
 | The user names the songs | Order them by tempo and energy; tell them which pairs can't beatmatch and how those change instead |
 | The user gives a DJ's recorded mix to follow | Read its order, versions, speeds and changes with mix-alignment and rebuild those instead of choosing your own: each song enters, takes over and leaves where it does in the mix, cut as short as the DJ cut it |
 | A song's only video is a live or TV performance | Use it if it plays the whole song cleanly; drop it if it talks over the start or cuts off the end |
+| A song's video (its own or a stand-in) is shorter than the stretch it plays under | Start it earlier, or play a stand-in a little slower to cover the stretch; never let a picture run out into black during a blend |
 | Videos of different shapes (old 4:3 and new 16:9) | Fit them all the same way; black at the sides is fine and honest |
 | Two songs far apart in tempo that both must be in | Put a song between them that bridges, or make that change short on a downbeat |
 | A video opens with a skit or dialogue | Start after it, on the song's first downbeat; the skit may open the whole set if it is the first song |
