@@ -23,8 +23,11 @@ export const KAZI_LINKS = {
   'demo-explainer': 'sNyWwyygY9',
   // The sound effects demo flow: a silent Big Buck Bunny scene given its sounds (/sound-effects).
   'sound-effects': 'OIxCH7BbcM',
-  // The motion graphics door (/motion-graphics): the explainer demo's guest chat until its own flow.
+  // The motion graphics flow: a short script made an animated explainer (/motion-graphics).
   'motion-graphics': 'sNyWwyygY9',
+  // The thesis video flow: a presenter's Urdu recording and three slides made a narrated video.
+  thesis: 'slPp3HZNBr',
+  'demo-thesis': 'slPp3HZNBr',
   // The sports highlights demo flow: a whole game in the viewer, made into a reel to taste.
   'demo-sports': 'qN1JQMzkP4',
   'demo-hoops': 'qN1JQMzkP4',
@@ -53,7 +56,6 @@ export const KAZI_LINKS = {
   'demo-talk': 'PsFVYwBiOA',
   'demo-jingle': 'PsFVYwBiOA',
   'demo-trip': 'PsFVYwBiOA',
-  'demo-thesis': 'PsFVYwBiOA',
   'demo-hum': 'PsFVYwBiOA',
   'demo-bark': 'PsFVYwBiOA',
   'demo-layers': 'PsFVYwBiOA',
