@@ -1,5 +1,11 @@
 # cuttingfloor
 
+## 0.121.4
+
+### Patch Changes
+
+- a1244e5: footage-research skill: what to do when a site starts refusing downloads from the machine.
+
 ## 0.121.3
 
 ### Patch Changes
