@@ -40,6 +40,7 @@ A video about something real is carried by footage of it, and that footage has t
 | Nothing filmed exists for a part of the story | Say so on the pull list; that part gets a still moved slowly or a graphic, and the user is told which part |
 | The footage's owner forbids reuse, or the user may not use it | Leave it out and use the next source on the list |
 | A site refuses the captions or transcript (rate limits, blocks) | Transcribe the pulled stretch itself, in its own code execution or with `media.analyze` `transcript` once imported |
+| A site starts refusing downloads from this machine (a bot check, a rate limit) | Fetch one file at a time across every assistant on the machine, with pauses, and wait several minutes after a refusal; meanwhile pull the same moment from other sources (the outlet's own site, the organization's own pages, archives, public social posts), and list what stayed blocked so a later pass can retry it |
 | A site refuses the download without a signed-in browser | Use another source of the same moment; never read a browser's cookies or saved passwords to get past it |
 | Free disk runs low mid-job | Stop downloading, delete whole sources whose stretches are already cut, and go on one source at a time |
 
